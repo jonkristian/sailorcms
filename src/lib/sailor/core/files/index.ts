@@ -7,3 +7,4 @@
 
 export * from './file';
 export * from './upload';
+export * from './image-edits';

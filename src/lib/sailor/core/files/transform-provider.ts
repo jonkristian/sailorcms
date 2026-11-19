@@ -1,6 +1,7 @@
 // Client-safe: URL building only, no Node.js imports and no secrets.
 
 import type { FileTransformOptions } from './file';
+import { focusApplies, formatFocusParam } from './image-edits';
 
 /**
  * Who resizes images.
@@ -24,7 +25,8 @@ export interface ImageTransformConfig {
   /**
    * `custom` only. Placeholders, all optional: `{url}` (percent-encoded
    * source), `{rawUrl}` (source as-is), `{width}`, `{height}`, `{quality}`,
-   * `{format}`, `{fit}`.
+   * `{format}`, `{fit}`, `{focusX}` and `{focusY}` (focal point fractions,
+   * set only when it applies: a cover crop with both dimensions).
    *
    * Unset options resolve to an empty string, so write a template the service
    * tolerates blanks in, or always pass a width at the call site.
@@ -96,9 +98,12 @@ export function buildTransformUrl(
       options.height ? `height=${options.height}` : null,
       options.quality ? `quality=${options.quality}` : null,
       options.resize ? `fit=${CLOUDFLARE_FIT[options.resize]}` : null,
-      options.position && CLOUDFLARE_GRAVITY[options.position]
-        ? `gravity=${CLOUDFLARE_GRAVITY[options.position]}`
-        : null,
+      // A focal point is Cloudflare's `gravity=XxY`, and wins over an anchor.
+      options.focus && focusApplies(options)
+        ? `gravity=${formatFocusParam(options.focus).replace(',', 'x')}`
+        : options.position && CLOUDFLARE_GRAVITY[options.position]
+          ? `gravity=${CLOUDFLARE_GRAVITY[options.position]}`
+          : null,
       `format=${options.format ?? 'auto'}`,
       // Serve the untransformed original if resizing fails, rather than an
       // error page in an <img>. Covers Image Resizing not being enabled on the
@@ -119,6 +124,7 @@ export function buildTransformUrl(
 
   if (provider === 'custom') {
     if (!config?.url) return null;
+    const focus = options.focus && focusApplies(options) ? options.focus : undefined;
     const values: Record<string, string> = {
       url: encodeURIComponent(source),
       rawUrl: source,
@@ -126,7 +132,9 @@ export function buildTransformUrl(
       height: options.height ? String(options.height) : '',
       quality: options.quality ? String(options.quality) : '',
       format: options.format ?? '',
-      fit: options.resize ?? ''
+      fit: options.resize ?? '',
+      focusX: focus ? String(focus.x) : '',
+      focusY: focus ? String(focus.y) : ''
     };
     // Replaced in one pass so a value that itself contains a placeholder,
     // a URL with `{width}` in a query string, is not expanded a second time.

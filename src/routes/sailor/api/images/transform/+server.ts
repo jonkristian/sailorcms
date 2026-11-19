@@ -4,6 +4,7 @@ import { getSettings } from 'sailorcms/core/settings/index';
 import { S3StorageService } from 'sailorcms/core/services/storage-s3.server';
 import { getFileObject } from 'sailorcms/utils/files/server';
 import { log } from 'sailorcms/core/utils/logger';
+import { focusApplies, focusOf, parseFocusParam } from 'sailorcms/core/files/image-edits';
 
 export const GET: RequestHandler = async ({ url }) => {
   try {
@@ -27,6 +28,7 @@ export const GET: RequestHandler = async ({ url }) => {
         'cover' | 'contain' | 'fill' | 'inside' | 'outside' | undefined) || 'cover';
     const position = url.searchParams.get('position') || undefined;
     const transform = url.searchParams.get('transform') !== 'false'; // Default to true unless explicitly set to false
+    let focus = parseFocusParam(url.searchParams.get('focus'));
 
     // Require either id or path parameter
     if (!fileId && !imagePath) {
@@ -49,6 +51,9 @@ export const GET: RequestHandler = async ({ url }) => {
 
     // Handle file IDs, local paths, S3 keys, and full URLs
     let fullImagePath: string;
+    // Set when the URL names a file by id. Such a URL outlives edits to the
+    // file, so its responses must not be cached as immutable.
+    let fileUrl: string | null = null;
 
     if (fileId) {
       // Handle file ID parameter - always resolve via utility
@@ -57,6 +62,10 @@ export const GET: RequestHandler = async ({ url }) => {
         if (!file) {
           throw error(404, 'File not found');
         }
+        // The row is loaded anyway, so an id URL gets the stored focal point
+        // even when the caller did not pass one.
+        focus ??= focusOf(file);
+        fileUrl = file.url || null;
         // Use path for local files, URL for S3/cloud files
         // If file.path exists and looks like a local path, use it; otherwise use URL
         if (file.path && file.path.startsWith('static/')) {
@@ -79,6 +88,8 @@ export const GET: RequestHandler = async ({ url }) => {
           if (!file) {
             throw error(404, 'File not found');
           }
+          focus ??= focusOf(file);
+          fileUrl = file.url || null;
           // Use path for local files, URL for S3/cloud files
           if (file.path && file.path.startsWith('static/')) {
             fullImagePath = file.path;
@@ -110,7 +121,15 @@ export const GET: RequestHandler = async ({ url }) => {
       throw error(400, 'Either id or path parameter is required');
     }
 
-    // If transformation is disabled, just redirect to the resolved URL
+    // If transformation is disabled, just redirect to the resolved URL. By
+    // id that is the file's current URL, re-resolved once the pointer
+    // expires so it follows edits; rich text images use this form.
+    if (!transform && fileUrl) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: fileUrl, 'Cache-Control': `public, max-age=${redirectMaxAge}` }
+      });
+    }
     if (!transform && fullImagePath.startsWith('http')) {
       return Response.redirect(fullImagePath, 302);
     }
@@ -118,7 +137,16 @@ export const GET: RequestHandler = async ({ url }) => {
     // Fast path: if this variant is already cached on the storage provider, 302 the browser
     // straight to the CDN / static URL so the bytes don't stream through Node. Falls back
     // to in-process generation only on cache miss.
-    const transformOptions = { width, height, quality, format, resize, position };
+    const transformOptions = {
+      width,
+      height,
+      quality,
+      format,
+      resize,
+      position,
+      // Dropped where it changes nothing, so it does not split the cache.
+      focus: focus && focusApplies({ width, height, resize }) ? focus : undefined
+    };
     const cachedUrl = await ImageProcessor.getCacheRedirectUrl(fullImagePath, transformOptions);
     if (cachedUrl) {
       return new Response(null, {
@@ -144,7 +172,9 @@ export const GET: RequestHandler = async ({ url }) => {
       headers: {
         'Content-Type': processed.mimeType,
         'Content-Length': processed.size.toString(),
-        'Cache-Control': 'public, max-age=31536000', // Cache for 1 year
+        // A path URL names immutable bytes (edits get a new path). An id URL
+        // does not, so it gets the redirect's lifetime instead of a year.
+        'Cache-Control': fileUrl ? `public, max-age=${redirectMaxAge}` : 'public, max-age=31536000',
         ETag: `"${processed.size}"` // Simple ETag
       }
     });

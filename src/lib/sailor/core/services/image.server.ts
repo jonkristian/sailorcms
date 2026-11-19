@@ -22,6 +22,8 @@ interface ImageTransformOptions {
   format?: 'webp' | 'jpg' | 'png';
   resize?: 'cover' | 'contain' | 'fill' | 'inside' | 'outside';
   position?: string;
+  /** Point a cover crop keeps in view, in fractions; overrides `position`. */
+  focus?: { x: number; y: number };
 }
 
 interface ProcessedImage {
@@ -106,7 +108,7 @@ export class ImageProcessor {
   // hand and drifted twice, collapsing width-only requests onto one entry and ignoring
   // the fit mode entirely, so a 150px thumbnail could serve the full-size original.
   private static generateCacheKey(imagePath: string, options: ImageTransformOptions): string {
-    const { width, height, position } = options;
+    const { width, height, position, focus } = options;
     const quality = options.quality || 80;
     const resize = options.resize || 'cover';
     const format = options.format || 'webp';
@@ -117,6 +119,7 @@ export class ImageProcessor {
       quality: String(quality),
       resize,
       position: position ? position.replace(/\s+/g, '-') : 'default',
+      focus: focus ? `${focus.x},${focus.y}` : 'none',
       format
     };
 
@@ -402,7 +405,7 @@ export class ImageProcessor {
     originalPath: string,
     options: ImageTransformOptions
   ): Promise<ProcessedImage> {
-    const { width, height, position } = options;
+    const { width, height, position, focus } = options;
     // `||`, not destructuring defaults: those only fire on undefined, and a
     // null reaching here silently skipped the encoder switch below, emitting
     // the source format under a webp name, MIME type and cache key.
@@ -442,6 +445,24 @@ export class ImageProcessor {
     // Honor EXIF orientation so processed output matches how browsers render the original
     sharpInstance = sharpInstance.rotate();
 
+    // A focal point picks the cover window itself: cut the largest region of
+    // the target shape centred on it (clamped to the image), and the resize
+    // below then only scales. Sharp's own anchors cannot take a coordinate.
+    if (focus && width && height && resize === 'cover') {
+      const meta = await sharpInstance.metadata();
+      const swap = (meta.orientation ?? 1) >= 5;
+      const srcW = (swap ? meta.height : meta.width) ?? 0;
+      const srcH = (swap ? meta.width : meta.height) ?? 0;
+      if (srcW && srcH) {
+        const ratio = width / height;
+        const cropW = srcW / srcH > ratio ? Math.round(srcH * ratio) : srcW;
+        const cropH = srcW / srcH > ratio ? srcH : Math.round(srcW / ratio);
+        const left = Math.min(srcW - cropW, Math.max(0, Math.round(focus.x * srcW - cropW / 2)));
+        const top = Math.min(srcH - cropH, Math.max(0, Math.round(focus.y * srcH - cropH / 2)));
+        sharpInstance = sharpInstance.extract({ left, top, width: cropW, height: cropH });
+      }
+    }
+
     // Apply resize based on resize mode
     if (width || height) {
       const resizeOptions: ResizeOptions = {
@@ -457,7 +478,7 @@ export class ImageProcessor {
         withoutEnlargement: true
       };
       // Sharp's `position` only affects `cover` / `contain` fits; ignored otherwise.
-      if (position) resizeOptions.position = position as any;
+      if (position && !focus) resizeOptions.position = position as any;
 
       sharpInstance = sharpInstance.resize(resizeOptions);
     }

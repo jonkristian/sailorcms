@@ -133,6 +133,16 @@ export class CoreGenerator {
     path: ${this.adapter.getTextFieldDefinition('path', { notNull: true })},
     url: ${this.adapter.getTextFieldDefinition('url', { notNull: true })},
     hash: ${this.adapter.getTextFieldDefinition('hash')},
+    // Set once the image has been edited: \`path\`/\`url\` then point at the
+    // rendered copy, these at the untouched upload that edits re-render from.
+    original_path: ${this.adapter.getTextFieldDefinition('original_path')},
+    original_url: ${this.adapter.getTextFieldDefinition('original_url')},
+    // JSON ImageEdits (crop, rotate, flip, focus); see core/files/image-edits.ts.
+    edits: ${this.adapter.getTextFieldDefinition('edits')},
+    // JSON [{ path, url }] of rendered copies replaced by later edits. Kept
+    // so URLs already copied out (rich text, shares) keep working; removed
+    // when the file is purged.
+    previous_copies: ${this.adapter.getTextFieldDefinition('previous_copies')},
     alt: ${this.adapter.getTextFieldDefinition('alt')},
     title: ${this.adapter.getTextFieldDefinition('title')},
     description: ${this.adapter.getTextFieldDefinition('description')},

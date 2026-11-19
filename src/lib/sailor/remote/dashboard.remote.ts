@@ -232,6 +232,9 @@ export const getDashboardData = query(async (): Promise<DashboardData> => {
           // load them as empty and blank them on the first save.
           title: schema.files.title,
           description: schema.files.description,
+          // The modal's image editor starts from the upload and stored edits.
+          original_url: schema.files.original_url,
+          edits: schema.files.edits,
           created_at: schema.files.created_at,
           updated_at: schema.files.updated_at
         })

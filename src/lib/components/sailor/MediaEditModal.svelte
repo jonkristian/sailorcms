@@ -1,16 +1,19 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Input } from 'sailorcms/components/ui/input/index.js';
   import { Label } from 'sailorcms/components/ui/label/index.js';
   import { Textarea } from 'sailorcms/components/ui/textarea/index.js';
   import { type FileType } from 'sailorcms/core/files/file';
-  import { Save, Copy, ExternalLink } from '@lucide/svelte';
+  import { Save, Copy, ExternalLink, CopyPlus } from '@lucide/svelte';
+  import ImageEditor from 'sailorcms/components/sailor/files/ImageEditor.svelte';
+  import { ImageEditState } from 'sailorcms/components/sailor/files/image-edit-state.svelte';
+  import { isEditableImage, parseImageEdits } from 'sailorcms/core/files/image-edits';
   import TagsInput from 'sailorcms/components/sailor/fields/TagsInput.svelte';
   import { toast } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
-  import { getFileTags, updateFile } from 'sailorcms/remote/files.remote.js';
+  import { editImage, getFileTags, updateFile } from 'sailorcms/remote/files.remote.js';
 
   // Props
   let {
@@ -24,6 +27,11 @@
     onClose?: () => void;
     onSave?: () => Promise<void>;
   } = $props();
+
+  // The dialog is mounted per file, so edits start from what it has stored.
+  const imageEdit = untrack(() =>
+    file && isEditableImage(file.mime_type) ? new ImageEditState(parseImageEdits(file.edits)) : null
+  );
 
   let altText = $derived(file?.alt || '');
   let title = $derived(file?.title || '');
@@ -53,11 +61,55 @@
     }
   }
 
+  function formUpdates() {
+    return {
+      updates: {
+        alt: altText,
+        title: title || undefined,
+        description: description || undefined
+      },
+      tags: fileTags.map((tag) => tag.name)
+    };
+  }
+
+  /** Image edits first: if rendering fails, nothing else is half-saved. */
+  async function saveImageEdits(asCopy: boolean): Promise<string | null> {
+    if (!file || !imageEdit) return null;
+    const result = await editImage({ fileId: file.id, edits: imageEdit.edits, asCopy });
+    if (!result.success || !result.file) {
+      toast.error(m.image_editor_save_failed({ error: result.error ?? '' }));
+      return null;
+    }
+    return result.file.id;
+  }
+
+  async function handleSaveCopy() {
+    if (!file || !imageEdit || saving) return;
+    try {
+      saving = true;
+      const copyId = await saveImageEdits(true);
+      if (!copyId) return;
+      // The form describes the copy; the original keeps its own details.
+      const result = await updateFile({ fileId: copyId, ...formUpdates() });
+      if (!result.success) throw new Error(result.error);
+      await onSave();
+      toast.success(m.image_editor_copy_saved());
+      onClose();
+    } catch (error) {
+      console.error('Failed to save copy:', error);
+      toast.error(m.toast_file_update_failed());
+    } finally {
+      saving = false;
+    }
+  }
+
   async function handleSave() {
     if (!file || saving) return;
 
     try {
       saving = true;
+
+      if (imageEdit?.dirty && !(await saveImageEdits(false))) return;
 
       const result = await updateFile({
         fileId: file.id,
@@ -108,7 +160,12 @@
 </script>
 
 <Dialog.Root bind:open onOpenChange={(newOpen) => !newOpen && handleClose()}>
-  <Dialog.Content class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-3xl">
+  <Dialog.Content
+    class={[
+      'max-h-[90vh] overflow-x-hidden overflow-y-auto',
+      imageEdit ? 'sm:max-w-5xl' : 'sm:max-w-3xl'
+    ]}
+  >
     <Dialog.Header class="overflow-hidden">
       <div class="min-w-0 space-y-2">
         <Dialog.Title
@@ -141,6 +198,11 @@
         {#if file}
           <div class="flex items-center gap-2">
             <span class="text-muted-foreground text-xs">{formatFileSize(file.size)}</span>
+            {#if file.edits}
+              <span class="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs">
+                {m.image_editor_edited()}
+              </span>
+            {/if}
             <button
               class="text-muted-foreground hover:text-foreground p-1 transition-colors"
               onclick={async () => {
@@ -170,9 +232,20 @@
     </Dialog.Header>
 
     {#if file}
-      <div class="space-y-6">
-        <!-- Large Preview for Images -->
-        {#if file.mime_type?.startsWith('image/')}
+      <div
+        class={imageEdit
+          ? 'grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]'
+          : 'space-y-6'}
+      >
+        {#if imageEdit}
+          <ImageEditor
+            editor={imageEdit}
+            src={file.original_url || file.url}
+            alt={file.alt || file.name}
+            disabled={saving}
+          />
+        {:else if file.mime_type?.startsWith('image/')}
+          <!-- Large Preview for Images -->
           <div
             class="bg-muted/40 flex max-h-96 items-center justify-center overflow-hidden rounded-lg border dark:bg-zinc-100"
           >
@@ -255,7 +328,13 @@
       </div>
     {/if}
 
-    <Dialog.Footer class="flex justify-end">
+    <Dialog.Footer class="flex justify-end gap-2">
+      {#if imageEdit}
+        <Button variant="outline" onclick={handleSaveCopy} disabled={saving || !imageEdit.dirty}>
+          <CopyPlus />
+          {m.image_editor_save_copy()}
+        </Button>
+      {/if}
       <Button onclick={handleSave} disabled={saving || !file}>
         {#if saving}
           <div

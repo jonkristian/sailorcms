@@ -1,8 +1,10 @@
 import {
   getFileUrl as getFileUrlFromCore,
+  getFileUrlById,
   type FileTransformOptions
 } from 'sailorcms/core/files/file';
 import type { ResponsiveImageData } from '../types';
+import { focusApplies, focusOf, formatFocusParam } from 'sailorcms/core/files/image-edits';
 
 /**
  * Accepted shapes for a file reference: a path/id string, a CMS file-field
@@ -63,7 +65,7 @@ export function getFile(filePathOrId: string, options: FileTransformOptions = {}
 
   if (uuidPattern.test(filePathOrId)) {
     // This is a file ID (UUID) - use image transform API to resolve it
-    return `/sailor/api/images/transform?id=${filePathOrId}&transform=false`;
+    return getFileUrlById(filePathOrId);
   }
 
   // This is a file path - use the normal file URL logic
@@ -91,6 +93,9 @@ function getImageUrl(filePathOrId: string, options: FileTransformOptions = {}): 
     if (options.height) params.append('height', options.height.toString());
     if (options.resize) params.append('resize', options.resize);
     if (options.position) params.append('position', options.position);
+    if (options.focus && focusApplies(options)) {
+      params.append('focus', formatFocusParam(options.focus));
+    }
     if (options.quality) params.append('quality', options.quality.toString());
     if (options.format) params.append('format', options.format);
 
@@ -201,16 +206,12 @@ export function getImage(
   // Accept a path/id string, a file-field object, or an array (multiple) — the
   // rest of the function works with the resolved single path/id string.
   const filePathOrId = resolveFileRef(fileRef);
-  const {
-    html,
-    alt,
-    fallback,
-    class: className,
-    widths,
-    aspectRatio,
-    sizes,
-    ...transformOptions
-  } = options;
+  const { html, alt, fallback, class: className, widths, aspectRatio, sizes, ...rest } = options;
+  // A file object carries its focal point; an explicit one still wins.
+  const transformOptions = {
+    ...rest,
+    focus: rest.focus ?? focusOf(Array.isArray(fileRef) ? fileRef[0] : fileRef)
+  };
 
   // Responsive image with widths
   const breakpoints = widths || defaultBreakpoints;

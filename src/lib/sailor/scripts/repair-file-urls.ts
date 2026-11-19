@@ -102,6 +102,11 @@ export async function repairFileURLs(
             .update(files)
             .set({
               url: newUrl,
+              // An edited image's upload lives on the same storage, so it
+              // drifted with it.
+              ...(file.original_path && {
+                original_url: await storageProvider.getPublicUrl(file.original_path)
+              }),
               updated_at: new Date()
             })
             .where(eq(files.id, file.id));

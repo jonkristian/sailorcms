@@ -2,6 +2,8 @@ import { Node, mergeAttributes, type NodeViewRenderer } from '@tiptap/core';
 
 interface CustomImageAttributes {
   src: string | null;
+  /** Media library file the image came from; `src` then resolves by id. */
+  fileId: string | null;
   alt: string | null;
   width: string | null;
   height: string | null;
@@ -45,6 +47,14 @@ export const CustomImageExtension = Node.create<Record<string, any>>({
       alt: {
         default: null
       },
+      fileId: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-file-id'),
+        renderHTML: (attributes: CustomImageAttributes) => {
+          if (!attributes.fileId) return {};
+          return { 'data-file-id': attributes.fileId };
+        }
+      },
       width: {
         default: null,
         parseHTML: (element: HTMLElement) => element.getAttribute('width'),
@@ -78,6 +88,7 @@ export const CustomImageExtension = Node.create<Record<string, any>>({
         tag: 'img',
         getAttrs: (element: HTMLElement) => ({
           src: element.getAttribute('src'),
+          fileId: element.getAttribute('data-file-id'),
           alt: element.getAttribute('alt'),
           width: element.getAttribute('width'),
           height: element.getAttribute('height'),

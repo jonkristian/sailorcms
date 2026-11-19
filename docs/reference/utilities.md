@@ -635,6 +635,28 @@ const retina = getImage('logo.png', {
 });
 ```
 
+### Editing images and focal points
+
+Editors can crop, rotate and flip an image, and set its focal point, from the
+media library (**Edit image** on an image's details). The edits apply to the
+file everywhere it is used:
+
+- Crops, rotations and flips are rendered into a copy of the upload, which the
+  file's `url` then points at. The upload itself is kept, so re-editing starts
+  from it and **Reset** restores it. **Save as copy** creates a separate file
+  instead.
+- The focal point changes no pixels. It decides what stays in view when a
+  transform crops the image to another shape (`cover` with both a width and a
+  height). Pass the file object rather than its id and `getImage()` picks the
+  focal point up itself; with an id it is applied when the image is
+  generated. On Cloudflare it becomes `gravity`.
+
+```typescript
+// Same image, three shapes; each crop keeps the focal point in view.
+const hero = getImage(page.image, { aspectRatio: 21 / 9 });
+const card = getImage(page.image, { width: 400, height: 400 });
+```
+
 ### The two hops, and why return visits feel slow
 
 On S3 or R2, a transform URL does not serve bytes. It answers with a 302 to the
@@ -720,7 +742,8 @@ transform: {
 ```
 
 Placeholders are `{url}` (percent-encoded source), `{rawUrl}`, `{width}`,
-`{height}`, `{quality}`, `{format}` and `{fit}`. Any option you do not pass at
+`{height}`, `{quality}`, `{format}`, `{fit}`, and `{focusX}`/`{focusY}` (the
+focal point in fractions, set only for a `cover` crop with both dimensions). Any option you do not pass at
 the call site becomes an empty string, so write a template your service
 tolerates blanks in.
 
@@ -936,6 +959,8 @@ const menu = await getGlobals('menus', { itemSlug: 'missing' }); // null
 - `quality`: `number` - Image quality (1-100, default: 85)
 - `format`: `'jpg' | 'png' | 'webp'` - Output format
 - `resize`: `'cover' | 'contain' | 'fill' | 'inside' | 'outside'` - How to fit image in dimensions (default: 'cover')
+- `position`: crop anchor for `cover`, e.g. `'top'` or `'attention'`
+- `focus`: `{ x, y }` - point to keep in view when `cover` crops to a width and height, in fractions of the image. Overrides `position`. Filled in automatically from the file's focal point, see below
 
 **HTML Generation Options:**
 

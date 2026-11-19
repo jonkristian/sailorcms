@@ -882,6 +882,11 @@ function generateTypes(
   typeDefinitions.push('  size: number;');
   typeDefinitions.push('  path: string;');
   typeDefinitions.push('  url?: string;');
+  typeDefinitions.push('  original_path?: string | null;');
+  typeDefinitions.push('  original_url?: string | null;');
+  typeDefinitions.push('  // JSON ImageEdits; read with parseImageEdits().');
+  typeDefinitions.push('  edits?: string | null;');
+  typeDefinitions.push('  previous_copies?: string | null;');
   typeDefinitions.push('  width?: number;');
   typeDefinitions.push('  height?: number;');
   typeDefinitions.push('  alt_text?: string;');

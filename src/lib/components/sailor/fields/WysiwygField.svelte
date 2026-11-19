@@ -12,6 +12,7 @@
   import { CustomImageExtension } from 'sailorcms/core/editor/extensions/CustomImageExtension';
   import { PlainBulletList } from 'sailorcms/core/editor/extensions/PlainBulletList';
   import { getFiles } from 'sailorcms/remote/files.remote.js';
+  import { getFileUrlById } from 'sailorcms/core/files/file';
   import * as Tooltip from 'sailorcms/components/ui/tooltip/index.js';
   import TooltipButton from 'sailorcms/components/sailor/TooltipButton.svelte';
   import { Separator } from 'sailorcms/components/ui/separator/index.js';
@@ -482,7 +483,14 @@
           editor
             ?.chain()
             .focus()
-            .setCustomImage({ src: file.url, alt: file.name || '', alignment: 'none' })
+            // By id, so the image follows later edits to the file instead
+            // of pinning the URL of whichever version was current now.
+            .setCustomImage({
+              src: getFileUrlById(file.id),
+              fileId: file.id,
+              alt: file.alt || file.name || '',
+              alignment: 'none'
+            })
             .run();
         }
       } catch (error) {

@@ -257,20 +257,8 @@
   }
 
   function openEditModal(file: FileWithTags) {
-    // Convert file to FileType for the modal
-    editingFile = {
-      id: file.id,
-      name: file.name,
-      url: file.url,
-      path: file.path,
-      size: file.size,
-      mime_type: file.mime_type,
-      alt: file.alt,
-      title: file.title,
-      description: file.description,
-      created_at: file.created_at,
-      updated_at: file.updated_at
-    };
+    // The whole row: the image editor needs `edits` and `original_url` too.
+    editingFile = file;
     editModalOpen = true;
   }
 

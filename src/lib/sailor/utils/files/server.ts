@@ -9,6 +9,7 @@ import {
   validateFile as validateFileUtil
 } from 'sailorcms/core/files/file.server';
 import { getSettings, parseFileSize } from 'sailorcms/core/settings/index';
+import { focusOf } from 'sailorcms/core/files/image-edits';
 import { createHash } from 'crypto';
 import crypto from 'crypto';
 import type { File as FileType, Tag } from '$sailor/generated/types';
@@ -136,7 +137,11 @@ export async function getImage(
     }
 
     // Apply transformations
-    return getFileUrlFromClient(fileUrl, { ...options, transform: true });
+    return getFileUrlFromClient(fileUrl, {
+      ...options,
+      focus: options.focus ?? focusOf(file),
+      transform: true
+    });
   } catch (error) {
     console.error(`Failed to get image URL for ID ${fileId}:`, error);
     return '';

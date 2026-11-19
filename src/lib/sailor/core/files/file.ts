@@ -1,6 +1,7 @@
 // Client-safe file utilities (no Node.js imports)
 
 import { buildTransformUrl, type ImageTransformConfig } from './transform-provider';
+import { focusApplies, formatFocusParam, type ImageEditPoint } from './image-edits';
 import { settings as generatedSettings } from '$sailor/generated/settings';
 
 export type FileTransformOptions = {
@@ -26,6 +27,12 @@ export type FileTransformOptions = {
     | 'centre'
     | 'attention'
     | 'entropy';
+  /**
+   * Point to keep in view when `resize: 'cover'` crops to `width` x
+   * `height`, in fractions of the image. Overrides `position`. `getImage()`
+   * fills it in from a file object's stored focal point.
+   */
+  focus?: ImageEditPoint;
   quality?: number;
   format?: 'jpg' | 'png' | 'webp';
   transform?: boolean;
@@ -39,6 +46,13 @@ export type FileType = {
   path: string;
   url: string;
   hash?: string | null;
+  /** Set on edited images: the upload that `path`/`url` were rendered from. */
+  original_path?: string | null;
+  original_url?: string | null;
+  /** JSON `ImageEdits`; read with `parseImageEdits()`. */
+  edits?: string | null;
+  /** JSON `[{ path, url }]` of replaced edited copies, kept until purge. */
+  previous_copies?: string | null;
   alt: string | null;
   title: string | null;
   description: string | null;
@@ -68,6 +82,15 @@ function imageTransformConfig(): ImageTransformConfig | undefined {
     ?.storage?.images?.transform;
 }
 
+/**
+ * A URL that serves a file by id: a short-lived redirect to its current URL.
+ * Unlike `file.url` it keeps pointing at the file after the file is edited,
+ * so it is the one to store wherever a URL outlives the page (rich text).
+ */
+export function getFileUrlById(fileId: string): string {
+  return `/sailor/api/images/transform?id=${encodeURIComponent(fileId)}&transform=false`;
+}
+
 export function getFileUrl(
   path: string,
   options: FileTransformOptions = { transform: true }
@@ -93,6 +116,9 @@ export function getFileUrl(
     if (options.height) params.append('height', options.height.toString());
     if (options.resize) params.append('resize', options.resize);
     if (options.position) params.append('position', options.position);
+    if (options.focus && focusApplies(options)) {
+      params.append('focus', formatFocusParam(options.focus));
+    }
     if (options.quality) params.append('quality', options.quality.toString() || '80');
     if (options.format) params.append('format', options.format);
 

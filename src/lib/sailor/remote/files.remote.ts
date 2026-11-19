@@ -13,6 +13,8 @@ import { getSettings, parseFileSize } from 'sailorcms/core/settings/index';
 import { repairFileURLs } from 'sailorcms/scripts/repair-file-urls';
 import { generateUUID } from 'sailorcms/core/utils/common';
 import { ImageProcessor } from 'sailorcms/core/services/image.server';
+import { ImageEditService } from 'sailorcms/core/services/image-edit.server';
+import { parsePreviousCopies } from 'sailorcms/core/files/image-edits';
 
 /**
  * Delete files
@@ -718,16 +720,14 @@ export const checkFiles = command('unchecked', async () => {
     // Get storage provider
     const storageProvider = await StorageProviderFactory.getProvider();
 
-    // Get existing files from database
-    const existingFiles = await db.select({ path: filesTable.path }).from(filesTable);
-    const existingPaths = new Set(existingFiles.map((f: any) => f.path));
+    const isKnown = await knownStoragePaths();
 
     // Scan storage for files
     const storageFiles = await storageProvider.listFiles();
     stats.scanned = storageFiles.length;
 
     const filesToImport = storageFiles.filter((file) => {
-      const notExists = !existingPaths.has(file.path);
+      const notExists = !isKnown(file.path);
 
       if (!notExists) {
         stats.skipped++;
@@ -766,16 +766,14 @@ export const importFiles = command(
       // Get storage provider
       const storageProvider = await StorageProviderFactory.getProvider();
 
-      // Get existing files from database
-      const existingFiles = await db.select({ path: filesTable.path }).from(filesTable);
-      const existingPaths = new Set(existingFiles.map((f: any) => f.path));
+      const isKnown = await knownStoragePaths();
 
       // Scan storage for files
       const storageFiles = await storageProvider.listFiles();
       stats.scanned = storageFiles.length;
 
       const filesToImport = storageFiles.filter((file) => {
-        const notExists = !existingPaths.has(file.path);
+        const notExists = !isKnown(file.path);
 
         if (!notExists) {
           stats.skipped++;
@@ -844,6 +842,78 @@ export const importFiles = command(
         success: false,
         error: 'Import failed',
         message: error instanceof Error ? error.message : 'Unknown error'
+      };
+    }
+  }
+);
+
+/**
+ * Every blob a file row owns: its current path and, for edited images, the
+ * upload and earlier rendered copies behind it. Local storage lists bare filenames while uploads store
+ * `uploadDir/filename`, so basenames match too (filenames carry a random
+ * suffix, so they do not collide across folders).
+ */
+async function knownStoragePaths(): Promise<(path: string) => boolean> {
+  const rows = await db
+    .select({
+      path: filesTable.path,
+      original_path: filesTable.original_path,
+      previous_copies: filesTable.previous_copies
+    })
+    .from(filesTable);
+  const known = new Set<string>();
+  for (const row of rows) {
+    const copies = parsePreviousCopies(row.previous_copies).map((c) => c.path);
+    for (const p of [row.path, row.original_path, ...copies]) {
+      if (!p) continue;
+      known.add(p);
+      known.add(p.split('/').pop()!);
+    }
+  }
+  return (path) => known.has(path) || known.has(path.split('/').pop()!);
+}
+
+/**
+ * Edit an image: crop, rotate, flip and focal point, see `ImageEdits`. The
+ * edits replace the file's current ones and are rendered from its original
+ * upload; `{}` resets it. With `asCopy`, a new file is created instead and
+ * the source file is left alone.
+ */
+export const editImage = command(
+  'unchecked',
+  async ({
+    fileId,
+    edits,
+    asCopy = false
+  }: {
+    fileId: string;
+    edits: unknown;
+    asCopy?: boolean;
+  }) => {
+    const { locals } = getRequestEvent();
+    if (!fileId) return { success: false, error: 'File ID is required' };
+
+    const permission = asCopy ? 'create' : 'update';
+    if (!(await locals.security.hasPermission(permission, 'files'))) {
+      return { success: false, error: `You do not have permission to ${permission} files` };
+    }
+
+    try {
+      const [file] = await db
+        .select()
+        .from(filesTable)
+        .where(and(eq(filesTable.id, fileId), liveOnly(filesTable)))
+        .limit(1);
+      if (!file) return { success: false, error: 'File not found' };
+
+      const saved = asCopy
+        ? await ImageEditService.saveAsCopy(file, edits, locals.user?.id ?? null)
+        : await ImageEditService.save(file, edits);
+      return { success: true, file: saved };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to edit image'
       };
     }
   }
