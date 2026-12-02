@@ -4,7 +4,7 @@
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { ChevronsUpDown, Check, X } from '@lucide/svelte';
+  import { ChevronDown, Check, X } from '@lucide/svelte';
   import { searchRelationOptions } from 'sailorcms/remote/relations.remote.js';
   import { m } from '$sailor/i18n';
 
@@ -107,11 +107,16 @@
     <Popover.Root bind:open onOpenChange={(next) => next && loadOptions()}>
       <Popover.Trigger>
         {#snippet child({ props })}
-          <Button {...props} variant="outline" class="h-9 justify-between gap-2">
+          <!-- Looks like a select, since it picks a value like one -->
+          <Button
+            {...props}
+            variant="outline"
+            class="bg-input-bg hover:bg-input-bg h-9 justify-between gap-2 pr-2 pl-2.5 font-normal"
+          >
             <span class="truncate">
               {activeLabel ?? m.collections_filter_relation_trigger()}
             </span>
-            <ChevronsUpDown class="h-4 w-4 shrink-0 opacity-50" />
+            <ChevronDown class="text-muted-foreground size-4 shrink-0" />
           </Button>
         {/snippet}
       </Popover.Trigger>

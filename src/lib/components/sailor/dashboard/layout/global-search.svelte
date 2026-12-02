@@ -3,7 +3,8 @@
   import { adminSearch } from 'sailorcms/remote/admin-search.remote.js';
   import type { AdminSearchResult } from 'sailorcms/remote/admin-search.remote.js';
   import { m } from '$sailor/i18n';
-  import Search from '@lucide/svelte/icons/search';
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
+  import { globalSearch } from './search-state.svelte';
 
   const EMPTY: AdminSearchResult = {
     content: [],
@@ -13,7 +14,6 @@
     total: 0
   };
 
-  let open = $state(false);
   let value = $state('');
   let results = $state<AdminSearchResult>(EMPTY);
   let loading = $state(false);
@@ -70,36 +70,22 @@
   function onWindowKey(e: KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      open = !open;
+      globalSearch.open = !globalSearch.open;
     }
   }
 
   // After clicking a result, the LinkItem navigates; close the dialog so
   // the next open starts fresh.
   function closeDialog() {
-    open = false;
+    globalSearch.open = false;
   }
 </script>
 
 <svelte:window onkeydown={onWindowKey} />
 
-<button
-  type="button"
-  onclick={() => (open = true)}
-  class="text-muted-foreground bg-input/30 border-input/30 hover:bg-input/50 inline-flex h-8 items-center gap-2 rounded-md border px-2 text-sm transition-colors"
-  aria-label={m.omnibar_placeholder()}
->
-  <Search class="size-4" />
-  <span class="hidden md:inline">{m.omnibar_placeholder()}</span>
-  <kbd
-    class="bg-muted text-muted-foreground ml-2 hidden h-5 items-center gap-1 rounded border px-1.5 font-mono text-[10px] font-medium select-none md:inline-flex"
-  >
-    <span class="text-xs">⌘</span>K
-  </kbd>
-</button>
 
 <Command.Dialog
-  bind:open
+  bind:open={globalSearch.open}
   onOpenChange={handleOpenChange}
   shouldFilter={false}
   title={m.omnibar_placeholder()}
@@ -108,8 +94,8 @@
   <Command.Input bind:value oninput={scheduleSearch} placeholder={m.omnibar_placeholder()} />
   <Command.List>
     {#if loading}
-      <Command.Loading class="text-muted-foreground py-6 text-center text-sm">
-        {m.common_searching()}
+      <Command.Loading class="text-muted-foreground flex items-center justify-center gap-2 py-6 text-sm">
+        <WakeLoader class="size-4" label={m.common_searching()} />{m.common_searching()}
       </Command.Loading>
     {/if}
 

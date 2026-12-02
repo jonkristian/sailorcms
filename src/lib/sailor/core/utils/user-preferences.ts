@@ -15,7 +15,15 @@ export interface UserPreferences {
    * (`'en-US'`, `'nb-NO'`, `'de-DE'`, …) or `'auto'` to follow `language`.
    */
   date_format?: string;
-  // Future: theme override, default landing page, density, etc.
+  /** Editor layout: roomy cards ('comfortable') or 'power' editing. Older saves say 'compact'. */
+  editor_layout?: 'comfortable' | 'power' | 'compact';
+  /** Admin menu: a narrow icon rail (false) or the wide menu with labels (true). */
+  nav_expanded?: boolean;
+  /** Whether the list of the collection's items is open beside the editor. */
+  items_panel?: boolean;
+  /** Per list (`global_faq`, `collection_pages`), the items turned from how it starts. */
+  folds?: Record<string, string[]>;
+  // Future: theme override, default landing page, etc.
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {

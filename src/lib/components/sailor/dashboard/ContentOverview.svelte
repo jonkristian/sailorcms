@@ -1,68 +1,56 @@
 <script lang="ts">
+  import type { Component } from 'svelte';
   import * as Card from 'sailorcms/components/ui/card/index.js';
-  import { FileText, Users, Folder, Globe } from '@lucide/svelte';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import Anchor from '@lucide/svelte/icons/anchor';
+  import ImageIcon from '@lucide/svelte/icons/image';
   import { m } from '$sailor/i18n';
+  import { getLucideIcon } from 'sailorcms/core/ui/lucide-icon';
+  import type { DashboardData } from 'sailorcms/remote/dashboard.remote';
+  import DashboardSection from './DashboardSection.svelte';
 
-  interface Props {
-    stats: {
-      collections: number;
-      users: number;
-      files: number;
-      globals: number;
-    };
-  }
-
-  let { stats }: Props = $props();
-
-  const statCards = $derived([
-    {
-      title: m.dashboard_stat_collections(),
-      value: stats.collections,
-      icon: FileText,
-      description: m.dashboard_stat_collections_help()
-    },
-    // Only show users if count > 0 (means user has permission)
-    ...(stats.users > 0
-      ? [
-          {
-            title: m.dashboard_stat_users(),
-            value: stats.users,
-            icon: Users,
-            description: m.dashboard_stat_users_help()
-          }
-        ]
-      : []),
-    {
-      title: m.dashboard_stat_media(),
-      value: stats.files,
-      icon: Folder,
-      description: m.dashboard_stat_media_help()
-    },
-    {
-      title: m.dashboard_stat_globals(),
-      value: stats.globals,
-      icon: Globe,
-      description: m.dashboard_stat_globals_help()
-    }
-  ]);
+  /** Where content lives: each collection with its counts, then globals and media. */
+  let {
+    content,
+    globals = [],
+    files
+  }: {
+    content: DashboardData['content'];
+    globals?: { name: string; href: string }[];
+    files?: { total: number } | null;
+  } = $props();
 </script>
 
-<div
-  class="grid gap-4 md:grid-cols-2"
-  class:lg:grid-cols-3={statCards.length === 3}
-  class:lg:grid-cols-4={statCards.length === 4}
->
-  {#each statCards as stat}
-    {@const IconComponent = stat.icon}
-    <Card.Root>
-      <Card.Header class="flex flex-row items-center justify-between space-y-0 pb-2">
-        <Card.Title class="text-sm font-medium">{stat.title}</Card.Title>
-        <IconComponent class="text-muted-foreground h-4 w-4" />
-      </Card.Header>
-      <Card.Content>
-        <div class="text-2xl font-bold">{stat.value}</div>
-        <p class="text-muted-foreground text-xs">{stat.description}</p>
-      </Card.Content>
-    </Card.Root>
-  {/each}
-</div>
+{#snippet row(href: string, Icon: Component<any>, label: string, meta: string)}
+  <li>
+    <a {href} class="hover:bg-muted flex items-center gap-3 rounded-lg px-3 py-2.5">
+      <Icon class="text-muted-foreground size-4 shrink-0" />
+      <span class="font-semibold">{label}</span>
+      <span class="text-muted-foreground ml-auto truncate text-sm">{meta}</span>
+    </a>
+  </li>
+{/snippet}
+
+<DashboardSection title={m.dashboard_content_title()}>
+  <Card.Root class="gap-0 p-2">
+    <ul class="flex flex-col">
+      {#each content as item (item.slug)}
+        {@render row(
+          item.href,
+          getLucideIcon(item.icon) ?? FileText,
+          item.label,
+          item.drafts ? `${item.total}, ${m.dashboard_content_drafts({ count: item.drafts })}` : `${item.total}`
+        )}
+      {/each}
+      {#if content.length && (globals.length || files)}
+        <li class="border-border mx-3 my-1 border-t" aria-hidden="true"></li>
+      {/if}
+      {#if globals.length}
+        {@render row('/sailor/globals', Anchor, m.nav_globals(), globals.map((g) => g.name).join(', '))}
+      {/if}
+      {#if files}
+        {@render row('/sailor/media', ImageIcon, m.nav_media_library(), m.dashboard_files_count({ count: files.total }))}
+      {/if}
+    </ul>
+  </Card.Root>
+</DashboardSection>

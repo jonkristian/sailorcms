@@ -7,6 +7,7 @@
   import { refreshAll } from '$app/navigation';
   import EditModal from './EditModal.svelte';
   import NestedList from 'sailorcms/components/sailor/dnd/NestedList.svelte';
+  import type { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import type { FlatItem } from 'sailorcms/components/sailor/dnd/types.ts';
   import DraggableCard from 'sailorcms/components/sailor/DraggableCard.svelte';
   import { relationBadges, relationCounts } from 'sailorcms/core/ui/relation-badge';
@@ -18,12 +19,18 @@
     items,
     addFn = $bindable<(() => void) | null>(null),
     formData = $bindable(),
+    fold,
+    locale,
     permissions
   }: {
     global: any;
     items: any[];
     addFn?: (() => void) | null;
     formData: Record<string, any>;
+    /** Which groups are open, kept by the page for its open or close all button. */
+    fold?: FoldState;
+    /** The language being edited, for localized globals. */
+    locale?: string | null;
     permissions: {
       globals: {
         create: boolean;
@@ -98,7 +105,8 @@
           items: updatedData.map((item) => ({
             id: item.id,
             parent_id: item.parent_id
-          }))
+          })),
+          locale: locale ?? undefined
         });
 
         if (result.success) {
@@ -238,6 +246,7 @@
     </div>
   {:else}
     <NestedList
+      {fold}
       data={flatItems}
       nestable={true}
       showSelection={true}
@@ -249,10 +258,10 @@
         node,
         handleDelete,
         dragHandleAttributes,
-        isDragging,
         showSelection,
         isSelected,
-        onSelectNode
+        onSelectNode,
+        tree
       }: {
         node: {
           id: string;
@@ -268,33 +277,24 @@
           ondragend: (e: DragEvent) => void;
           style: string;
         };
-        isDragging: boolean;
         showSelection: boolean;
         isSelected: boolean;
         onSelectNode: (checked: boolean) => void;
+        tree?: { indent: number; folded: boolean; onFold?: () => void };
       })}
         <DraggableCard
           title={node.name}
           subtitle={node.description}
           badges={relationBadges(node, global.fields, badgeCounts)}
-          open={false}
           onEdit={() => handleEdit(node)}
           onRemove={canDelete ? () => handleDelete(node.id) : undefined}
           showRemove={canDelete}
           dragAttributes={dragHandleAttributes}
-          {isDragging}
           {showSelection}
           {isSelected}
           {onSelectNode}
-        >
-          {#snippet children()}
-            <div class="p-4 text-center">
-              <Button onclick={() => handleEdit(node)} variant="outline">
-                Edit {global.name.singular}
-              </Button>
-            </div>
-          {/snippet}
-        </DraggableCard>
+          {tree}
+        />
       {/snippet}
     </NestedList>
   {/if}

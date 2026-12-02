@@ -1,36 +1,41 @@
 <script lang="ts">
+  import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
+  import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Label } from 'sailorcms/components/ui/label/index.js';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle
-  } from 'sailorcms/components/ui/card/index.js';
-  import { Alert, AlertDescription } from 'sailorcms/components/ui/alert/index.js';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
+  import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import { toast } from 'sailorcms/core/ui/toast';
-  import { Mail, AlertCircle, Send, RotateCcw, CheckCircle2, Copy } from '@lucide/svelte';
+  import Mail from '@lucide/svelte/icons/mail';
+  import MailX from '@lucide/svelte/icons/mail-x';
+  import Send from '@lucide/svelte/icons/send';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import Copy from '@lucide/svelte/icons/copy';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
-  import { formatTableDate } from 'sailorcms/core/utils/date';
+  import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
+  import SettingRow from 'sailorcms/components/sailor/settings/SettingRow.svelte';
+  import SaveBar from 'sailorcms/components/sailor/settings/SaveBar.svelte';
+  import { postAction } from 'sailorcms/components/sailor/settings/post-action';
+  import { formatRelativeTime, formatTableDate } from 'sailorcms/core/utils/date';
   import { highlightHtmlSync } from 'sailorcms/core/ui/syntax-highlighting';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { m } from '$sailor/i18n';
 
   let { data } = $props();
 
-  let form = $state({
-    // svelte-ignore state_referenced_locally
-    driver: data.activeDriver,
-    // svelte-ignore state_referenced_locally
-    senderAccountId: data.senderAccountId
-  });
+  type Form = { driver: string; senderAccountId: string };
+  let saved = $state<Form>(
+    untrack(() => ({ driver: data.activeDriver, senderAccountId: data.senderAccountId }))
+  );
+  let form = $state<Form>(untrack(() => ({ ...saved })));
+  const dirty = $derived(
+    form.driver !== saved.driver || form.senderAccountId !== saved.senderAccountId
+  );
   let saving = $state(false);
   let testing = $state(false);
   let selectedEvent = $state<(typeof data.events.items)[number] | null>(null);
@@ -41,11 +46,31 @@
   let bodyView = $state<'preview' | 'source'>('preview');
 
   const eventColumns = [
-    { key: 'status', label: m.mail_outbox_col_status() },
     { key: 'to_address', label: m.mail_outbox_col_to() },
     { key: 'subject', label: m.mail_outbox_col_subject() },
-    { key: 'created_at', label: m.mail_outbox_col_when() }
+    { key: 'status', label: m.mail_outbox_col_status(), width: 170 },
+    { key: 'created_at', label: m.mail_outbox_col_when(), width: 130 }
   ];
+
+  // The latest failed send, shown at the top to retry
+  const failed = $derived(data.events.items.find((event) => event.status === 'failed'));
+
+  // What the environment provides for the chosen way of sending
+  const envKeys = $derived(
+    form.driver === 'gmail'
+      ? ['mail.gmail.client_id', 'mail.gmail.client_secret_set']
+      : ['mail.smtp.host', 'mail.smtp.port', 'mail.smtp.from', 'mail.smtp.credentials_set']
+  );
+  const envLabels: Record<string, string> = {
+    'mail.smtp.host': 'host',
+    'mail.smtp.port': 'port',
+    'mail.smtp.from': 'from',
+    'mail.smtp.credentials_set': m.settings_mail_env_credentials_label().toLowerCase(),
+    'mail.gmail.client_id': 'client ID',
+    'mail.gmail.client_secret_set': m.settings_mail_env_client_secret_label().toLowerCase()
+  };
+  const envSet = $derived(envKeys.filter((key) => data.envSettings[key]));
+  const envMissing = $derived(envKeys.filter((key) => !data.envSettings[key]));
 
   async function copyMessageId(messageId: string) {
     try {
@@ -59,19 +84,15 @@
   async function handleRetry(id: string) {
     retrying = true;
     try {
-      const body = new FormData();
-      body.set('id', id);
-      const res = await fetch('?/retry', { method: 'POST', body });
-      const result = await res.json();
-      if (result.type === 'failure') {
-        toast.error(result.data?.error || m.mail_outbox_retry_error());
-      } else {
-        toast.success(m.mail_outbox_retry_success());
-        selectedEvent = null;
-        await refreshAll();
+      const result = await postAction('retry', { id });
+      if (!result.ok) {
+        toast.error(result.error || m.mail_outbox_retry_error());
+        return;
       }
-    } catch (e) {
-      console.error('Retry mail error:', e);
+      toast.success(m.mail_outbox_retry_success());
+      selectedEvent = null;
+      await refreshAll();
+    } catch {
       toast.error(m.mail_outbox_retry_error());
     } finally {
       retrying = false;
@@ -85,23 +106,21 @@
       m.settings_mail_sender_auto()
   );
 
-  async function handleSave(event: Event) {
-    event.preventDefault();
+  async function save() {
     saving = true;
     try {
-      const body = new FormData();
-      body.set('driver', form.driver);
-      body.set('sender_account_id', driverNeedsAccount ? form.senderAccountId : '');
-      const res = await fetch('?/save', { method: 'POST', body });
-      const result = await res.json();
-      if (result.type === 'failure') {
-        toast.error(result.data?.error || m.settings_mail_save_error());
-      } else {
-        toast.success(m.settings_mail_save_success());
-        await refreshAll();
+      const result = await postAction('save', {
+        driver: form.driver,
+        sender_account_id: driverNeedsAccount ? form.senderAccountId : ''
+      });
+      if (!result.ok) {
+        toast.error(result.error || m.settings_mail_save_error());
+        return;
       }
-    } catch (e) {
-      console.error('Save mail settings error:', e);
+      saved = { ...form };
+      toast.success(m.settings_mail_save_success());
+      await refreshAll();
+    } catch {
       toast.error(m.settings_mail_save_error());
     } finally {
       saving = false;
@@ -111,15 +130,10 @@
   async function handleTest() {
     testing = true;
     try {
-      const res = await fetch('?/test', { method: 'POST', body: new FormData() });
-      const result = await res.json();
-      if (result.type === 'failure') {
-        toast.error(result.data?.error || m.account_mail_test_error_generic());
-      } else {
-        toast.success(m.settings_mail_test_success());
-      }
-    } catch (e) {
-      console.error('Test mail error:', e);
+      const result = await postAction('test');
+      if (result.ok) toast.success(m.settings_mail_test_success());
+      else toast.error(result.error || m.account_mail_test_error_generic());
+    } catch {
       toast.error(m.account_mail_test_error_generic());
     } finally {
       testing = false;
@@ -131,256 +145,183 @@
   <title>{m.settings_mail_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Header title={m.settings_mail_page_title()} description={m.settings_mail_page_description()} />
+<Header title={m.settings_nav_mail_label()} description={m.settings_mail_page_description()} />
 
-<div>
-  <Card>
-    <CardHeader>
-      <CardTitle class="flex items-center gap-2">
-        <Mail class="h-5 w-5" />
-        {m.settings_mail_card_title()}
-      </CardTitle>
-    </CardHeader>
-    <CardContent>
-      <form onsubmit={handleSave} class="space-y-6">
-        <div class="space-y-2">
-          <Label>{m.settings_mail_driver_label()}</Label>
+<div class="flex flex-col gap-8">
+  {#if failed}
+    <div class="bg-destructive/10 flex items-start gap-3 rounded-xl p-4">
+      <MailX class="text-destructive mt-0.5 size-5 shrink-0" />
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold">
+          {m.settings_mail_failed_banner({ subject: failed.subject, to: failed.to_address })}
+        </p>
+        {#if failed.error_message}
+          <p class="text-muted-foreground text-sm break-words">{failed.error_message}</p>
+        {/if}
+      </div>
+      <Button size="sm" onclick={() => handleRetry(failed.id)} disabled={retrying}>
+        <RotateCcw />{retrying ? m.mail_outbox_retrying() : m.mail_outbox_retry()}
+      </Button>
+    </div>
+  {/if}
+
+  <SettingsCard>
+    <SettingRow label={m.settings_mail_driver_label()} hint={m.settings_mail_driver_hint()}>
+      {#if data.driverNames.length <= 3}
+        <div class="bg-muted flex rounded-lg p-0.5 text-sm font-semibold" role="radiogroup">
+          {#each data.driverNames as name (name)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={form.driver === name}
+              class={[
+                'flex-1 rounded-md py-1.5',
+                form.driver === name
+                  ? 'bg-background shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              ]}
+              onclick={() => (form.driver = name)}
+            >
+              {name === 'smtp' ? 'SMTP' : name.charAt(0).toUpperCase() + name.slice(1)}
+            </button>
+          {/each}
+        </div>
+      {:else}
+        <Select.Root
+          type="single"
+          value={form.driver}
+          onValueChange={(v) => (form.driver = v ?? form.driver)}
+        >
+          <Select.Trigger class="w-full">{form.driver}</Select.Trigger>
+          <Select.Content>
+            {#each data.driverNames as name (name)}
+              <Select.Item value={name}>{name}</Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      {/if}
+      <p class="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+        {#if envSet.length}
+          <span class="flex items-center gap-1.5">
+            <CircleCheck class="text-success size-3.5" />
+            {m.settings_mail_env_set({ list: envSet.map((key) => envLabels[key]).join(', ') })}
+          </span>
+        {/if}
+        {#if envMissing.length}
+          <span class="text-destructive flex items-center gap-1.5">
+            <CircleAlert class="size-3.5" />
+            {m.settings_mail_env_missing({
+              list: envMissing.map((key) => envLabels[key]).join(', ')
+            })}
+          </span>
+        {/if}
+      </p>
+    </SettingRow>
+
+    {#if driverNeedsAccount}
+      <SettingRow label={m.settings_mail_sender_label()} hint={m.settings_mail_sender_hint()}>
+        {#if candidates.length === 0}
+          <p class="text-destructive text-sm">{m.settings_mail_sender_none()}</p>
+        {:else}
           <Select.Root
             type="single"
-            value={form.driver}
-            onValueChange={(v) => (form.driver = v ?? form.driver)}
+            value={form.senderAccountId}
+            onValueChange={(v) => (form.senderAccountId = v ?? '')}
           >
-            <Select.Trigger class="w-full">{form.driver}</Select.Trigger>
+            <Select.Trigger class="w-full">{selectedCandidateLabel}</Select.Trigger>
             <Select.Content>
-              {#each data.driverNames as name (name)}
-                <Select.Item value={name}>{name}</Select.Item>
+              <Select.Item value="">{m.settings_mail_sender_auto()}</Select.Item>
+              {#each candidates as cand (cand.id)}
+                <Select.Item value={cand.id}>{cand.userLabel}</Select.Item>
               {/each}
             </Select.Content>
           </Select.Root>
-        </div>
-
-        {#if driverNeedsAccount}
-          <div class="space-y-2">
-            <Label>{m.settings_mail_sender_label()}</Label>
-            {#if candidates.length === 0}
-              <Alert>
-                <AlertCircle class="h-4 w-4" />
-                <AlertDescription>
-                  {m.settings_mail_sender_none()}
-                </AlertDescription>
-              </Alert>
-            {:else}
-              <Select.Root
-                type="single"
-                value={form.senderAccountId}
-                onValueChange={(v) => (form.senderAccountId = v ?? '')}
-              >
-                <Select.Trigger class="w-full">{selectedCandidateLabel}</Select.Trigger>
-                <Select.Content>
-                  <Select.Item value="">{m.settings_mail_sender_auto()}</Select.Item>
-                  {#each candidates as cand (cand.id)}
-                    <Select.Item value={cand.id}>{cand.userLabel}</Select.Item>
-                  {/each}
-                </Select.Content>
-              </Select.Root>
-            {/if}
-          </div>
         {/if}
+      </SettingRow>
+    {/if}
 
-        <div class="flex gap-2 border-t pt-4">
-          <Button type="submit" disabled={saving}>
-            {saving ? m.common_saving() : m.common_save()}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onclick={handleTest}
-            disabled={testing || !data.mailConfigured}
-          >
-            <Send class="mr-2 h-4 w-4" />
-            {testing ? m.account_mail_test_sending() : m.settings_mail_test_button()}
-          </Button>
-        </div>
-      </form>
-    </CardContent>
-  </Card>
+    <SettingRow label={m.settings_mail_test_label()} hint={m.settings_mail_test_hint()}>
+      <Button
+        variant="outline"
+        class="self-start"
+        onclick={handleTest}
+        disabled={testing || dirty || !data.mailConfigured}
+      >
+        <Send />{testing ? m.account_mail_test_sending() : m.settings_mail_test_button()}
+      </Button>
+    </SettingRow>
+  </SettingsCard>
 
-  <!--
-    Environment summary — what `.env` provides, read-only. Shown only when at
-    least one mail env var was synced so a fresh install with nothing wired
-    doesn't get an empty card. SMTP and Gmail blocks render independently
-    based on what's actually present; credentials show as a checkmark, never
-    the value.
-  -->
-  {#if Object.keys(data.envSettings).length > 0}
-    {@const smtpKeys = [
-      ['mail.smtp.host', 'SMTP host'],
-      ['mail.smtp.port', 'SMTP port'],
-      ['mail.smtp.from', 'SMTP from'],
-      ['mail.smtp.secure', 'SMTP TLS forced']
-    ]}
-    {@const gmailKeys = [['mail.gmail.client_id', 'Google OAuth client ID']]}
-    {@const hasSmtp =
-      smtpKeys.some(([k]) => data.envSettings[k]) || data.envSettings['mail.smtp.credentials_set']}
-    {@const hasGmail =
-      data.envSettings['mail.gmail.client_id'] || data.envSettings['mail.gmail.client_secret_set']}
-
-    <Card class="mt-6">
-      <CardHeader>
-        <CardTitle class="flex items-center gap-2">
-          <AlertCircle class="h-5 w-5" />
-          {m.settings_mail_env_title()}
-        </CardTitle>
-        <CardDescription>{m.settings_mail_env_description()}</CardDescription>
-      </CardHeader>
-      <CardContent class="space-y-6">
-        <!--
-          2-column grid + label/`<code>`-chip pairs mirror `/sailor/settings/storage`'s
-          "Current configuration" card so env-derived info reads the same way
-          across the admin. `break-all` accommodates the long Gmail client ID;
-          credential rows show a green check rather than the value.
-        -->
-        {#if hasSmtp}
-          <div>
-            <h3 class="mb-3 text-sm font-semibold">SMTP</h3>
-            <div class="grid grid-cols-2 gap-4">
-              {#each smtpKeys as [key, label] (key)}
-                {#if data.envSettings[key]}
-                  <div>
-                    <h4 class="text-muted-foreground mb-1 text-sm font-medium">{label}</h4>
-                    <code class="bg-muted block rounded px-2 py-1 text-sm break-all"
-                      >{data.envSettings[key]}</code
-                    >
-                  </div>
-                {/if}
-              {/each}
-              {#if data.envSettings['mail.smtp.credentials_set']}
-                <div>
-                  <h4 class="text-muted-foreground mb-1 text-sm font-medium">
-                    {m.settings_mail_env_credentials_label()}
-                  </h4>
-                  <code
-                    class="bg-muted inline-block rounded px-2 py-1 text-sm text-emerald-600 dark:text-emerald-400"
-                    >✓ {m.settings_mail_env_configured()}</code
-                  >
-                </div>
-              {/if}
-            </div>
-          </div>
-        {/if}
-
-        {#if hasGmail}
-          <div>
-            <h3 class="mb-3 text-sm font-semibold">Gmail</h3>
-            <div class="grid grid-cols-2 gap-4">
-              {#each gmailKeys as [key, label] (key)}
-                {#if data.envSettings[key]}
-                  <div>
-                    <h4 class="text-muted-foreground mb-1 text-sm font-medium">{label}</h4>
-                    <code class="bg-muted block rounded px-2 py-1 text-sm break-all"
-                      >{data.envSettings[key]}</code
-                    >
-                  </div>
-                {/if}
-              {/each}
-              {#if data.envSettings['mail.gmail.client_secret_set']}
-                <div>
-                  <h4 class="text-muted-foreground mb-1 text-sm font-medium">
-                    {m.settings_mail_env_client_secret_label()}
-                  </h4>
-                  <code
-                    class="bg-muted inline-block rounded px-2 py-1 text-sm text-emerald-600 dark:text-emerald-400"
-                    >✓ {m.settings_mail_env_configured()}</code
-                  >
-                </div>
-              {/if}
-            </div>
-          </div>
-        {/if}
-      </CardContent>
-    </Card>
-  {/if}
-
-  <!--
-    Send events list. "At-a-glance" framing — status summary in the header so
-    the admin sees current outbox health at a glance, full pagination below
-    for browsing history. Retry updates a row in place (status flips back to
-    'sent', attempts increment), so a successful retry naturally clears the
-    failed badge.
-  -->
-  <Card class="mt-6">
-    <CardHeader>
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <CardTitle class="flex items-center gap-2">
-            <Mail class="h-5 w-5" />
-            {m.settings_mail_events_title()}
-          </CardTitle>
-          <CardDescription>{m.settings_mail_events_description()}</CardDescription>
-        </div>
-        {#if data.failedCount > 0}
-          <Badge variant="destructive" class="shrink-0">
-            <AlertCircle class="mr-1 h-3 w-3" />
-            {m.settings_mail_events_failed_count({ count: data.failedCount })}
-          </Badge>
-        {:else if data.events.items.length > 0}
-          <Badge variant="secondary" class="shrink-0">
-            <CheckCircle2 class="mr-1 h-3 w-3" />
-            {m.settings_mail_events_healthy()}
-          </Badge>
-        {/if}
-      </div>
-    </CardHeader>
-    <CardContent class="space-y-4">
-      {#if data.events.items.length === 0}
-        <p class="text-muted-foreground py-4 text-center text-sm">
-          {m.mail_outbox_empty()}
-        </p>
-      {:else}
-        <DataTable
-          items={data.events.items}
-          columns={eventColumns}
-          onRowClick={(item) => (selectedEvent = item)}
-        >
-          {#snippet cellRenderer(item: (typeof data.events.items)[number], column: { key: string })}
-            {#if column.key === 'status'}
-              <Badge
-                variant={item.status === 'sent' ? 'secondary' : 'destructive'}
-                class="capitalize"
-              >
-                {item.status}
-              </Badge>
-            {:else if column.key === 'to_address'}
-              <span class="block truncate font-medium" title={item.to_address}>
-                {item.to_address}
-              </span>
-            {:else if column.key === 'subject'}
-              <span class="block truncate" title={item.subject}>{item.subject}</span>
-            {:else if column.key === 'created_at'}
-              {formatTableDate(item.created_at as any, getUserLocale())}
-            {:else}
-              {(item as any)[column.key] ?? '-'}
-            {/if}
-          {/snippet}
-        </DataTable>
-
-        {#if data.events.total > data.events.pageSize}
+  <SettingsSection
+    title={m.settings_mail_events_title()}
+    meta={data.failedCount
+      ? m.settings_mail_events_failed_count({ count: data.failedCount })
+      : data.events.items.length
+        ? m.settings_mail_events_healthy()
+        : ''}
+  >
+    {#if data.events.items.length === 0}
+      <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
+        {m.mail_outbox_empty()}
+      </p>
+    {:else}
+      <DataTable
+        items={data.events.items}
+        columns={eventColumns}
+        onRowClick={(item) => (selectedEvent = item)}
+      >
+        {#snippet cellRenderer(item: (typeof data.events.items)[number], column: { key: string })}
+          {#if column.key === 'status'}
+            <span
+              class={[
+                'flex items-center gap-1.5 text-sm',
+                item.status !== 'sent' && 'text-destructive'
+              ]}
+            >
+              <span
+                class={[
+                  'size-2 shrink-0 rounded-full',
+                  item.status === 'sent' ? 'bg-success' : 'bg-destructive'
+                ]}
+              ></span>
+              {item.status === 'sent'
+                ? m.mail_outbox_status_sent()
+                : (item.attempts ?? 1) > 1
+                  ? m.settings_mail_failed_tries({ count: item.attempts ?? 1 })
+                  : m.mail_outbox_status_failed()}
+            </span>
+          {:else if column.key === 'to_address'}
+            <span class="block truncate font-medium" title={item.to_address}>
+              {item.to_address}
+            </span>
+          {:else if column.key === 'subject'}
+            <span class="block truncate" title={item.subject}>{item.subject}</span>
+          {:else if column.key === 'created_at'}
+            <span class="text-muted-foreground text-sm">
+              {formatRelativeTime(item.created_at as any, getUserLocale())}
+            </span>
+          {/if}
+        {/snippet}
+        {#snippet footer()}
           <Pagination
+            class=""
             page={data.events.page}
             pageSize={data.events.pageSize}
             totalItems={data.events.total}
             totalPages={Math.max(1, Math.ceil(data.events.total / data.events.pageSize))}
             hasNextPage={data.events.page * data.events.pageSize < data.events.total}
             hasPreviousPage={data.events.page > 1}
-            useUrlNavigation={true}
-            showTotalItems={true}
-            showPageSizeSelector={true}
+            useUrlNavigation
+            showTotalItems
+            showPageSizeSelector
           />
-        {/if}
-      {/if}
-    </CardContent>
-  </Card>
+        {/snippet}
+      </DataTable>
+    {/if}
+  </SettingsSection>
 </div>
+
+<SaveBar {dirty} {saving} onSave={save} onDiscard={() => (form = { ...saved })} />
 
 <Dialog.Root
   open={selectedEvent !== null}

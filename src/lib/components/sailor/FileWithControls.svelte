@@ -186,41 +186,47 @@
     {/if}
   {/if}
 
-  <!-- Control buttons overlay - top right like file-picker -->
-  {#if controls.length > 0}
-    <div
-      class="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-black/70 p-1 transition-opacity group-hover:opacity-100"
-      class:opacity-0={!(selected || selectionActive)}
-      class:opacity-100={selected || selectionActive}
+  <!-- Controls: the checkbox in the top left corner, the actions in the top right -->
+  {#if controls.includes('select') && showSelection}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <label
+      class={[
+        'absolute top-1.5 left-1.5 flex cursor-pointer items-center justify-center rounded-md bg-black/70 p-1.5 transition-opacity hover:bg-black/80',
+        selected || selectionActive
+          ? 'opacity-100'
+          : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+      ]}
+      onclick={(e) => {
+        // Don't let the click bubble up to the tile's onclick (which opens
+        // the edit modal). Toggle selection inline so clicking anywhere on
+        // the label area works, not just the small checkbox button itself.
+        // Keyboard a11y is provided by the inner Checkbox button.
+        e.preventDefault();
+        e.stopPropagation();
+        handleSelect();
+      }}
     >
-      <!-- Selection checkbox -->
-      {#if controls.includes('select') && showSelection}
-        <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-        <label
-          class="flex cursor-pointer items-center justify-center rounded p-1 hover:bg-white/20"
-          onclick={(e) => {
-            // Don't let the click bubble up to the tile's onclick (which opens
-            // the edit modal). Toggle selection inline so clicking anywhere on
-            // the label area works, not just the small checkbox button itself.
-            // Keyboard a11y is provided by the inner Checkbox button.
-            e.preventDefault();
-            e.stopPropagation();
-            handleSelect();
-          }}
-        >
-          <CheckboxComponent
-            checked={selected}
-            aria-label={m.file_controls_select_image()}
-            class="pointer-events-none h-3 w-3 border-white data-[state=checked]:border-white data-[state=checked]:bg-white data-[state=checked]:text-black"
-          />
-        </label>
-      {/if}
-
+      <CheckboxComponent
+        checked={selected}
+        aria-label={m.file_controls_select_image()}
+        class="pointer-events-none h-3 w-3 border-white data-[state=checked]:border-white data-[state=checked]:bg-white data-[state=checked]:text-black"
+      />
+    </label>
+  {/if}
+  {#if controls.some((c) => c !== 'select')}
+    <div
+      class={[
+        'absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-md bg-black/70 p-0.5 transition-opacity',
+        selected || selectionActive
+          ? 'opacity-100'
+          : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+      ]}
+    >
       <!-- Drag handle - only show for existing files -->
       {#if controls.includes('drag') && !isMissingFile}
         <div
-          class="flex cursor-grab items-center justify-center rounded p-1 hover:bg-white/20"
+          class="flex cursor-grab items-center justify-center rounded p-1 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white"
           role="button"
           tabindex="0"
           aria-label={m.file_controls_drag_handle()}
@@ -235,7 +241,7 @@
       <!-- Copy filename button - only show if we have a real filename -->
       {#if controls.includes('copy') && filename && !isMissingFile && filename !== 'Missing file' && filename !== 'unknown'}
         <div
-          class="flex cursor-pointer items-center justify-center rounded p-1 hover:bg-white/20"
+          class="flex cursor-pointer items-center justify-center rounded p-1 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white"
           onclick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -259,7 +265,7 @@
       <!-- Remove button -->
       {#if controls.includes('remove')}
         <div
-          class="flex cursor-pointer items-center justify-center rounded p-1 hover:bg-white/20"
+          class="flex cursor-pointer items-center justify-center rounded p-1 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white"
           onclick={(e) => {
             e.preventDefault();
             e.stopPropagation();

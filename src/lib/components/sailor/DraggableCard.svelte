@@ -1,11 +1,21 @@
 <script lang="ts">
-  import { ChevronDown, Trash2, GripVertical, Edit, Group } from '@lucide/svelte';
+  import {
+    ChevronDown,
+    ChevronRight,
+    ChevronUp,
+    Ellipsis,
+    Trash2,
+    GripVertical,
+    Pencil,
+    Group
+  } from '@lucide/svelte';
+  import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
+  import IconAction from './editor/IconAction.svelte';
+  import StatusDot from './StatusDot.svelte';
   import { slide } from 'svelte/transition';
   import { quintIn, quintOut } from 'svelte/easing';
   import { m } from '$sailor/i18n';
-  import { getStatusBadge } from 'sailorcms/core/ui/status-badge';
   import { stripHtml } from 'sailorcms/core/content/display';
 
   let {
@@ -18,7 +28,6 @@
     onRemove,
     showRemove = true,
     dragAttributes = {},
-    isDragging = false,
     children,
     tags = [],
     badges = [],
@@ -28,7 +37,8 @@
     onSelectNode,
     status,
     statusOptions,
-    onStatusToggle
+    onStatusToggle,
+    tree
   }: {
     title: string;
     subtitle?: string;
@@ -41,31 +51,43 @@
     onRemove?: () => void;
     showRemove?: boolean;
     dragAttributes?: Record<string, any>;
-    isDragging?: boolean;
     children?: any;
     tags?: Array<{ name: string } | string>;
     featured?: boolean;
     showSelection?: boolean;
     isSelected?: boolean;
-    onSelectNode?: (checked: boolean) => void;
+    /** `range` when Shift was held, to tick every row from the last one clicked. */
+    onSelectNode?: (checked: boolean, range?: boolean) => void;
     status?: string | null;
     statusOptions?: Array<{ label: string; value: string }>;
     onStatusToggle?: (next: string) => void;
+    /**
+     * Its place in a tree: checkbox and grip stay in a column at the left, and the
+     * title steps in by `indent`, after a fold arrow when it has children, or an
+     * empty slot as wide (`slot`) so it lines up with rows that have one.
+     */
+    tree?: { indent: number; slot?: boolean; folded: boolean; onFold?: () => void };
   } = $props();
 
   // Callers pass a description straight through, and a description can be a
   // rich text field. Both the preview and its tooltip render as text, so any
   // markup would show up literally.
-  const subtitleText = $derived(subtitle ? stripHtml(subtitle) : '');
+  // A description that opens with the title says it twice, so only the rest shows.
+  // Whether Shift was held as the checkbox was pressed
+  let shift = false;
+
+  const subtitleText = $derived.by(() => {
+    const text = subtitle ? stripHtml(subtitle).trim() : '';
+    if (!text.toLowerCase().startsWith(title.toLowerCase())) return text;
+    return text.slice(title.length).replace(/^[\s\-–—:,.]+/, '');
+  });
 
   // Row click expands/collapses only when there is something to expand AND
   // when the card isn't using a modal-edit pattern (onEdit takes over from
   // the chevron and inline expansion in that mode).
   let rowToggleEnabled = $derived(!!children && !onEdit);
-  // Translated label + base classes for known statuses (published / draft /
-  // archived / private / active). Unknown values fall back to the raw string
-  // with muted styling — covers consumer-custom select values.
-  let statusBadge = $derived(status ? getStatusBadge(status) : null);
+  /** What a click on the row or its title does: open the item, or fold its fields. */
+  const rowAction = $derived(onEdit ?? (rowToggleEnabled ? handleToggle : undefined));
 
   function handleToggle() {
     open = !open;
@@ -73,16 +95,7 @@
   }
 
   function handleHeaderClick() {
-    if (!rowToggleEnabled) return;
-    handleToggle();
-  }
-
-  function handleHeaderKey(e: KeyboardEvent) {
-    if (!rowToggleEnabled) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handleToggle();
-    }
+    rowAction?.();
   }
 
   function handleStatusClick() {
@@ -93,163 +106,169 @@
   }
 </script>
 
-<div
-  class="border-border bg-muted/20 overflow-hidden rounded-lg border transition-all duration-200 {isDragging
-    ? 'shadow-lg'
-    : ''}"
-  role="listitem"
->
-  <!-- Header -->
+<!-- A row in a sortable list: the grip and title first, quiet actions last, and the
+     fields below when open. Rows share one card with a line between them (the list
+     draws it); a selected row is tinted -->
+<div class={['flex flex-col', isSelected && 'bg-primary/5']} role="listitem">
+  <!-- The title is the toggle; a click anywhere on the row does the same, for the mouse -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
-    class="bg-muted/30 hover:bg-muted/50 flex items-center justify-between px-4 py-1 transition-colors {rowToggleEnabled
-      ? 'cursor-pointer'
-      : ''}"
-    role="button"
-    tabindex="0"
+    class={[
+      'group/row hover:bg-muted/40 flex min-h-11.5 min-w-0 items-center gap-2 py-1 pr-1.5 pl-4',
+      rowAction && 'cursor-pointer'
+    ]}
     onclick={handleHeaderClick}
-    onkeydown={handleHeaderKey}
   >
-    <div class="flex items-center gap-3">
-      <button
-        class="text-muted-foreground hover:bg-muted/50 cursor-grab rounded p-1 transition-colors hover:cursor-grabbing"
-        data-drag-handle
-        tabindex="-1"
+    {#if showSelection}
+      <!-- Bound both ways, so it always shows the list's selection, which a group's
+           heading or a Shift range can change for more than this row -->
+      <Checkbox
+        bind:checked={
+          () => isSelected,
+          (checked) => {
+            onSelectNode?.(checked, shift);
+            shift = false;
+          }
+        }
+        onpointerdown={(e: PointerEvent) => (shift = e.shiftKey)}
         onclick={(e) => e.stopPropagation()}
-        {...dragAttributes}
-      >
-        <GripVertical class="h-4 w-4" />
-      </button>
-      <div class="flex items-center gap-2">
-        <div class="flex items-center gap-2">
-          <h4 class="text-sm leading-tight font-medium">{title}</h4>
-          {#if subtitleText}
-            <span class="text-muted-foreground max-w-[200px] truncate text-xs" title={subtitleText}>
-              • {subtitleText}
-            </span>
-          {/if}
-        </div>
-        {#if badges && badges.length > 0}
-          <div class="flex gap-1">
-            {#each badges as badge (badge.label)}
-              <span
-                class="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs tabular-nums"
-                title="{badge.label}: {badge.count}"
-              >
-                {badge.count}
-              </span>
-            {/each}
-          </div>
+        aria-label={m.draggable_select_row()}
+      />
+    {/if}
+    <button
+      type="button"
+      class="text-muted-foreground/60 hover:bg-muted hover:text-foreground flex h-7 w-4 shrink-0 cursor-grab items-center justify-center rounded-md active:cursor-grabbing"
+      data-drag-handle
+      tabindex="-1"
+      aria-label={m.table_drag_to_reorder()}
+      onclick={(e) => e.stopPropagation()}
+      {...dragAttributes}
+    >
+      <GripVertical class="size-4" />
+    </button>
+    {#if tree && (tree.indent || tree.onFold || tree.slot)}
+      <span class="flex shrink-0 items-center" style="padding-left: {tree.indent}px">
+        {#if tree.onFold}
+          <button
+            type="button"
+            class="text-muted-foreground hover:bg-muted hover:text-foreground flex size-5 items-center justify-center rounded"
+            aria-expanded={!tree.folded}
+            aria-label={tree.folded
+              ? m.draggable_unfold({ name: title })
+              : m.draggable_fold({ name: title })}
+            onclick={(e) => {
+              e.stopPropagation();
+              tree.onFold?.();
+            }}
+          >
+            <ChevronRight class={['size-4 transition-transform', !tree.folded && 'rotate-90']} />
+          </button>
+        {:else if tree.slot}
+          <span class="size-5"></span>
         {/if}
-        {#if tags && tags.length > 0}
-          <div class="flex gap-1">
-            {#each tags.slice(0, 3) as tag (typeof tag === 'string' ? tag : tag.name)}
-              <span class="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-xs">
-                {typeof tag === 'string' ? tag : tag.name}
-              </span>
-            {/each}
-            {#if tags.length > 3}
-              <span class="text-muted-foreground text-xs">
-                {m.draggable_more_count({ count: tags.length - 3 })}
-              </span>
-            {/if}
-          </div>
-        {/if}
-      </div>
-      {#if featured}
-        <span
-          class="bg-primary/10 text-primary border-primary/20 rounded-full border px-2 py-0.5 text-xs font-medium"
-        >
-          {m.draggable_featured()}
-        </span>
-      {/if}
-    </div>
-    <div class="flex items-center gap-2">
-      {#if status && statusBadge && onStatusToggle}
+      </span>
+    {/if}
+    <!-- Medium, like titles in the lists' tables; a group's heading row stands out -->
+    <h4 class={['min-w-0 truncate text-sm', tree?.onFold ? 'font-semibold' : 'font-medium']}>
+      {#if rowAction}
         <button
           type="button"
+          class="hover:text-primary text-left"
+          aria-expanded={onEdit ? undefined : open}
           onclick={(e) => {
             e.stopPropagation();
-            handleStatusClick();
-          }}
-          class="cursor-pointer rounded-full px-2 py-0.5 text-xs font-medium transition-opacity hover:opacity-80 {statusBadge.classes}"
+            rowAction?.();
+          }}>{title}</button
         >
-          {statusBadge.label}
+      {:else}
+        {title}
+      {/if}
+    </h4>
+    {#if subtitleText}
+      <span class="text-muted-foreground/80 min-w-0 truncate text-xs" title={subtitleText}>
+        {subtitleText}
+      </span>
+    {/if}
+    {#each tags.slice(0, 3) as tag (typeof tag === 'string' ? tag : tag.name)}
+      <span class="bg-secondary text-primary shrink-0 rounded-full px-2 py-0.5 text-xs">
+        {typeof tag === 'string' ? tag : tag.name}
+      </span>
+    {/each}
+    {#if tags.length > 3}
+      <span class="text-muted-foreground shrink-0 text-xs">
+        {m.draggable_more_count({ count: tags.length - 3 })}
+      </span>
+    {/if}
+    {#if featured}
+      <span class="bg-secondary text-primary shrink-0 rounded-full px-2 py-0.5 text-xs font-medium">
+        {m.draggable_featured()}
+      </span>
+    {/if}
+
+    <div
+      class="ml-auto flex shrink-0 items-center"
+      role="presentation"
+      onclick={(e) => e.stopPropagation()}
+    >
+      <!-- Counts as a right-aligned column, so they line up down the list -->
+      {#each badges as badge (badge.label)}
+        <span
+          class="text-muted-foreground w-10 text-right text-sm tabular-nums"
+          title="{badge.label}: {badge.count}"
+        >
+          {badge.count}
+        </span>
+      {/each}
+      {#if status && onStatusToggle}
+        <button
+          type="button"
+          onclick={handleStatusClick}
+          class="hover:bg-muted mr-1 rounded-md px-2 py-1 text-[13px]"
+          title={m.draggable_status_toggle()}
+        >
+          <StatusDot {status} />
         </button>
       {/if}
-      {#if onEdit}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onclick={(e) => {
-            e.stopPropagation();
-            onEdit();
-          }}
-          class="text-muted-foreground hover:text-foreground size-8 cursor-pointer"
-        >
-          <Edit class="h-4 w-4" />
-        </Button>
-      {/if}
-      {#if onGroup}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onclick={(e) => {
-            e.stopPropagation();
-            onGroup();
-          }}
-          class="text-muted-foreground hover:text-foreground size-8 cursor-pointer"
-          aria-label={m.block_group_wrap_block()}
-        >
-          <Group class="h-4 w-4" />
-        </Button>
-      {/if}
-      {#if showRemove}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onclick={(e) => {
-            e.stopPropagation();
-            onRemove?.();
-          }}
-          class="text-destructive hover:text-destructive/90 size-8 cursor-pointer"
-        >
-          <Trash2 class="h-4 w-4" />
-        </Button>
-      {/if}
-      {#if showSelection}
-        <div class="flex items-center justify-center">
-          <Checkbox
-            checked={isSelected}
-            onCheckedChange={(checked) => onSelectNode?.(!!checked)}
-            aria-label={m.draggable_select_row()}
-            onclick={(e) => e.stopPropagation()}
-          />
-        </div>
+      <!-- One quiet menu for the row's actions; the row itself opens the item -->
+      {#if onEdit || onGroup || showRemove}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <IconAction {...props} icon={Ellipsis} label={m.table_actions()} />
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" class="w-44">
+            {#if onEdit}
+              <DropdownMenu.Item onSelect={onEdit}
+                ><Pencil />{m.table_action_edit()}</DropdownMenu.Item
+              >
+            {/if}
+            {#if onGroup}
+              <DropdownMenu.Item onSelect={onGroup}>
+                <Group />{m.block_group_wrap_block()}
+              </DropdownMenu.Item>
+            {/if}
+            {#if showRemove}
+              <DropdownMenu.Item variant="destructive" onSelect={() => onRemove?.()}>
+                <Trash2 />{m.common_delete()}
+              </DropdownMenu.Item>
+            {/if}
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
       {/if}
       {#if children && !onEdit}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          class="h-8 w-8"
-          onclick={(e) => {
-            e.stopPropagation();
-            handleToggle();
-          }}
-        >
-          <ChevronDown class="h-4 w-4 transition-transform {open ? '' : 'rotate-180'}" />
-        </Button>
+        <IconAction
+          icon={open ? ChevronUp : ChevronDown}
+          label={open ? m.common_close() : m.editor_block_open()}
+          onclick={handleToggle}
+        />
       {/if}
     </div>
   </div>
 
-  <!-- Content -->
   {#if children && open}
     <div
-      class="space-y-4 px-6 pt-4 pb-6"
+      class="flex flex-col gap-4 border-t px-4 pt-4 pb-5"
       in:slide={{ duration: 300, easing: quintOut }}
       out:slide={{ duration: 200, easing: quintIn }}
     >

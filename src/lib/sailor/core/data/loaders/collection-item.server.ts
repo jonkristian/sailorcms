@@ -130,11 +130,20 @@ export async function loadCollectionItem(
   };
 
   const availableBlocks: Record<string, any> = {};
+  // Icon, category and options (titleField) are presentation only, so they come
+  // from the generated template definitions rather than the block_types table.
+  const blockTemplates = new Map<string, any>(
+    Object.values((fieldConfigurations as any).blocks ?? {}).map((t: any) => [t.slug, t])
+  );
   for (const blockType of blockTypesResult) {
+    const template = blockTemplates.get(blockType.slug) ?? {};
     availableBlocks[blockType.slug] = {
       name: blockType.name,
       slug: blockType.slug,
       description: blockType.description,
+      icon: template.icon ?? null,
+      category: template.category ?? null,
+      options: template.options ?? {},
       fields: JSON.parse(blockType.schema)
     };
   }

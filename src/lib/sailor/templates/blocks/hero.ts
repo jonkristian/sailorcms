@@ -2,6 +2,8 @@ export const heroBlock = {
   name: 'Hero Section',
   slug: 'hero',
   description: 'A full-width hero section with title, subtitle, and optional image',
+  icon: 'PanelTop',
+  category: 'Layout',
   options: {
     titleField: 'title'
   },

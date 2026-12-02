@@ -82,3 +82,11 @@ export function getCompactTitle(item: any, template: any, maxLength: number = 30
   const title = getDisplayTitle(item, template);
   return title.length > maxLength ? title.substring(0, maxLength) + '...' : title;
 }
+
+/**
+ * A field's label for the admin: its `label`, else the `title` core fields and older
+ * templates use, else the key with a capital first letter.
+ */
+export function fieldLabel(key: string, field: { label?: string; title?: string } | undefined) {
+  return field?.label || field?.title || key.charAt(0).toUpperCase() + key.slice(1);
+}

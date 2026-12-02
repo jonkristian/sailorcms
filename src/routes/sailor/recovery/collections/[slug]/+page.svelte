@@ -1,11 +1,7 @@
 <script lang="ts">
   import { refreshAll } from '$app/navigation';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
-  import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
   import { toast } from 'sailorcms/core/ui/toast';
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { restoreCollectionItem } from '../../../collections/data.remote.js';
   import { purgeCollectionItem } from '../../data.remote.js';
   import RecoverySection from '../../(components)/RecoverySection.svelte';
@@ -104,49 +100,24 @@
   <title>{m.recovery_breadcrumb_title({ label: data.label })} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
-  <div class="mb-2">
-    <Button variant="ghost" size="sm" href="/sailor/recovery" class="px-2">
-      <ChevronLeft class="mr-1 size-4" />
-      {m.recovery_back_button()}
-    </Button>
-  </div>
+<RecoverySection
+  title={data.label}
+  description={m.recovery_collections_description()}
+  pagination={data.pagination}
+  labels={data.itemLabels}
+  items={data.items}
+  canRestore={data.permissions.restore}
+  canPurge={data.permissions.purge}
+  onRestore={bulkRestore}
+  onPurge={initiatePurge}
+/>
 
-  <Header
-    title={data.label}
-    description={m.recovery_collections_description()}
-    itemCount={data.pagination.totalItems}
-    showCountBadge={true}
-  />
-
-  <RecoverySection
-    labels={data.itemLabels}
-    items={data.items}
-    canRestore={data.permissions.restore}
-    canPurge={data.permissions.purge}
-    onRestore={bulkRestore}
-    onPurge={initiatePurge}
-  />
-
-  {#if data.pagination.totalPages > 1}
-    <Pagination
-      page={data.pagination.page}
-      pageSize={data.pagination.pageSize}
-      totalItems={data.pagination.totalItems}
-      totalPages={data.pagination.totalPages}
-      hasNextPage={data.pagination.hasNextPage}
-      hasPreviousPage={data.pagination.hasPreviousPage}
-      useUrlNavigation={true}
-    />
-  {/if}
-
-  <DeleteDialog
-    bind:open={purgeDialogOpen}
-    itemCount={pendingPurge?.items.length ?? 1}
-    labels={data.itemLabels}
-    itemName={pendingPurge?.label || ''}
-    onConfirm={executePurge}
-    isLoading={purgeDialogLoading}
-    permanent={true}
-  />
-</div>
+<DeleteDialog
+  bind:open={purgeDialogOpen}
+  itemCount={pendingPurge?.items.length ?? 1}
+  labels={data.itemLabels}
+  itemName={pendingPurge?.label || ''}
+  onConfirm={executePurge}
+  isLoading={purgeDialogLoading}
+  permanent={true}
+/>

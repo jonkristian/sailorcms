@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Button } from 'sailorcms/components/ui/button/index.js';
+  import type { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import { Plus } from '@lucide/svelte';
+  import { Plus, Pencil, Trash2 } from '@lucide/svelte';
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { goto } from '$app/navigation';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import BulkActionsBar from 'sailorcms/components/sailor/table/BulkActionsBar.svelte';
@@ -26,7 +28,8 @@
     nestable = false,
     onReorder,
     onNestChange,
-    pagination
+    pagination,
+    fold
   }: {
     global: any;
     items: any[];
@@ -40,6 +43,8 @@
     onReorder?: (items: any[]) => void;
     onNestChange?: (draggedId: string, newParentId: string | null, newIndex: number) => void;
     pagination?: PaginationData | null;
+    /** Which parents are open, kept by the page for its open or close all button. */
+    fold?: FoldState;
   } = $props();
 
   // Use composables for selection and delete functionality. SvelteKit
@@ -145,13 +150,15 @@
     <BulkActionsBar
       selectedCount={selection.selectedCount}
       totalCount={selection.totalCount}
+      onClear={selection.clearSelection}
       labels={{
         singular: global.name.singular.toLowerCase(),
         plural: global.name.plural.toLowerCase()
       }}
       actions={[
         {
-          label: m.globals_table_delete_count({ count: selection.selectedCount }),
+          label: m.common_delete(),
+          icon: Trash2,
           variant: 'destructive',
           onClick: () => bulkDelete.initiateBulkDelete(selection.selectedItems)
         }
@@ -163,6 +170,7 @@
       {columns}
       {sortable}
       {nestable}
+      {fold}
       {onReorder}
       {onNestChange}
       selectable={true}
@@ -247,6 +255,29 @@
           {item[column.key] || '-'}
         {/if}
       {/snippet}
+      {#snippet rowActions(item: any)}
+        <IconAction
+          icon={Pencil}
+          label={m.table_action_edit()}
+          onclick={() => handleEditItem(item.id)}
+        />
+        <IconAction
+          icon={Trash2}
+          label={m.common_delete()}
+          onclick={() => bulkDelete.initiateBulkDelete([item.id])}
+        />
+      {/snippet}
+      {#snippet footer()}
+        {#if pagination}
+          <Pagination
+            class=""
+            {...pagination}
+            useUrlNavigation
+            showTotalItems
+            showPageSizeSelector
+          />
+        {/if}
+      {/snippet}
       {#snippet empty()}
         <div class="text-center">
           <h3 class="text-sm font-medium">
@@ -255,20 +286,6 @@
         </div>
       {/snippet}
     </DataTable>
-
-    {#if pagination}
-      <Pagination
-        page={pagination.page}
-        pageSize={pagination.pageSize}
-        totalItems={pagination.totalItems}
-        totalPages={pagination.totalPages}
-        hasNextPage={pagination.hasNextPage}
-        hasPreviousPage={pagination.hasPreviousPage}
-        useUrlNavigation={true}
-        showTotalItems={true}
-        showPageSizeSelector={true}
-      />
-    {/if}
   {/if}
 </div>
 

@@ -453,6 +453,10 @@ export type BlockDefinition = {
   name: string;
   slug: string;
   description: string;
+  /** Lucide icon name (PascalCase), shown in the block picker and page route. */
+  icon?: string;
+  /** Groups block types in the block picker, e.g. 'Text', 'Media', 'Layout'. */
+  category?: string;
   fields: Record<string, FieldDefinition>;
   options?: {
     titleField?: string; // Field to use as title for display

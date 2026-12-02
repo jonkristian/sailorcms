@@ -1,16 +1,19 @@
 <script lang="ts">
+  import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Card, CardContent, CardHeader, CardTitle } from 'sailorcms/components/ui/card/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import { Input } from 'sailorcms/components/ui/input/index.js';
   import { Label } from 'sailorcms/components/ui/label/index.js';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import { FileText, CheckCircle, XCircle, Loader2, AlertCircle } from '@lucide/svelte';
-  import { toast } from 'sailorcms/core/ui/toast';
-  import { m } from '$sailor/i18n';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import { Progress } from 'sailorcms/components/ui/progress/index.js';
-  import { Separator } from 'sailorcms/components/ui/separator/index.js';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import { toast } from 'sailorcms/core/ui/toast';
+  import { m } from '$sailor/i18n';
+  import SettingsCard from './settings/SettingsCard.svelte';
+  import SettingRow from './settings/SettingRow.svelte';
+  import WakeLoader from './harbour/WakeLoader.svelte';
   import { browser } from '$app/env';
 
   let {
@@ -72,14 +75,15 @@
   let importing = $state(false);
   let importProgress = $state(0);
   let importStatus = $state('');
-  let importResult: {
+  type ImportResult = {
     success: boolean;
     imported: number;
     skipped: number;
     errors: string[];
     files: { imported: number; failed: number };
     total: number;
-  } | null = $state(null);
+  };
+  let importResult = $state<ImportResult | null>(null);
 
   // Collection fields
   let availableFields: Array<{ key: string; label: string; type: string }> = $state([]);
@@ -277,668 +281,448 @@
       loadingFields = false;
     }
   }
+
+  type MappingKey = keyof typeof fieldMappings;
+  type StatusKey = keyof typeof statusMapping;
+
+  const statusLabels: Record<string, string> = {
+    published: m.wp_status_value_published(),
+    draft: m.wp_status_value_draft(),
+    archived: m.wp_status_value_archived(),
+    private: m.wp_status_value_private()
+  };
+
+  function fieldLabel(key: MappingKey) {
+    const value = fieldMappings[key];
+    return value ? availableFields.find((f) => f.key === value)?.label || value : '';
+  }
+
+  // Media imports skip the mapping step
+  const steps = $derived([
+    m.wp_step_connect(),
+    m.wp_step_select(),
+    ...(isMediaLibraryImport ? [] : [m.wp_step_map()]),
+    m.wp_step_import_short({ step: isMediaLibraryImport ? 3 : 4 })
+  ]);
+  const resultStats = $derived(
+    importResult
+      ? [
+          { count: importResult.imported, label: m.wp_results_imported(), tone: 'text-success' },
+          { count: importResult.skipped, label: m.wp_results_skipped(), tone: 'text-warning' },
+          { count: importResult.files.imported, label: m.wp_results_files_imported(), tone: '' },
+          {
+            count: importResult.files.failed,
+            label: m.wp_results_files_failed(),
+            tone: importResult.files.failed ? 'text-destructive' : ''
+          }
+        ]
+      : []
+  );
+  const stepIndex = $derived(isMediaLibraryImport && currentStep === 4 ? 3 : currentStep);
 </script>
 
-<div class="space-y-4">
-  <!-- Step Indicator -->
-  <div class="flex items-center justify-between">
-    <h2 class="flex items-center gap-2 text-lg font-semibold">
-      <FileText class="h-5 w-5" />
+{#snippet intro(title: string, text?: string)}
+  <div class="flex flex-col gap-0.5">
+    <h3 class="font-bold">{title}</h3>
+    {#if text}<p class="text-muted-foreground text-[13px]">{text}</p>{/if}
+  </div>
+{/snippet}
+
+{#snippet fieldSelect(key: MappingKey, types: string[])}
+  <Select.Root
+    type="single"
+    value={fieldMappings[key]}
+    onValueChange={(value) => (fieldMappings[key] = value)}
+  >
+    <Select.Trigger id="map-{key}" class="w-full">
+      {fieldLabel(key) || m.wp_dont_import()}
+    </Select.Trigger>
+    <Select.Content>
+      <Select.Item value="">{m.wp_dont_import()}</Select.Item>
+      {#each availableFields.filter((f) => types.includes(f.type)) as field (field.key)}
+        <Select.Item value={field.key}>{field.label} ({field.type})</Select.Item>
+      {/each}
+    </Select.Content>
+  </Select.Root>
+{/snippet}
+
+{#snippet stripHtml(key: 'content' | 'excerpt')}
+  {#if fieldMappings[key]}
+    <div class="flex items-center gap-2">
+      <Checkbox id="{key}-strip-html" bind:checked={stripHtmlOptions[key]} />
+      <Label for="{key}-strip-html" class="text-muted-foreground text-[13px] font-normal">
+        {m.wp_strip_html()}
+      </Label>
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet statusSelect(key: StatusKey, label: string)}
+  <div class="flex flex-col gap-1.5">
+    <Label for="status-{key}" class="text-muted-foreground text-[13px] font-normal">{label}</Label>
+    <Select.Root
+      type="single"
+      value={statusMapping[key]}
+      onValueChange={(value) => (statusMapping[key] = value)}
+    >
+      <Select.Trigger id="status-{key}" class="w-full">
+        {statusLabels[statusMapping[key]] ?? statusMapping[key]}
+      </Select.Trigger>
+      <Select.Content>
+        {#each Object.entries(statusLabels) as [value, text] (value)}
+          <Select.Item {value}>{text}</Select.Item>
+        {/each}
+      </Select.Content>
+    </Select.Root>
+  </div>
+{/snippet}
+
+{#snippet option(id: string, label: string, checked: boolean, set: (v: boolean) => void)}
+  <div class="flex items-center gap-2">
+    <Checkbox {id} {checked} onCheckedChange={set} />
+    <Label for={id} class="font-normal">{label}</Label>
+  </div>
+{/snippet}
+
+{#snippet summary(lines: [string, string][])}
+  <dl class="flex flex-col gap-1 text-sm">
+    {#each lines as [term, value] (term)}
+      <div class="flex justify-between gap-4">
+        <dt class="text-muted-foreground">{term}</dt>
+        <dd class="text-right">{value}</dd>
+      </div>
+    {/each}
+  </dl>
+{/snippet}
+
+{#snippet actions(
+  back: number | null,
+  next: () => void,
+  label: string,
+  disabled: boolean,
+  busy = false
+)}
+  <div class="flex justify-end gap-2">
+    {#if back !== null}
+      <Button variant="outline" onclick={() => goToStep(back)}>{m.wp_button_back()}</Button>
+    {/if}
+    <Button onclick={next} {disabled}>
+      {#if busy}<WakeLoader {label} />{/if}
+      {label}
+    </Button>
+  </div>
+{/snippet}
+
+<div class="flex flex-col gap-8">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+    <h2 class="text-lg font-bold">
       {isMediaLibraryImport
         ? m.wp_import_title_media()
         : m.wp_import_title_collection({ collection: collectionSlug })}
     </h2>
-    <div class="text-muted-foreground flex items-center gap-2 text-sm">
-      <span class={currentStep >= 1 ? 'text-primary' : ''}>{m.wp_step_connect()}</span>
-      <span class="text-muted-foreground">→</span>
-      <span class={currentStep >= 2 ? 'text-primary' : ''}>{m.wp_step_select()}</span>
-      {#if !isMediaLibraryImport}
-        <span class="text-muted-foreground">→</span>
-        <span class={currentStep >= 3 ? 'text-primary' : ''}>{m.wp_step_map()}</span>
-      {/if}
-      <span class="text-muted-foreground">→</span>
-      <span
-        class={currentStep >= (isMediaLibraryImport ? 3 : 4) ? 'text-primary font-semibold' : ''}
-        >{m.wp_step_import_short({ step: isMediaLibraryImport ? 3 : 4 })}</span
-      >
-    </div>
+    <ol class="text-muted-foreground flex flex-wrap gap-x-4 text-[13px]">
+      {#each steps as step, i (step)}
+        <li
+          class={[i + 1 <= stepIndex && 'text-primary', i + 1 === stepIndex && 'font-semibold']}
+          aria-current={i + 1 === stepIndex ? 'step' : undefined}
+        >
+          {step}
+        </li>
+      {/each}
+    </ol>
   </div>
 
-  <!-- Step 1: API Configuration -->
+  <!-- Step 1: connect -->
   {#if currentStep === 1}
-    <div class="space-y-3">
-      <!-- WordPress API Configuration -->
-      <div class="border-muted-foreground/20 space-y-4 rounded-lg border p-4">
-        <div class="space-y-3">
-          <Label for="base-url" class="text-sm font-medium">{m.wp_field_site_url()}</Label>
+    <section class="flex flex-col gap-3">
+      <SettingsCard>
+        <SettingRow id="base-url" label={m.wp_field_site_url()} hint={m.wp_field_site_url_help()}>
           <Input
             id="base-url"
             type="url"
             placeholder={m.wp_field_site_url_placeholder()}
             bind:value={apiConfig.baseUrl}
           />
-          <p class="text-muted-foreground text-xs">{m.wp_field_site_url_help()}</p>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div class="space-y-2">
-            <Label for="username" class="text-sm font-medium">{m.wp_field_username()}</Label>
-            <Input
-              id="username"
-              type="text"
-              placeholder={m.wp_field_username_placeholder()}
-              bind:value={apiConfig.username}
-            />
-          </div>
-          <div class="space-y-2">
-            <Label for="password" class="text-sm font-medium">{m.wp_field_password()}</Label>
-            <Input
-              id="password"
-              type="password"
-              placeholder={m.wp_field_password_placeholder()}
-              bind:value={apiConfig.password}
-            />
-          </div>
-        </div>
-        <p class="text-muted-foreground text-xs">{m.wp_field_credentials_help()}</p>
-      </div>
-
-      <!-- Step 1 Actions -->
-      <div class="flex gap-2">
-        <Button
-          onclick={fetchPreview}
-          disabled={!isApiConfigValid || loadingPreview}
-          class="flex-1"
+        </SettingRow>
+        <SettingRow
+          id="username"
+          label={m.wp_field_username()}
+          hint={m.wp_field_credentials_help()}
         >
-          {#if loadingPreview}
-            <Loader2 class="mr-2 h-4 w-4 animate-spin" />
-            {m.wp_connecting()}
-          {:else}
-            {m.wp_button_connect()}
-          {/if}
-        </Button>
-      </div>
+          <Input
+            id="username"
+            type="text"
+            autocomplete="off"
+            placeholder={m.wp_field_username_placeholder()}
+            bind:value={apiConfig.username}
+          />
+        </SettingRow>
+        <SettingRow id="password" label={m.wp_field_password()}>
+          <Input
+            id="password"
+            type="password"
+            autocomplete="off"
+            placeholder={m.wp_field_password_placeholder()}
+            bind:value={apiConfig.password}
+          />
+        </SettingRow>
+      </SettingsCard>
 
       {#if previewError}
-        <div class="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
-          <AlertCircle class="mr-2 inline h-4 w-4" />
+        <div
+          class="bg-destructive/10 text-destructive flex items-start gap-3 rounded-xl p-4 text-sm"
+        >
+          <CircleAlert class="mt-0.5 size-4 shrink-0" />
           {previewError}
         </div>
       {/if}
-    </div>
+
+      {@render actions(
+        null,
+        fetchPreview,
+        loadingPreview ? m.wp_connecting() : m.wp_button_connect(),
+        !isApiConfigValid || loadingPreview,
+        loadingPreview
+      )}
+    </section>
   {/if}
 
-  <!-- Step 2: Selection -->
+  <!-- Step 2: what to import -->
   {#if currentStep === 2 && previewData}
-    <div class="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle class="flex items-center gap-2">
-            <CheckCircle class="h-5 w-5 text-green-500" />
-            {m.wp_select_what()}
-          </CardTitle>
-          <p class="text-muted-foreground text-sm">
-            {m.wp_connected_to({
-              name: previewData.siteInfo.name,
-              url: previewData.siteInfo.url
-            })}
-          </p>
-        </CardHeader>
-        <CardContent class="space-y-4">
-          <div>
-            {#if isMediaLibraryImport}
-              <h4 class="mb-3 text-sm font-medium">{m.wp_import_media_heading()}</h4>
-              <p class="text-muted-foreground mb-4 text-sm">{m.wp_import_media_description()}</p>
-              <div class="flex items-center justify-between rounded-md border p-3">
-                <div class="flex items-center gap-3">
-                  <div class="bg-primary/10 flex h-8 w-8 items-center justify-center rounded-full">
-                    <FileText class="text-primary h-4 w-4" />
-                  </div>
-                  <div>
-                    <p class="text-sm font-medium">{m.wp_import_media_label()}</p>
-                    <p class="text-muted-foreground text-xs">{m.wp_import_media_meta()}</p>
-                  </div>
-                </div>
-                <Badge variant="outline" class="text-xs">{m.wp_badge_ready()}</Badge>
+    <SettingsSection title={m.wp_select_what()}>
+      <SettingsCard>
+        {#if isMediaLibraryImport}
+          <SettingRow label={m.wp_import_media_heading()} hint={m.wp_import_media_description()}>
+            <div class="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div class="flex flex-col">
+                <span class="text-sm font-medium">{m.wp_import_media_label()}</span>
+                <span class="text-muted-foreground text-xs">{m.wp_import_media_meta()}</span>
               </div>
-            {:else}
-              <h4 class="mb-3 text-sm font-medium">{m.wp_select_post_types_heading()}</h4>
-              <p class="text-muted-foreground mb-4 text-sm">
-                {m.wp_select_post_types_description()}
-              </p>
-              <div class="space-y-3">
-                {#each previewData.postTypes as postType}
-                  <div class="flex items-center justify-between rounded-md border p-3">
-                    <div class="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        id="post-type-{postType.name}"
-                        name="post-type"
-                        value={postType.name}
-                        checked={selectedPostType === postType.name}
-                        onchange={(e) => {
-                          const target = e.target as HTMLInputElement;
-                          if (target.checked) {
-                            selectedPostType = postType.name;
-                          }
-                        }}
-                        class="h-4 w-4"
-                      />
-                      <Label
-                        for="post-type-{postType.name}"
-                        class="cursor-pointer text-sm font-medium"
-                      >
-                        {postType.label}
-                      </Label>
-                      <p class="text-muted-foreground text-xs">
-                        {m.wp_post_type_available({ name: postType.name })}
-                      </p>
-                    </div>
-                    <Badge variant="outline" class="text-xs">{m.wp_badge_available()}</Badge>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        </CardContent>
-      </Card>
+              <Badge variant="outline">{m.wp_badge_ready()}</Badge>
+            </div>
+          </SettingRow>
+        {:else}
+          <SettingRow
+            label={m.wp_select_post_types_heading()}
+            hint={m.wp_select_post_types_description()}
+          >
+            <div class="flex flex-col gap-2" role="radiogroup">
+              {#each previewData.postTypes as postType (postType.name)}
+                <label
+                  class={[
+                    'flex cursor-pointer items-center gap-3 rounded-lg border p-3',
+                    selectedPostType === postType.name && 'border-primary bg-primary/5'
+                  ]}
+                >
+                  <input
+                    type="radio"
+                    name="post-type"
+                    value={postType.name}
+                    bind:group={selectedPostType}
+                    class="accent-primary size-4"
+                  />
+                  <span class="flex min-w-0 flex-col">
+                    <span class="text-sm font-medium">{postType.label}</span>
+                    <span class="text-muted-foreground text-xs">
+                      {m.wp_post_type_available({ name: postType.name })}
+                    </span>
+                  </span>
+                </label>
+              {/each}
+            </div>
+          </SettingRow>
+        {/if}
+      </SettingsCard>
 
-      <div class="flex gap-2">
-        <Button variant="outline" onclick={() => goToStep(1)}>{m.wp_button_back()}</Button>
-        <Button
-          onclick={() => goToStep(isMediaLibraryImport ? 4 : 3)}
-          class="flex-1"
-          disabled={!canProceedToMapping}
-        >
-          {isMediaLibraryImport ? m.wp_button_continue_import() : m.wp_button_continue_mapping()}
-        </Button>
-      </div>
-    </div>
+      {@render actions(
+        1,
+        () => goToStep(isMediaLibraryImport ? 4 : 3),
+        isMediaLibraryImport ? m.wp_button_continue_import() : m.wp_button_continue_mapping(),
+        !canProceedToMapping
+      )}
+    </SettingsSection>
   {/if}
 
-  <!-- Step 3: Field Mapping (Skip for Media Library) -->
+  <!-- Step 3: field mapping, skipped for the media library -->
   {#if currentStep === 3 && !isMediaLibraryImport}
-    <div class="space-y-4">
+    <section class="flex flex-col gap-3">
       {#if loadingFields}
-        <div class="text-muted-foreground flex items-center gap-2">
-          <Loader2 class="h-4 w-4 animate-spin" />
-          <span class="text-sm">{m.wp_loading_fields()}</span>
-        </div>
+        <p class="text-muted-foreground flex items-center gap-2 text-sm">
+          <WakeLoader label={m.wp_loading_fields()} />
+          {m.wp_loading_fields()}
+        </p>
       {:else if availableFields.length > 0}
-        <Card>
-          <CardHeader class="pb-3">
-            <CardTitle class="text-base">
-              {m.wp_field_mapping_for({
-                label: selectedPostTypeData?.label || selectedPostType
-              })}
-            </CardTitle>
-            <p class="text-muted-foreground text-sm">
-              {m.wp_field_mapping_description({ type: selectedPostType })}
-            </p>
-          </CardHeader>
-          <CardContent class="space-y-4">
-            <!-- Field Mapping -->
-            <div class="space-y-4">
-              <!-- Content Field -->
-              <div class="bg-muted/30 rounded-md px-3 py-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-sm font-medium">{m.wp_field_content()}</span>
-                  <div class="flex items-center gap-3">
-                    <Select.Root
-                      type="single"
-                      value={fieldMappings.content}
-                      onValueChange={(value) => (fieldMappings.content = value)}
-                    >
-                      <Select.Trigger class="h-8 min-w-[140px] text-sm">
-                        {#if fieldMappings.content}
-                          {availableFields.find((f) => f.key === fieldMappings.content)?.label ||
-                            fieldMappings.content}
-                        {:else}
-                          {m.wp_dont_import()}
-                        {/if}
-                      </Select.Trigger>
-                      <Select.Content>
-                        <Select.Item value="">{m.wp_dont_import()}</Select.Item>
-                        {#each availableFields.filter( (f) => ['wysiwyg', 'textarea', 'text'].includes(f.type) ) as field (field.key)}
-                          <Select.Item value={field.key}>{field.label} ({field.type})</Select.Item>
-                        {/each}
-                      </Select.Content>
-                    </Select.Root>
-                    {#if fieldMappings.content}
-                      <div class="flex items-center gap-2">
-                        <Checkbox id="content-strip-html" bind:checked={stripHtmlOptions.content} />
-                        <Label for="content-strip-html" class="text-muted-foreground text-xs">
-                          {m.wp_strip_html()}
-                        </Label>
-                      </div>
-                    {/if}
-                  </div>
-                </div>
-              </div>
-
-              <!-- Excerpt Field -->
-              <div class="bg-muted/30 rounded-md px-3 py-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-sm font-medium">{m.wp_field_excerpt()}</span>
-                  <div class="flex items-center gap-3">
-                    <Select.Root
-                      type="single"
-                      value={fieldMappings.excerpt}
-                      onValueChange={(value) => (fieldMappings.excerpt = value)}
-                    >
-                      <Select.Trigger class="h-8 min-w-[140px] text-sm">
-                        {#if fieldMappings.excerpt}
-                          {availableFields.find((f) => f.key === fieldMappings.excerpt)?.label ||
-                            fieldMappings.excerpt}
-                        {:else}
-                          {m.wp_dont_import()}
-                        {/if}
-                      </Select.Trigger>
-                      <Select.Content>
-                        <Select.Item value="">{m.wp_dont_import()}</Select.Item>
-                        {#each availableFields.filter( (f) => ['wysiwyg', 'textarea', 'text'].includes(f.type) ) as field (field.key)}
-                          <Select.Item value={field.key}>{field.label} ({field.type})</Select.Item>
-                        {/each}
-                      </Select.Content>
-                    </Select.Root>
-                    {#if fieldMappings.excerpt}
-                      <div class="flex items-center gap-2">
-                        <Checkbox id="excerpt-strip-html" bind:checked={stripHtmlOptions.excerpt} />
-                        <Label for="excerpt-strip-html" class="text-muted-foreground text-xs">
-                          {m.wp_strip_html()}
-                        </Label>
-                      </div>
-                    {/if}
-                  </div>
-                </div>
-              </div>
-
-              <!-- Featured Image Field -->
-              <div class="bg-muted/30 flex items-center justify-between rounded-md px-3 py-2">
-                <span class="text-sm font-medium">{m.wp_field_featured_image()}</span>
-                <Select.Root
-                  type="single"
-                  value={fieldMappings.featured_image}
-                  onValueChange={(value) => (fieldMappings.featured_image = value)}
-                >
-                  <Select.Trigger class="h-8 min-w-[140px] text-sm">
-                    {#if fieldMappings.featured_image}
-                      {availableFields.find((f) => f.key === fieldMappings.featured_image)?.label ||
-                        fieldMappings.featured_image}
-                    {:else}
-                      {m.wp_dont_import()}
-                    {/if}
-                  </Select.Trigger>
-                  <Select.Content>
-                    <Select.Item value="">{m.wp_dont_import()}</Select.Item>
-                    {#each availableFields.filter( (f) => ['file', 'image'].includes(f.type) ) as field (field.key)}
-                      <Select.Item value={field.key}>{field.label} ({field.type})</Select.Item>
-                    {/each}
-                  </Select.Content>
-                </Select.Root>
-              </div>
-
-              <!-- Categories Field -->
-              <div class="bg-muted/30 flex items-center justify-between rounded-md px-3 py-2">
-                <span class="text-sm font-medium">{m.wp_field_categories()}</span>
-                <Select.Root
-                  type="single"
-                  value={fieldMappings.categories}
-                  onValueChange={(value) => (fieldMappings.categories = value)}
-                >
-                  <Select.Trigger class="h-8 min-w-[140px] text-sm">
-                    {#if fieldMappings.categories}
-                      {availableFields.find((f) => f.key === fieldMappings.categories)?.label ||
-                        fieldMappings.categories}
-                    {:else}
-                      {m.wp_dont_import()}
-                    {/if}
-                  </Select.Trigger>
-                  <Select.Content>
-                    <Select.Item value="">{m.wp_dont_import()}</Select.Item>
-                    {#each availableFields.filter( (f) => ['relation'].includes(f.type) ) as field (field.key)}
-                      <Select.Item value={field.key}>{field.label} ({field.type})</Select.Item>
-                    {/each}
-                  </Select.Content>
-                </Select.Root>
-              </div>
+        {@render intro(
+          m.wp_field_mapping_for({ label: selectedPostTypeData?.label || selectedPostType }),
+          m.wp_field_mapping_description({ type: selectedPostType })
+        )}
+        <SettingsCard>
+          <SettingRow id="map-content" label={m.wp_field_content()}>
+            {@render fieldSelect('content', ['wysiwyg', 'textarea', 'text'])}
+            {@render stripHtml('content')}
+          </SettingRow>
+          <SettingRow id="map-excerpt" label={m.wp_field_excerpt()}>
+            {@render fieldSelect('excerpt', ['wysiwyg', 'textarea', 'text'])}
+            {@render stripHtml('excerpt')}
+          </SettingRow>
+          <SettingRow id="map-featured_image" label={m.wp_field_featured_image()}>
+            {@render fieldSelect('featured_image', ['file', 'image'])}
+          </SettingRow>
+          <SettingRow id="map-categories" label={m.wp_field_categories()}>
+            {@render fieldSelect('categories', ['relation'])}
+          </SettingRow>
+          <SettingRow label={m.wp_status_mapping()}>
+            <div class="grid gap-3 sm:grid-cols-3">
+              {@render statusSelect('publish', m.wp_status_published_arrow())}
+              {@render statusSelect('draft', m.wp_status_draft_arrow())}
+              {@render statusSelect('private', m.wp_status_private_arrow())}
             </div>
-
-            <Separator />
-
-            <!-- Status Mapping -->
-            <div class="space-y-4">
-              <h4 class="text-sm font-medium">{m.wp_status_mapping()}</h4>
-              <div class="grid grid-cols-3 gap-4">
-                <div class="space-y-2">
-                  <Label for="status-published" class="text-sm"
-                    >{m.wp_status_published_arrow()}</Label
-                  >
-                  <Select.Root
-                    type="single"
-                    value={statusMapping.publish}
-                    onValueChange={(value) => (statusMapping.publish = value)}
-                  >
-                    <Select.Trigger class="h-8 text-sm">
-                      {statusMapping.publish}
-                    </Select.Trigger>
-                    <Select.Content>
-                      <Select.Item value="published">{m.wp_status_value_published()}</Select.Item>
-                      <Select.Item value="draft">{m.wp_status_value_draft()}</Select.Item>
-                      <Select.Item value="archived">{m.wp_status_value_archived()}</Select.Item>
-                      <Select.Item value="private">{m.wp_status_value_private()}</Select.Item>
-                    </Select.Content>
-                  </Select.Root>
-                </div>
-                <div class="space-y-2">
-                  <Label for="status-draft" class="text-sm">{m.wp_status_draft_arrow()}</Label>
-                  <Select.Root
-                    type="single"
-                    value={statusMapping.draft}
-                    onValueChange={(value) => (statusMapping.draft = value)}
-                  >
-                    <Select.Trigger class="h-8 text-sm">
-                      {statusMapping.draft}
-                    </Select.Trigger>
-                    <Select.Content>
-                      <Select.Item value="published">{m.wp_status_value_published()}</Select.Item>
-                      <Select.Item value="draft">{m.wp_status_value_draft()}</Select.Item>
-                      <Select.Item value="archived">{m.wp_status_value_archived()}</Select.Item>
-                      <Select.Item value="private">{m.wp_status_value_private()}</Select.Item>
-                    </Select.Content>
-                  </Select.Root>
-                </div>
-                <div class="space-y-2">
-                  <Label for="status-private" class="text-sm">{m.wp_status_private_arrow()}</Label>
-                  <Select.Root
-                    type="single"
-                    value={statusMapping.private}
-                    onValueChange={(value) => (statusMapping.private = value)}
-                  >
-                    <Select.Trigger class="h-8 text-sm">
-                      {statusMapping.private}
-                    </Select.Trigger>
-                    <Select.Content>
-                      <Select.Item value="published">{m.wp_status_value_published()}</Select.Item>
-                      <Select.Item value="draft">{m.wp_status_value_draft()}</Select.Item>
-                      <Select.Item value="archived">{m.wp_status_value_archived()}</Select.Item>
-                      <Select.Item value="private">{m.wp_status_value_private()}</Select.Item>
-                    </Select.Content>
-                  </Select.Root>
-                </div>
-              </div>
-            </div>
-
-            <Separator />
-
-            <!-- Import Options -->
-            <div class="space-y-4">
-              <h4 class="text-sm font-medium">{m.wp_options_heading()}</h4>
-              <div class="flex flex-wrap gap-6">
-                <div class="flex items-center space-x-2">
-                  <Checkbox id="create-categories" bind:checked={createCategories} />
-                  <Label for="create-categories" class="text-sm"
-                    >{m.wp_option_create_categories()}</Label
-                  >
-                </div>
-                <div class="flex items-center space-x-2">
-                  <Checkbox id="create-tags" bind:checked={createTags} />
-                  <Label for="create-tags" class="text-sm">{m.wp_option_create_tags()}</Label>
-                </div>
-                <div class="flex items-center space-x-2">
-                  <Checkbox id="skip-existing-slugs" bind:checked={skipExistingSlugs} />
-                  <Label for="skip-existing-slugs" class="text-sm"
-                    >{m.wp_option_skip_duplicates()}</Label
-                  >
-                </div>
-                <div class="flex items-center space-x-2">
-                  <Checkbox id="try-author-matching" bind:checked={tryEmailMatching} />
-                  <Label for="try-author-matching" class="text-sm">
-                    {m.wp_option_match_authors()}
-                  </Label>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+          </SettingRow>
+          <SettingRow label={m.wp_options_heading()}>
+            {@render option(
+              'create-categories',
+              m.wp_option_create_categories(),
+              createCategories,
+              (v) => (createCategories = v)
+            )}
+            {@render option(
+              'create-tags',
+              m.wp_option_create_tags(),
+              createTags,
+              (v) => (createTags = v)
+            )}
+            {@render option(
+              'skip-existing-slugs',
+              m.wp_option_skip_duplicates(),
+              skipExistingSlugs,
+              (v) => (skipExistingSlugs = v)
+            )}
+            {@render option(
+              'try-author-matching',
+              m.wp_option_match_authors(),
+              tryEmailMatching,
+              (v) => (tryEmailMatching = v)
+            )}
+          </SettingRow>
+        </SettingsCard>
       {/if}
 
-      <div class="flex gap-2">
-        <Button variant="outline" onclick={() => goToStep(2)}>{m.wp_button_back()}</Button>
-        <Button onclick={() => goToStep(4)} class="flex-1" disabled={availableFields.length === 0}>
-          {m.wp_button_continue_summary()}
-        </Button>
-      </div>
-    </div>
+      {@render actions(
+        2,
+        () => goToStep(4),
+        m.wp_button_continue_summary(),
+        availableFields.length === 0
+      )}
+    </section>
   {/if}
 
-  <!-- Step 4: Import -->
+  <!-- Step 4: summary and import -->
   {#if currentStep === 4}
-    <div class="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{m.wp_ready_title()}</CardTitle>
-        </CardHeader>
-        <CardContent class="space-y-4">
-          <div class="space-y-4">
-            <div>
-              <h4 class="mb-3 text-sm font-medium">{m.wp_summary_heading()}</h4>
-              <div class="space-y-2">
-                <div class="flex items-center justify-between rounded-md border p-3">
-                  <div class="flex items-center gap-3">
-                    <div
-                      class="bg-primary/10 flex h-8 w-8 items-center justify-center rounded-full"
-                    >
-                      <FileText class="text-primary h-4 w-4" />
-                    </div>
-                    <div>
-                      {#if isMediaLibraryImport}
-                        <p class="text-sm font-medium">{m.wp_import_media_label()}</p>
-                        <p class="text-muted-foreground text-xs">{m.wp_import_media_meta()}</p>
-                      {:else}
-                        <p class="text-sm font-medium">
-                          {selectedPostTypeData?.label || selectedPostType}
-                        </p>
-                        <p class="text-muted-foreground text-xs">
-                          {m.wp_summary_post_type({ type: selectedPostType })}
-                        </p>
-                      {/if}
-                    </div>
-                  </div>
-                  <Badge variant="secondary" class="text-sm">{m.wp_badge_available()}</Badge>
-                </div>
-              </div>
-            </div>
-
-            {#if !isMediaLibraryImport}
-              <Separator />
-
-              <div>
-                <h4 class="mb-3 text-sm font-medium">{m.wp_field_mappings_heading()}</h4>
-                <div class="space-y-2 text-sm">
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_content()}</span>
-                    <div class="text-right">
-                      <div>
-                        {fieldMappings.content
-                          ? availableFields.find((f) => f.key === fieldMappings.content)?.label ||
-                            fieldMappings.content
-                          : m.wp_not_imported()}
-                      </div>
-                      {#if fieldMappings.content}
-                        <div class="text-muted-foreground text-xs">
-                          {stripHtmlOptions.content ? m.wp_strip_html() : m.wp_keep_html()}
-                        </div>
-                      {/if}
-                    </div>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_excerpt()}</span>
-                    <div class="text-right">
-                      <div>
-                        {fieldMappings.excerpt
-                          ? availableFields.find((f) => f.key === fieldMappings.excerpt)?.label ||
-                            fieldMappings.excerpt
-                          : m.wp_not_imported()}
-                      </div>
-                      {#if fieldMappings.excerpt}
-                        <div class="text-muted-foreground text-xs">
-                          {stripHtmlOptions.excerpt ? m.wp_strip_html() : m.wp_keep_html()}
-                        </div>
-                      {/if}
-                    </div>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_featured_image()}</span>
-                    <span
-                      >{fieldMappings.featured_image
-                        ? availableFields.find((f) => f.key === fieldMappings.featured_image)
-                            ?.label || fieldMappings.featured_image
-                        : m.wp_not_imported()}</span
-                    >
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_categories()}</span>
-                    <span
-                      >{fieldMappings.categories
-                        ? availableFields.find((f) => f.key === fieldMappings.categories)?.label ||
-                          fieldMappings.categories
-                        : m.wp_not_imported()}</span
-                    >
-                  </div>
-                </div>
-              </div>
-
-              <Separator />
-            {/if}
-
-            {#if !isMediaLibraryImport}
-              <div>
-                <h4 class="mb-3 text-sm font-medium">{m.wp_options_summary_heading()}</h4>
-                <div class="space-y-1 text-sm">
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_create_categories()}</span>
-                    <span>{createCategories ? m.wp_value_yes() : m.wp_value_no()}</span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_create_tags()}</span>
-                    <span>{createTags ? m.wp_value_yes() : m.wp_value_no()}</span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_skip_duplicates()}</span>
-                    <span>{skipExistingSlugs ? m.wp_value_yes() : m.wp_value_no()}</span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_author_matching()}</span>
-                    <span>
-                      {tryEmailMatching ? m.wp_author_match_name() : m.wp_author_match_current()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            {:else}
-              <div>
-                <h4 class="mb-3 text-sm font-medium">{m.wp_media_import_heading()}</h4>
-                <div class="space-y-1 text-sm">
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_import_type()}</span>
-                    <span>{m.wp_value_media_only()}</span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_metadata()}</span>
-                    <span>{m.wp_value_metadata()}</span>
-                  </div>
-                  <div class="flex justify-between">
-                    <span class="text-muted-foreground">{m.wp_label_duplicates()}</span>
-                    <span>{m.wp_value_duplicates_skipped()}</span>
-                  </div>
-                </div>
-              </div>
-            {/if}
-          </div>
-        </CardContent>
-      </Card>
-
-      <div class="flex gap-2">
-        <Button variant="outline" onclick={() => goToStep(3)}>{m.wp_button_back()}</Button>
-        <Button onclick={startImport} disabled={importing} class="flex-1">
-          {#if importing}
-            <Loader2 class="mr-2 h-4 w-4 animate-spin" />
-            {m.wp_importing_dots()}
+    <section class="flex flex-col gap-3">
+      {@render intro(m.wp_ready_title())}
+      <SettingsCard>
+        <SettingRow label={m.wp_summary_heading()}>
+          {#if isMediaLibraryImport}
+            <span class="text-sm font-medium">{m.wp_import_media_label()}</span>
+            <span class="text-muted-foreground text-[13px]">{m.wp_import_media_meta()}</span>
           {:else}
-            {m.wp_button_start_import()}
+            <span class="text-sm font-medium">
+              {selectedPostTypeData?.label || selectedPostType}
+            </span>
+            <span class="text-muted-foreground text-[13px]">
+              {m.wp_summary_post_type({ type: selectedPostType })}
+            </span>
           {/if}
-        </Button>
-      </div>
-    </div>
+        </SettingRow>
+        {#if isMediaLibraryImport}
+          <SettingRow label={m.wp_media_import_heading()}>
+            {@render summary([
+              [m.wp_label_import_type(), m.wp_value_media_only()],
+              [m.wp_label_metadata(), m.wp_value_metadata()],
+              [m.wp_label_duplicates(), m.wp_value_duplicates_skipped()]
+            ])}
+          </SettingRow>
+        {:else}
+          <SettingRow label={m.wp_field_mappings_heading()}>
+            {@render summary([
+              [
+                m.wp_label_content(),
+                fieldMappings.content
+                  ? `${fieldLabel('content')} (${stripHtmlOptions.content ? m.wp_strip_html() : m.wp_keep_html()})`
+                  : m.wp_not_imported()
+              ],
+              [
+                m.wp_label_excerpt(),
+                fieldMappings.excerpt
+                  ? `${fieldLabel('excerpt')} (${stripHtmlOptions.excerpt ? m.wp_strip_html() : m.wp_keep_html()})`
+                  : m.wp_not_imported()
+              ],
+              [m.wp_label_featured_image(), fieldLabel('featured_image') || m.wp_not_imported()],
+              [m.wp_label_categories(), fieldLabel('categories') || m.wp_not_imported()]
+            ])}
+          </SettingRow>
+          <SettingRow label={m.wp_options_summary_heading()}>
+            {@render summary([
+              [
+                m.wp_label_create_categories(),
+                createCategories ? m.wp_value_yes() : m.wp_value_no()
+              ],
+              [m.wp_label_create_tags(), createTags ? m.wp_value_yes() : m.wp_value_no()],
+              [
+                m.wp_label_skip_duplicates(),
+                skipExistingSlugs ? m.wp_value_yes() : m.wp_value_no()
+              ],
+              [
+                m.wp_label_author_matching(),
+                tryEmailMatching ? m.wp_author_match_name() : m.wp_author_match_current()
+              ]
+            ])}
+          </SettingRow>
+        {/if}
+      </SettingsCard>
+
+      {@render actions(
+        isMediaLibraryImport ? 2 : 3,
+        startImport,
+        importing ? m.wp_importing_dots() : m.wp_button_start_import(),
+        importing,
+        importing
+      )}
+    </section>
   {/if}
 
-  <!-- Import Progress -->
   {#if importing}
-    <Card>
-      <CardHeader>
-        <CardTitle>{m.wp_importing_dots()}</CardTitle>
-      </CardHeader>
-      <CardContent class="space-y-4">
+    <SettingsCard>
+      <SettingRow label={m.wp_importing_dots()} hint={importStatus}>
         <Progress value={importProgress} />
-        <p class="text-muted-foreground text-sm">{importStatus}</p>
         {#if importProgress > 0}
-          <p class="text-muted-foreground text-xs">
+          <p class="text-muted-foreground text-[13px]">
             {m.wp_progress_complete({ percent: importProgress })}
           </p>
         {/if}
-      </CardContent>
-    </Card>
+      </SettingRow>
+    </SettingsCard>
   {/if}
 
-  <!-- Import Results -->
   {#if importResult}
-    <Card>
-      <CardHeader>
-        <CardTitle class="flex items-center gap-2">
-          {#if importResult.success}
-            <CheckCircle class="h-5 w-5 text-green-500" />
-          {:else}
-            <XCircle class="h-5 w-5 text-red-500" />
-          {/if}
-          {m.wp_results_title()}
-        </CardTitle>
-      </CardHeader>
-      <CardContent class="space-y-4">
-        <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <div class="text-center">
-            <p class="text-2xl font-bold text-green-600">{importResult.imported}</p>
-            <p class="text-muted-foreground text-sm">{m.wp_results_imported()}</p>
+    <SettingsCard title={m.wp_results_title()}>
+      <div class="grid grid-cols-2 gap-4 p-5 md:grid-cols-4">
+        {#each resultStats as stat (stat.label)}
+          <div class="flex flex-col gap-0.5">
+            <span class={['text-2xl font-bold tabular-nums', stat.tone]}>{stat.count}</span>
+            <span class="text-muted-foreground text-[13px]">{stat.label}</span>
           </div>
-          <div class="text-center">
-            <p class="text-2xl font-bold text-yellow-600">{importResult.skipped}</p>
-            <p class="text-muted-foreground text-sm">{m.wp_results_skipped()}</p>
-          </div>
-          <div class="text-center">
-            <p class="text-2xl font-bold text-blue-600">{importResult.files.imported}</p>
-            <p class="text-muted-foreground text-sm">{m.wp_results_files_imported()}</p>
-          </div>
-          <div class="text-center">
-            <p class="text-2xl font-bold text-red-600">{importResult.files.failed}</p>
-            <p class="text-muted-foreground text-sm">{m.wp_results_files_failed()}</p>
-          </div>
-        </div>
-
-        {#if importResult.errors.length > 0}
-          <Separator />
-          <div class="space-y-2">
-            <Label class="flex items-center gap-2">
-              <AlertCircle class="h-4 w-4" />
-              {m.wp_results_errors_label({ count: importResult.errors.length })}
-            </Label>
-            <div class="max-h-32 space-y-1 overflow-y-auto">
-              {#each importResult.errors as error, index (index)}
-                <p class="text-sm text-red-600">{error}</p>
-              {/each}
-            </div>
-          </div>
-        {/if}
-      </CardContent>
-    </Card>
+        {/each}
+      </div>
+      {#if importResult.errors.length > 0}
+        <SettingRow label={m.wp_results_errors_label({ count: importResult.errors.length })}>
+          <ul class="text-destructive flex max-h-40 flex-col gap-1 overflow-y-auto text-sm">
+            {#each importResult.errors as error, index (index)}
+              <li>{error}</li>
+            {/each}
+          </ul>
+        </SettingRow>
+      {/if}
+    </SettingsCard>
   {/if}
 </div>

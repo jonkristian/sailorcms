@@ -15,16 +15,16 @@
   bottom: 1.5rem;
   z-index: 10000;
 
-  /* Dark theme colors */
-  --widget-primary: #2f81f7;
+  /* Harbour dark colours */
+  --widget-primary: #0b6e7f;
   --widget-primary-foreground: #ffffff;
-  --widget-background: #161b22;
-  --widget-foreground: #f0f6fc;
-  --widget-card: #21262d;
-  --widget-border: #30363d;
-  --widget-muted: #21262d;
-  --widget-muted-foreground: #8b949e;
-  --widget-accent: #262c36;
+  --widget-background: #0d1b29;
+  --widget-foreground: #e2edf5;
+  --widget-card: #10212f;
+  --widget-border: #27445c;
+  --widget-muted: #132a3d;
+  --widget-muted-foreground: #92aabd;
+  --widget-accent: #1d3446;
   --widget-shadow: rgba(0, 0, 0, 0.4);
   --widget-radius: 0.5rem;
 }

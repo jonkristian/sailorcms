@@ -45,6 +45,7 @@
   import { formatHTML, cleanFormattedHTML, tiptapJsonToHtml } from 'sailorcms/core/content/content';
   import FilePicker from 'sailorcms/components/sailor/files/file-picker.svelte';
   import { m } from '$sailor/i18n';
+  import { getSlashBlocks } from 'sailorcms/components/sailor/editor/slash-blocks';
 
   type EditorMode = 'minimal' | 'compact' | 'full';
 
@@ -173,9 +174,29 @@
     }
   });
 
+  // In an editor with blocks, `/` on an empty line adds a block below this one
+  const slashBlocks = getSlashBlocks();
+  const SlashBlocks = Extension.create({
+    name: 'sailorSlashBlocks',
+    addKeyboardShortcuts() {
+      return {
+        '/': () => {
+          const { selection } = this.editor.state;
+          const line = selection.$from.parent;
+          if (!selection.empty || !line.isTextblock || line.content.size > 0) return false;
+          return slashBlocks?.(element) ?? false;
+        }
+      };
+    }
+  });
+
   function getExtensions() {
     const base = buildExtensions();
-    return enterKey === 'break' ? [SwapEnter, ...base] : base;
+    return [
+      ...(enterKey === 'break' ? [SwapEnter] : []),
+      ...(slashBlocks ? [SlashBlocks] : []),
+      ...base
+    ];
   }
 
   function buildExtensions() {

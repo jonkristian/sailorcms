@@ -27,7 +27,7 @@ export class ImageEditState {
   /** The loaded source image, set by the editing surface. */
   image = $state<HTMLImageElement | null>(null);
 
-  readonly #initial: string | null;
+  readonly #initial: string | null = null;
 
   constructor(initial: ImageEdits) {
     this.rotate = initial.rotate ?? 0;

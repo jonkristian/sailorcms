@@ -3,6 +3,7 @@
 
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import '@fontsource-variable/schibsted-grotesk';
 
 /* Tailwind v4 doesn't scan `node_modules` by default. Sailor's admin code
    (components, styles, core, etc.) lives in `node_modules/sailorcms/src/lib/`
@@ -77,79 +78,100 @@
   }
 }
 
-/* CMS CSS Variables */
+/* CMS theme: Harbour. Ink navy, chart paper, water fills, Fjord teal for actions.
+   shadcn-svelte reads these variables; note its --accent is the hover fill, and the
+   brand colour is --primary. */
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.98 0.005 240);
-  --foreground: oklch(0.15 0.02 240);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.02 240);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.02 240);
-  --primary: oklch(0.55 0.15 240);
-  --primary-foreground: oklch(0.98 0.005 240);
-  --secondary: oklch(0.95 0.02 240);
-  --secondary-foreground: oklch(0.25 0.05 240);
-  --muted: oklch(0.95 0.02 240);
-  --muted-foreground: oklch(0.45 0.05 240);
-  --accent: oklch(0.92 0.03 240);
-  --accent-foreground: oklch(0.25 0.05 240);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.88 0.02 240);
-  --input: oklch(0.88 0.02 240);
-  --ring: oklch(0.55 0.15 240);
-  --input-bg: oklch(0.94 0.02 240);
-  --chart-1: oklch(0.55 0.15 240);
-  --chart-2: oklch(0.65 0.12 200);
-  --chart-3: oklch(0.45 0.08 220);
-  --chart-4: oklch(0.75 0.1 180);
-  --chart-5: oklch(0.35 0.06 260);
-  --sidebar: oklch(0.94 0.02 240);
-  --sidebar-foreground: oklch(0.2 0.03 240);
-  --sidebar-primary: oklch(0.55 0.15 240);
-  --sidebar-primary-foreground: oklch(0.98 0.005 240);
-  --sidebar-accent: oklch(0.82 0.04 240);
-  --sidebar-accent-foreground: oklch(0.35 0.05 240);
-  --sidebar-border: oklch(0.85 0.02 240);
-  --sidebar-ring: oklch(0.55 0.15 240);
-  --surface: oklch(0.92 0.02 240);
+  --sailor-font: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --background: #f4f8fb; /* paper */
+  --foreground: #13283d; /* ink */
+  --card: #ffffff;
+  --card-foreground: #13283d;
+  --popover: #ffffff;
+  --popover-foreground: #13283d;
+  --primary: #0b6e7f; /* Fjord */
+  --primary-foreground: #ffffff;
+  --secondary: #dcebf3; /* water */
+  --secondary-foreground: #13283d;
+  --muted: #dcebf3;
+  --muted-foreground: #4d6479;
+  --accent: #dcebf3;
+  --accent-foreground: #13283d;
+  --destructive: #b42318;
+  --destructive-soft: #fdeceb;
+  --border: #b9cfdd; /* chart rule */
+  --input: #b9cfdd;
+  --input-bg: #ffffff;
+  --ring: #0b6e7f;
+  --surface: #dcebf3;
+
+  --success: #2f7d3a; /* published, saved */
+  --info: #2450c4;
+  --warning: #8a5a0b;
+  --wave: #b9cfdd; /* header contour lines at rest */
+
+  --chart-1: #0b6e7f;
+  --chart-2: #2f7d3a;
+  --chart-3: #8a5a0b;
+  --chart-4: #2450c4;
+  --chart-5: #4d6479;
+
+  --sidebar: #13283d;
+  --sidebar-foreground: #f4f8fb;
+  --sidebar-primary: #f4f8fb;
+  --sidebar-primary-foreground: #13283d;
+  --sidebar-accent: rgb(255 255 255 / 0.1);
+  --sidebar-destructive: #f97066; /* a red that reads on the dark sidebar and floating bar */
+  --sidebar-accent-foreground: #f4f8fb;
+  --sidebar-border: rgb(255 255 255 / 0.15);
+  --sidebar-ring: #4ec4d3;
 }
 
-/* Dark mode colors */
 .dark {
-  --background: #11111b;
-  --card: #181825;
-  --popover: #181825;
-  --card-foreground: #cdd6f4;
-  --popover-foreground: #cdd6f4;
-  --foreground: #cdd6f4;
-  --primary: #89b4fa;
-  --primary-foreground: #1e1e2e;
-  --secondary: #45475a;
-  --secondary-foreground: #cdd6f4;
-  --muted: #45475a;
-  --muted-foreground: #a6adc8;
-  --accent: #585b70;
-  --accent-foreground: #cdd6f4;
-  --destructive: #f38ba8;
-  --border: #313244;
-  --input: #3a3b4a;
-  --input-bg: #1e1e2e;
-  --ring: #89b4fa;
-  --chart-1: #89b4fa;
-  --chart-2: #a6e3a1;
-  --chart-3: #f9e2af;
-  --chart-4: #f5c2e7;
-  --chart-5: #cba6f7;
-  --sidebar: #1e2030;
-  --sidebar-foreground: #cad3f5;
-  --sidebar-primary: #8aadf4;
-  --sidebar-primary-foreground: #24273a;
-  --sidebar-accent: #494d64;
-  --sidebar-accent-foreground: #cad3f5;
-  --sidebar-border: #6e738d;
-  --sidebar-ring: #8aadf4;
-  --surface: #1e1e2e;
+  --background: #0d1b29;
+  --foreground: #e2edf5;
+  --card: #10212f;
+  --card-foreground: #e2edf5;
+  --popover: #132a3d;
+  --popover-foreground: #e2edf5;
+  --primary: #4ec4d3;
+  --primary-foreground: #06242a;
+  --secondary: #132a3d;
+  --secondary-foreground: #e2edf5;
+  --muted: #132a3d;
+  --muted-foreground: #92aabd;
+  --accent: #1d3446;
+  --accent-foreground: #e2edf5;
+  --destructive: #f97066;
+  --destructive-soft: #3d1a17;
+  --border: #27445c;
+  --input: #27445c;
+  --input-bg: #10212f;
+  --ring: #4ec4d3;
+  --surface: #132a3d;
+
+  --success: #7bd389;
+  --info: #85a6ff;
+  --warning: #e3ae55;
+  --wave: #27445c;
+
+  --chart-1: #4ec4d3;
+  --chart-2: #7bd389;
+  --chart-3: #e3ae55;
+  --chart-4: #85a6ff;
+  --chart-5: #92aabd;
+
+  --sidebar: #081420;
+  --sidebar-foreground: #e2edf5;
+  --sidebar-primary: #e2edf5;
+  --sidebar-primary-foreground: #081420;
+  --sidebar-accent: rgb(255 255 255 / 0.08);
+  --sidebar-destructive: #f97066; /* a red that reads on the dark sidebar and floating bar */
+  --sidebar-accent-foreground: #e2edf5;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #4ec4d3;
 }
 
 @theme inline {
@@ -158,15 +180,15 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Generic semantic colors */
-  --color-success: #40a02b;
-  --color-info: #1e66f5;
-  --color-warning: #df8e1d;
-  --color-error: #d20f39;
-  --color-primary: #8839ef;
-  --color-secondary: #ea76cb;
-  --color-accent: #fe640b;
-  --color-muted: #6c7086;
+  --font-sans: var(--sailor-font);
+
+  /* Status colours not covered by shadcn */
+  --color-success: var(--success);
+  --color-info: var(--info);
+  --color-warning: var(--warning);
+  --color-error: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-wave: var(--wave);
 
   /* CMS theme colors */
   --color-background: var(--background);
@@ -198,73 +220,22 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-destructive: var(--sidebar-destructive);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-surface: var(--surface);
 }
 
-/* Dark mode semantic color overrides */
-.dark {
-  --color-success: #a6e3a1;
-  --color-info: #89b4fa;
-  --color-warning: #f9e2af;
-  --color-error: #f38ba8;
-  --color-primary: #cba6f7;
-  --color-secondary: #f5c2e7;
-  --color-accent: #fab387;
-  --color-muted: #a6adc8;
-}
-
-/* Badge colors for CMS */
-.badge[data-variant='collection'] {
-  background-color: #fab387;
-  color: #1e1e2e;
-}
-
-.badge[data-variant='collection-muted'] {
-  background-color: #fab387;
-  color: #1e1e2e;
-  opacity: 0.6;
-}
-
-.badge[data-variant='global'] {
-  background-color: #89b4fa;
-  color: #1e1e2e;
-}
-
-.badge[data-variant='global-muted'] {
-  background-color: #89b4fa;
-  color: #1e1e2e;
-  opacity: 0.6;
-}
-
-.badge[data-variant='block'] {
-  background-color: #cba6f7;
-  color: #1e1e2e;
-}
-
-.badge[data-variant='block-muted'] {
-  background-color: #cba6f7;
-  color: #1e1e2e;
-  opacity: 0.6;
-}
-
-.badge[data-variant='system'] {
-  background-color: #6c7086;
-  color: #cdd6f4;
-}
-
-.badge[data-variant='system-muted'] {
-  background-color: #6c7086;
-  color: #cdd6f4;
-  opacity: 0.6;
-}
-
 /* Base styles for CMS */
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* Tailwind v4 gives buttons the default arrow; anything clickable shows the hand */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
   }
 
   body {

@@ -170,7 +170,9 @@ export async function loadGroupedBlocksForCollection(
 ): Promise<BlockOrGroup[]> {
   const blocks = await loadBlocksForCollection(collectionId, options);
   if (!blockGroupsEnabled || !blockGroupsTable) return blocks;
-  const blockGroups = blockGroupsTable;
+  // In a project with groups turned off the generated table is typed `null`, which
+  // narrows to `never` here, so its columns would fail to type check there
+  const blockGroups = blockGroupsTable as any;
 
   let groupRows: any[] = [];
   try {

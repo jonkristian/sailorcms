@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldLabel } from 'sailorcms/core/content/display';
   const {
     field,
     value,
@@ -139,7 +140,7 @@
   <div class="space-y-2">
     {#if field.type !== 'file' && field.showLabel !== false}
       <Label class={variant === 'main' ? 'mb-3 text-lg font-semibold' : ''}>
-        {field.label || fieldKey.charAt(0).toUpperCase() + fieldKey.slice(1)}
+        {fieldLabel(fieldKey, field)}
         {#if field.required}
           <span class="ml-1 text-red-500">*</span>
         {/if}
@@ -348,12 +349,11 @@
       {/if}
     {:else if field.type === 'array' && field.items?.type === 'object'}
       <ArrayField
-        label={field.showLabel !== false
-          ? field.label || fieldKey.charAt(0).toUpperCase() + fieldKey.slice(1)
-          : ''}
+        label={field.showLabel !== false ? fieldLabel(fieldKey, field) : ''}
         items={value || []}
         itemSchema={field.items.properties || {}}
         required={field.required}
+        nestable={!!field.nestable}
         onChange={updateValue}
       />
     {:else if field.type === 'date'}

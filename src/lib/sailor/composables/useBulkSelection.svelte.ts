@@ -1,6 +1,26 @@
 import { afterNavigate } from '$app/navigation';
 
 /**
+ * A click on a row's checkbox: ticks or unticks `ids` (a row, or a group and everything
+ * in it). Ticking with `range` (Shift held) ticks every row in `order` from the last
+ * one clicked to this one as well.
+ */
+export function toggleSelection(
+  selected: string[],
+  ids: string[],
+  checked: boolean,
+  range?: { order: string[]; last: string | null }
+): string[] {
+  const from = range?.last ? range.order.indexOf(range.last) : -1;
+  const to = range ? range.order.indexOf(ids[0]) : -1;
+  if (checked && from !== -1 && to !== -1) {
+    const span = range!.order.slice(Math.min(from, to), Math.max(from, to) + 1);
+    return [...new Set([...selected, ...span, ...ids])];
+  }
+  return checked ? [...new Set([...selected, ...ids])] : selected.filter((id) => !ids.includes(id));
+}
+
+/**
  * Composable for managing bulk selection state and handlers.
  *
  * Pass `resetOnPathnameChange: true` to auto-clear the selection whenever
@@ -33,12 +53,17 @@ export function useBulkSelection<T extends { id: string }>(
     });
   }
 
-  function handleSelect(id: string, selected: boolean) {
-    if (selected) {
-      selectedItems = [...selectedItems, id];
-    } else {
-      selectedItems = selectedItems.filter((item) => item !== id);
-    }
+  let lastSelected: string | null = null;
+
+  /** A row's checkbox, with Shift for a range; see `toggleSelection`. */
+  function handleSelect(id: string, selected: boolean, range = false) {
+    selectedItems = toggleSelection(
+      liveSelected,
+      [id],
+      selected,
+      range ? { order: items.map((item) => item.id), last: lastSelected } : undefined
+    );
+    lastSelected = id;
   }
 
   function handleSelectAll(selected: boolean) {

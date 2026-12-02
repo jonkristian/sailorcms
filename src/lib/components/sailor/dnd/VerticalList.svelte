@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DropMarker from './DropMarker.svelte';
   import { flip } from 'svelte/animate';
 
   let {
@@ -139,19 +140,16 @@
       <!-- Insertion line, not an overlay: the item is a neighbour to land beside,
            not a container to drop into. -->
       {#if dragOverIndex === index && draggedIndex !== -1 && !isNoop(index)}
-        {#if orientation === 'horizontal'}
-          <div
-            class="bg-primary absolute top-0 bottom-0 z-20 w-0.5 rounded-full"
-            class:-left-1={dropPosition === 'before'}
-            class:-right-1={dropPosition === 'after'}
-          ></div>
-        {:else}
-          <div
-            class="bg-primary absolute right-0 left-0 z-20 h-0.5 rounded-full"
-            class:-top-1={dropPosition === 'before'}
-            class:-bottom-1={dropPosition === 'after'}
-          ></div>
-        {/if}
+        <DropMarker
+          vertical={orientation === 'horizontal'}
+          class={orientation === 'horizontal'
+            ? dropPosition === 'before'
+              ? '-left-1'
+              : '-right-1'
+            : dropPosition === 'before'
+              ? '-top-1'
+              : '-bottom-1'}
+        />
       {/if}
 
       {@render children({

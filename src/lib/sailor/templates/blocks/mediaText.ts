@@ -2,6 +2,8 @@ export const mediaTextBlock = {
   name: 'Media Text Section',
   slug: 'media-text',
   description: 'A section with a title, subtitle, and image on the left or right',
+  icon: 'Columns2',
+  category: 'Media',
   options: {
     titleField: 'title'
   },

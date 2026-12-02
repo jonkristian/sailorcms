@@ -1,5 +1,7 @@
 import { SystemSettingsService } from 'sailorcms/core/services/settings.server';
 import { tryParseJson } from 'sailorcms/core/utils/common';
+import { TagService } from 'sailorcms/core/services/tag.server';
+import { countFailedMailEvents } from 'sailorcms/core/services/mail-events.server';
 
 export const load = async () => {
   // Get raw settings data for payload preview - shared across all settings pages
@@ -21,7 +23,15 @@ export const load = async () => {
     };
   }
 
+  // For the section menu: the site's name, and what needs a look
+  const [failedMail, tags] = await Promise.all([
+    countFailedMailEvents().catch(() => 0),
+    TagService.getAllTags().catch(() => [])
+  ]);
+
   return {
-    settingsData
+    settingsData,
+    siteName: (settingsData.site?.['site.name']?.value as string | undefined) ?? '',
+    nav: { failedMail, tags: tags.length }
   };
 };

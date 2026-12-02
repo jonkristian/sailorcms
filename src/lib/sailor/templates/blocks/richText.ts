@@ -2,6 +2,8 @@ export const richTextBlock = {
   name: 'Rich Text',
   slug: 'rich-text',
   description: 'Rich text content with formatting options',
+  icon: 'Pilcrow',
+  category: 'Text',
   options: {
     titleField: 'content'
   },

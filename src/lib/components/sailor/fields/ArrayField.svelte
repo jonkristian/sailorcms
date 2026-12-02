@@ -12,9 +12,6 @@
     items = [],
     itemSchema,
     onChange,
-    onReorder,
-    globalSlug,
-    fieldName,
     required = false,
     nestable = false
   }: {
@@ -22,9 +19,6 @@
     items: any[];
     itemSchema: Record<string, any>;
     onChange: (items: any[]) => void;
-    onReorder?: (items: any[]) => Promise<void>;
-    globalSlug?: string;
-    fieldName?: string;
     required?: boolean;
     nestable?: boolean;
   } = $props();
@@ -103,19 +97,18 @@
     });
   }
 
-  // Handle drag and drop data changes
-  async function handleDataChange(updatedData: any[]) {
-    // If we have reorder function and required props, use immediate reordering
-    if (onReorder && globalSlug && fieldName) {
-      const reorderData = updatedData.map((item) => ({
-        id: item.id,
-        parent_id: item.parent_id || null
-      }));
-      await onReorder(reorderData);
-    } else {
-      // Fallback to standard onChange
-      onChange(updatedData);
-    }
+  // A drag hands back the rows in their new order (and, when nestable, their new parents).
+  // Map them back to the items themselves, so the list's display fields don't leak in.
+  function handleDataChange(updatedData: FlatItem[]) {
+    const byNode = new Map(
+      (items || []).map((item: any, index) => [item.id || `item-${index}`, item])
+    );
+    onChange(
+      updatedData.map((node) => ({
+        ...byNode.get(node.id),
+        ...(nestable ? { parent_id: node.parent_id ?? null } : {})
+      }))
+    );
   }
 
   // Handle edit for drag and drop - open modal
@@ -184,10 +177,10 @@
         node,
         handleDelete,
         dragHandleAttributes,
-        isDragging,
         showSelection,
         isSelected,
-        onSelectNode
+        onSelectNode,
+        tree
       }: {
         node: {
           id: string;
@@ -203,31 +196,22 @@
           ondragend: (e: DragEvent) => void;
           style: string;
         };
-        isDragging: boolean;
         showSelection: boolean;
         isSelected: boolean;
         onSelectNode: (checked: boolean) => void;
+        tree?: { indent: number; folded: boolean; onFold?: () => void };
       })}
         <DraggableCard
           title={node.name}
           subtitle={node.description}
-          open={false}
           onEdit={() => handleEdit(node)}
           onRemove={() => handleDelete(node.id)}
           dragAttributes={dragHandleAttributes}
-          {isDragging}
           {showSelection}
           {isSelected}
           {onSelectNode}
-        >
-          {#snippet children()}
-            <div class="p-4 text-center">
-              <Button onclick={() => handleEdit(node)} variant="outline"
-                >{m.array_edit_item()}</Button
-              >
-            </div>
-          {/snippet}
-        </DraggableCard>
+          {tree}
+        />
       {/snippet}
     </NestedList>
   {/if}

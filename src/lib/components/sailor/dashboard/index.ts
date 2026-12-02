@@ -1,8 +1,7 @@
 // Layout components
-export { default as AppSidebar } from './layout/app-sidebar.svelte';
-export { default as SiteHeader } from './layout/site-header.svelte';
-export { default as NavMain } from './layout/nav-main.svelte';
-export { default as NavSecondary } from './layout/nav-secondary.svelte';
-export { default as NavUser } from './layout/nav-user.svelte';
-export { default as NavCollections } from './layout/nav-collections.svelte';
-export { default as NavGlobals } from './layout/nav-globals.svelte';
+export { default as AppRail } from './layout/app-rail.svelte';
+export { default as MobileNav } from './layout/mobile-nav.svelte';
+export { default as RailButton } from './layout/rail-button.svelte';
+export { default as UserMenu } from './layout/user-menu.svelte';
+export { default as GlobalSearch } from './layout/global-search.svelte';
+export { buildAdminNav, isActiveLink, type NavLink, type AdminNavData } from './layout/admin-nav';

@@ -234,6 +234,12 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
           }
         }
 
+        // A list's order lives on the language row, so a save with `sort` keeps it
+        if (!isFlat && localesTable.sort && data.sort !== undefined && data.sort !== '') {
+          const sort = Number(data.sort);
+          if (!isNaN(sort)) payloadLocale.sort = sort;
+        }
+
         const existingLocale = await tx
           .select({ id: localesTable.id })
           .from(localesTable)
@@ -407,6 +413,10 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
           await tx.delete(relationTable).where(eq((relationTable as any).id, item.id));
         }
 
+        // Nestable arrays keep their tree in `parent_id`, saved along with the order
+        const nesting = (item: any) =>
+          fieldDef.nestable ? { parent_id: item.parent_id ?? null } : {};
+
         for (let i = 0; i < arrayItems.length; i++) {
           const item = arrayItems[i];
           const existingItem = existingItemsMap.get(item.id);
@@ -415,6 +425,7 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
           if (existingItem) {
             const updateData: Record<string, any> = {
               sort: i,
+              ...nesting(item),
               updated_at: getCurrentTimestamp()
             };
             Object.entries(fieldDef.items.properties).forEach(([propKey, propDef]) => {
@@ -430,6 +441,7 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
               id: arrayItemId,
               global_id: entityId,
               sort: i,
+              ...nesting(item),
               created_at: getCurrentTimestamp(),
               updated_at: getCurrentTimestamp()
             };

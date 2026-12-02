@@ -1,14 +1,20 @@
 <script lang="ts">
+  import PrefillNotice from 'sailorcms/components/sailor/PrefillNotice.svelte';
   import type { PageData } from './$types';
   import { toast, toastResult } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
   import { pluralize } from 'sailorcms/utils/ui/text';
   import { goto } from '$app/navigation';
   import { refreshAll } from '$app/navigation';
-  import { FlatView, TableView, RepeatableNestedView, RepeatableInlineView } from '../(components)';
+  import { TableView, RepeatableNestedView, RepeatableInlineView } from '../(components)';
+  import GlobalEditor from '../(components)/GlobalEditor.svelte';
+  import SaveActions from 'sailorcms/components/sailor/SaveActions.svelte';
+  import EditorEyebrow from 'sailorcms/components/sailor/editor/EditorEyebrow.svelte';
   import Header from 'sailorcms/components/sailor/Header.svelte';
+  import { FoldState, parentIds } from 'sailorcms/components/sailor/fold-state.svelte';
+  import { untrack } from 'svelte';
   import { generateUUID } from 'sailorcms/core/utils/common';
-  import { deleteGlobalItem, reorderGlobalItems } from '../data.remote.js';
+  import { deleteGlobalItem, reorderGlobalItems, updateFlatGlobal } from '../data.remote.js';
   import OverlayLoader from 'sailorcms/components/sailor/OverlayLoader.svelte';
 
   const { data }: { data: PageData } = $props();
@@ -19,12 +25,46 @@
   let nestableAddFunction: (() => void) | null = $state(null);
   let inlineAddFunction: (() => void) | null = $state(null);
   let inlineSaveFunction: (() => Promise<void>) | null = $state(null);
-  let inlineExpandCollapseFunction: ((expand: boolean) => void) | null = $state(null);
+  // Which items are open, for the header's open or close all: a tree's parents,
+  // remembered per global, or an inline list's rows for this visit. Rebuilt only when
+  // the global or its kind of list changes, not on every reload of its data.
+  const foldKind = $derived.by(() => {
+    const options = data.global.options ?? {};
+    if (data.global.dataType !== 'repeatable') return null;
+    if (options.nestable)
+      return `${data.global.slug}:${options.view === 'table' ? 'shut' : 'open'}`;
+    if (options.inline) return `${data.global.slug}:rows`;
+    return null;
+  });
+  const fold = $derived.by(() => {
+    const kind = foldKind;
+    if (!kind) return null;
+    const [slug, start] = kind.split(':');
+    return untrack(() =>
+      start === 'rows'
+        ? new FoldState({ startOpen: false, ids: () => items.map((item) => item.id) })
+        : new FoldState({
+            key: `global_${slug}`,
+            startOpen: start === 'open',
+            ids: () => parentIds(items)
+          })
+    );
+  });
+  // Inline rows with edits waiting for Save; the button shows only then
+  let inlineUnsaved = $state(0);
 
-  function buildInitialFormData(): Record<string, any> {
-    return data.global.dataType === 'flat' && data.existingData ? { ...data.existingData } : {};
+  async function saveInline() {
+    if (submitting || !inlineSaveFunction) return;
+    submitting = true;
+    try {
+      await inlineSaveFunction();
+    } finally {
+      submitting = false;
+    }
   }
-  let formData: Record<string, any> = $state(buildInitialFormData());
+
+  // Draft values for the nested view's add form
+  let formData: Record<string, any> = $state({});
   let submitting = $state(false);
 
   let canCreate = $derived(data.permissions.globals.create);
@@ -144,131 +184,124 @@
 </svelte:head>
 
 <OverlayLoader>
-  <div class="container mx-auto px-6">
-    {#key data.global.slug}
-      <!-- Locale switcher for localized globals. For flat globals each pill
-           swaps the underlying `_locales` row that backs the FlatView form.
-           For repeatable globals the switcher controls which locale's title /
-           slug / status the list shows (and what the row's edit page opens to). -->
-      {#if data.localized && data.availableLocales.length > 0}
-        <div class="mt-4 mb-2 flex flex-wrap items-center gap-1">
-          {#each data.availableLocales as code}
-            {@const isCurrent = code === data.currentLocale}
-            {@const isTranslated = data.translatedLocales.includes(code)}
-            <a
-              href="?locale={code}"
-              class="rounded-md border px-2.5 py-1 text-xs font-medium transition-colors {isCurrent
-                ? 'border-primary bg-primary text-primary-foreground'
-                : isTranslated
-                  ? 'border-border bg-card hover:bg-accent'
-                  : 'border-border text-muted-foreground hover:bg-accent border-dashed'}"
-              aria-current={isCurrent ? 'page' : undefined}
-              title={isTranslated ? code : `${code} — not yet translated`}
-            >
-              {code}{#if !isTranslated && !isCurrent}<span class="ml-1 opacity-60">+</span>{/if}
-            </a>
-          {/each}
-        </div>
-        {#if data.existingData?._localePrefilledFrom}
-          <div
-            class="border-border bg-card/60 text-muted-foreground mb-2 rounded-md border border-dashed px-3 py-2 text-xs"
-          >
-            New translation — fields prefilled from <span class="font-medium"
-              >{data.existingData._localePrefilledFrom}</span
-            >. Edit as needed; save will create the {data.currentLocale} version.
-          </div>
-        {/if}
-      {/if}
-      <Header
+  {#key `${data.global.slug}:${data.currentLocale}`}
+    {#if data.global.dataType === 'flat'}
+      <!-- A flat global (like Settings) is edited in place -->
+      <GlobalEditor
+        global={data.global}
+        item={data.existingData}
         title={data.global.name.plural}
         description={data.global.description}
-        itemCount={data.global.dataType === 'flat' ? undefined : items.length}
-        showAddButton={data.global.dataType !== 'flat' &&
-          canCreate &&
-          !data.global.options?.readonly}
-        showCountBadge={data.global.dataType !== 'flat'}
-        addButtonAction={data.global.options?.view === 'table'
-          ? handleAddNew
-          : data.global.dataType === 'repeatable' && data.global.options?.nestable
-            ? nestableAddFunction || (() => {})
-            : data.global.dataType === 'repeatable' && data.global.options?.inline
-              ? inlineAddFunction || (() => {})
-              : handleAddNew}
-        showSaveButton={data.global.dataType === 'repeatable' && data.global.options?.inline}
-        saveButtonAction={inlineSaveFunction || (async () => {})}
-        showExpandCollapseButton={data.global.dataType === 'repeatable' &&
-          data.global.options?.inline}
-        expandCollapseAction={inlineExpandCollapseFunction || (() => {})}
-        {submitting}
+        back={{ label: m.nav_globals(), href: '/sailor/globals' }}
+        locale={data}
+        readonly={!!data.global.options?.readonly || !data.permissions.globals.update}
+        save={(values) => updateFlatGlobal({ globalSlug: data.global.slug, data: values })}
       />
-
-      {#if data.global.dataType === 'flat'}
-        <!-- FlatView: Flat Global with static fields (like Settings) -->
-        <FlatView global={data.global} bind:formData {submitting} permissions={data.permissions} />
-      {:else if data.global.dataType === 'repeatable' && data.global.options?.view === 'table'}
-        <!-- TableView with hierarchy: columns + filtering, still drag-to-reorder
+    {:else}
+      <div class="container mx-auto px-6">
+        <Header
+          title={data.global.name.plural}
+          description={data.global.description}
+          itemCount={items.length}
+          showAddButton={canCreate && !data.global.options?.readonly}
+          showCountBadge
+          addButtonAction={data.global.options?.view === 'table'
+            ? handleAddNew
+            : data.global.dataType === 'repeatable' && data.global.options?.nestable
+              ? nestableAddFunction || (() => {})
+              : data.global.dataType === 'repeatable' && data.global.options?.inline
+                ? inlineAddFunction || (() => {})
+                : handleAddNew}
+          showExpandCollapseButton={!!fold?.any}
+          expanded={fold?.allOpen}
+          expandCollapseAction={(open) => fold?.setAll(open)}
+          {submitting}
+        >
+          {#snippet primary()}
+            {#if inlineUnsaved > 0}
+              <SaveActions onSave={saveInline} {submitting} unsaved={inlineUnsaved} />
+            {/if}
+          {/snippet}
+          {#snippet eyebrow()}
+            <EditorEyebrow
+              back={{ label: m.nav_globals(), href: '/sailor/globals' }}
+              locales={data.localized ? data.availableLocales : []}
+              current={data.currentLocale}
+              translated={data.translatedLocales}
+            />
+          {/snippet}
+        </Header>
+        <PrefillNotice from={data.existingData?._localePrefilledFrom} locale={data.currentLocale} />
+        {#if data.global.dataType === 'repeatable' && data.global.options?.view === 'table'}
+          <!-- TableView with hierarchy: columns + filtering, still drag-to-reorder
              and drag-to-reparent. Opt in with `options.view: 'table'`. -->
-        <TableView
-          global={data.global}
-          {items}
-          onAddNew={handleAddNew}
-          onDelete={handleDelete}
-          onBulkDelete={handleBulkDelete}
-          sortable={!!data.global.options?.sortable}
-          nestable={!!data.global.options?.nestable}
-          onReorder={handleReorder}
-          onNestChange={handleNestChange}
-          pagination={data.pagination}
-        />
-      {:else if data.global.dataType === 'repeatable' && data.global.options?.nestable}
-        <!-- RepeatableNestedView: Repeatable Global with hierarchy (like Categories) -->
-        <RepeatableNestedView
-          global={data.global}
-          {items}
-          bind:formData
-          bind:addFn={nestableAddFunction}
-          permissions={data.permissions}
-        />
-      {:else if data.global.dataType === 'repeatable' && data.global.options?.inline}
-        <!-- RepeatableInlineView: Repeatable Global with inline editing (like FAQs) -->
-        <RepeatableInlineView
-          global={data.global}
-          {items}
-          bind:addFn={inlineAddFunction}
-          bind:saveFn={inlineSaveFunction}
-          bind:expandCollapseFn={inlineExpandCollapseFunction}
-          permissions={data.permissions}
-        />
-      {:else if data.global.dataType === 'repeatable'}
-        <!-- TableView: Repeatable Global with separate edit pages (simple repeatable) -->
-        <TableView
-          global={data.global}
-          {items}
-          onAddNew={handleAddNew}
-          onDelete={handleDelete}
-          onBulkDelete={handleBulkDelete}
-          sortable={!!data.global.options?.sortable}
-          onReorder={handleReorder}
-          pagination={data.pagination}
-        />
-      {:else if data.global.dataType === 'relational'}
-        <!-- TableView: Relational Global with separate edit pages (like Menus) -->
-        <TableView
-          global={data.global}
-          {items}
-          onAddNew={handleAddNew}
-          onDelete={handleDelete}
-          onBulkDelete={handleBulkDelete}
-          sortable={!!data.global.options?.sortable}
-          onReorder={handleReorder}
-          pagination={data.pagination}
-        />
-      {:else}
-        <!-- Fallback for unknown dataType -->
-        <div class="rounded-lg border border-dashed border-red-300 p-4 text-center text-red-500">
-          Unknown dataType: {data.global.dataType}
-        </div>
-      {/if}
-    {/key}
-  </div>
+          <TableView
+            global={data.global}
+            {items}
+            onAddNew={handleAddNew}
+            onDelete={handleDelete}
+            onBulkDelete={handleBulkDelete}
+            sortable={!!data.global.options?.sortable}
+            nestable={!!data.global.options?.nestable}
+            onReorder={handleReorder}
+            onNestChange={handleNestChange}
+            pagination={data.pagination}
+            fold={fold ?? undefined}
+          />
+        {:else if data.global.dataType === 'repeatable' && data.global.options?.nestable}
+          <!-- RepeatableNestedView: Repeatable Global with hierarchy (like Categories) -->
+          <RepeatableNestedView
+            global={data.global}
+            {items}
+            bind:formData
+            bind:addFn={nestableAddFunction}
+            fold={fold ?? undefined}
+            locale={data.currentLocale}
+            permissions={data.permissions}
+          />
+        {:else if data.global.dataType === 'repeatable' && data.global.options?.inline}
+          <!-- RepeatableInlineView: Repeatable Global with inline editing (like FAQs) -->
+          <RepeatableInlineView
+            global={data.global}
+            {items}
+            bind:addFn={inlineAddFunction}
+            bind:saveFn={inlineSaveFunction}
+            fold={fold ?? undefined}
+            bind:unsaved={inlineUnsaved}
+            locale={data.currentLocale}
+            permissions={data.permissions}
+          />
+        {:else if data.global.dataType === 'repeatable'}
+          <!-- TableView: Repeatable Global with separate edit pages (simple repeatable) -->
+          <TableView
+            global={data.global}
+            {items}
+            onAddNew={handleAddNew}
+            onDelete={handleDelete}
+            onBulkDelete={handleBulkDelete}
+            sortable={!!data.global.options?.sortable}
+            onReorder={handleReorder}
+            pagination={data.pagination}
+          />
+        {:else if data.global.dataType === 'relational'}
+          <!-- TableView: Relational Global with separate edit pages (like Menus) -->
+          <TableView
+            global={data.global}
+            {items}
+            onAddNew={handleAddNew}
+            onDelete={handleDelete}
+            onBulkDelete={handleBulkDelete}
+            sortable={!!data.global.options?.sortable}
+            onReorder={handleReorder}
+            pagination={data.pagination}
+          />
+        {:else}
+          <!-- Fallback for unknown dataType -->
+          <div class="rounded-lg border border-dashed border-red-300 p-4 text-center text-red-500">
+            Unknown dataType: {data.global.dataType}
+          </div>
+        {/if}
+      </div>
+    {/if}
+  {/key}
 </OverlayLoader>

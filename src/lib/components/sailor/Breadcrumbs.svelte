@@ -3,7 +3,8 @@
   import { page } from '$app/state';
   import { m } from '$sailor/i18n';
 
-  let { title }: { title?: string } = $props();
+  /** `parentsOnly`: just the way back, without the current page; nothing when that's only the root. */
+  let { title, parentsOnly = false }: { title?: string; parentsOnly?: boolean } = $props();
 
   type Breadcrumb = { label: string; href: string };
 
@@ -52,26 +53,32 @@
       })
   );
 
-  let displayBreadcrumbs: Breadcrumb[] = $derived(
+  let withTitle: Breadcrumb[] = $derived(
     !title || breadcrumbs.length === 0
       ? breadcrumbs
       : [...breadcrumbs.slice(0, -1), { ...breadcrumbs[breadcrumbs.length - 1], label: title }]
   );
+
+  let displayBreadcrumbs: Breadcrumb[] = $derived(
+    !parentsOnly ? withTitle : withTitle.length > 2 ? withTitle.slice(0, -1) : []
+  );
 </script>
 
+{#if displayBreadcrumbs.length}
 <Breadcrumb.Root>
   <Breadcrumb.List>
     {#each displayBreadcrumbs as item, index (index)}
       <Breadcrumb.Item>
-        {#if item === displayBreadcrumbs[displayBreadcrumbs.length - 1]}
+        {#if !parentsOnly && item === displayBreadcrumbs[displayBreadcrumbs.length - 1]}
           <Breadcrumb.Page>{item.label}</Breadcrumb.Page>
         {:else}
           <Breadcrumb.Link href={item.href}>{item.label}</Breadcrumb.Link>
         {/if}
       </Breadcrumb.Item>
-      {#if item !== displayBreadcrumbs[displayBreadcrumbs.length - 1]}
+      {#if parentsOnly || item !== displayBreadcrumbs[displayBreadcrumbs.length - 1]}
         <Breadcrumb.Separator />
       {/if}
     {/each}
   </Breadcrumb.List>
 </Breadcrumb.Root>
+{/if}

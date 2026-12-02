@@ -1,46 +1,38 @@
 <script lang="ts">
   import { Toaster } from 'svelte-sonner';
   import { ModeWatcher } from 'mode-watcher';
-  import * as Sidebar from 'sailorcms/components/ui/sidebar/index.js';
-  import AppSidebar from 'sailorcms/components/sailor/dashboard/layout/app-sidebar.svelte';
-  import SiteHeader from 'sailorcms/components/sailor/dashboard/layout/site-header.svelte';
-  import { Eye, Save } from '@lucide/svelte';
-  import PayloadPreview from 'sailorcms/components/sailor/PayloadPreview.svelte';
-  import HeaderActionButton from 'sailorcms/components/sailor/HeaderActionButton.svelte';
-  import HeaderRevisionsButton from 'sailorcms/components/sailor/HeaderRevisionsButton.svelte';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import ThemeToggle from 'sailorcms/components/sailor/ThemeToggle.svelte';
-  import LocaleSwitcher from 'sailorcms/components/sailor/LocaleSwitcher.svelte';
+  import * as Tooltip from 'sailorcms/components/ui/tooltip/index.js';
+  import AppRail from 'sailorcms/components/sailor/dashboard/layout/app-rail.svelte';
+  import MobileNav from 'sailorcms/components/sailor/dashboard/layout/mobile-nav.svelte';
+  import GlobalSearch from 'sailorcms/components/sailor/dashboard/layout/global-search.svelte';
+  import {
+    buildAdminNav,
+    type AdminNavData
+  } from 'sailorcms/components/sailor/dashboard/layout/admin-nav';
   import { page } from '$app/state';
   import { getPageTitle } from 'sailorcms/core/ui/page-title';
   import { toast } from 'sailorcms/core/ui/toast';
   import { afterNavigate, goto } from '$app/navigation';
+  import { toggleEditorLayout } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import 'sailorcms/styles/sailor.css';
 
   let { children, data } = $props();
 
   let pageTitle = $derived(getPageTitle(page.url.pathname));
 
-  type UnknownRecord = Record<string, unknown>;
-  type HeaderAction =
-    | { type: 'payload-preview'; props: Record<string, unknown> }
-    | { type: 'preview-link'; props: { title: string; href: string } }
-    | {
-        type: 'save-button';
-        props: { submitting: boolean; submittingText?: string; text: string };
-      };
-
   const navData = $derived({
-    collections: (data.navData?.collections || []) as UnknownRecord[],
-    globals: (data.navData?.globals || []) as UnknownRecord[],
+    collections: data.navData?.collections ?? [],
+    globals: data.navData?.globals ?? [],
     canViewSettings: data.navData?.canViewSettings ?? false,
     canViewUsers: data.navData?.canViewUsers ?? false,
     canViewFiles: data.navData?.canViewFiles ?? false,
     canViewRecovery: data.navData?.canViewRecovery ?? false,
-    alerts: data.navData?.alerts ?? [],
-    loading: false
-  });
-  let headerActionsState = $derived((page.data.headerActions || []) as HeaderAction[]);
+    alerts: data.navData?.alerts ?? []
+  } as AdminNavData);
+  const nav = $derived(buildAdminNav(navData));
+  const user = $derived(
+    page.data.user as { name: string; email?: string; image?: string | null } | undefined
+  );
 
   afterNavigate(({ to }) => {
     if (!to) return;
@@ -53,68 +45,33 @@
   });
 </script>
 
+<!-- Power editing is the user's, not a page's, so it switches from anywhere -->
+<svelte:window
+  onkeydown={(e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === '.') {
+      e.preventDefault();
+      toggleEditorLayout();
+    }
+  }}
+/>
+
 <svelte:head>
   <title>{pageTitle}</title>
 </svelte:head>
 
-<Sidebar.Provider
-  style="--sidebar-width: calc(var(--spacing) * 72); --header-height: calc(var(--spacing) * 12);"
->
-  <AppSidebar {navData} user={page.data.user} />
-  <Sidebar.Inset>
-    <SiteHeader>
-      {#if headerActionsState}
-        <!-- Left side: Preview actions -->
-        <div class="flex items-center gap-2">
-          {#each headerActionsState as action, i (action.type + '-' + i)}
-            {#if action.type === 'payload-preview'}
-              <PayloadPreview {...action.props as any} />
-            {:else if action.type === 'preview-link'}
-              <HeaderActionButton
-                icon={Eye}
-                title={(action.props as { title: string }).title}
-                href={(action.props as { href: string }).href}
-              />
-            {/if}
-          {/each}
-          <HeaderRevisionsButton />
-        </div>
-
-        <!-- Right side: Save button -->
-        <div class="flex items-center gap-2">
-          {#each headerActionsState as action, i (action.type + '-' + i)}
-            {#if action.type === 'save-button'}
-              <Button
-                type="submit"
-                form="collection-form"
-                size="sm"
-                disabled={(action.props as { submitting: boolean }).submitting}
-                class="h-8 gap-2"
-              >
-                <Save class="h-4 w-4" />
-                {(action.props as { submitting: boolean; submittingText?: string; text: string })
-                  .submitting
-                  ? (action.props as { submittingText?: string }).submittingText
-                  : (action.props as { text: string }).text}
-              </Button>
-            {/if}
-          {/each}
-
-          <!-- Locale Switcher + Theme Toggle -->
-          <LocaleSwitcher />
-          <ThemeToggle />
-        </div>
-      {/if}
-    </SiteHeader>
-    <div class="flex flex-1 flex-col">
-      <div class="@container/main flex flex-1 flex-col gap-2">
-        <div class="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-          {@render children()}
-        </div>
-      </div>
+<!-- --header-height is the mobile top bar; sticky parts of pages sit below it -->
+<Tooltip.Provider>
+  <div class="flex min-h-svh [--header-height:3.5rem] md:[--header-height:0px]">
+    <AppRail {nav} alerts={navData.alerts} {user} />
+    <div class="flex min-w-0 flex-1 flex-col">
+      <MobileNav {nav} alerts={navData.alerts} {user} />
+      <main class="@container/main flex flex-1 flex-col pb-8">
+        {@render children()}
+      </main>
     </div>
-  </Sidebar.Inset>
-</Sidebar.Provider>
+  </div>
+</Tooltip.Provider>
 
+<GlobalSearch />
 <Toaster duration={3000} />
 <ModeWatcher defaultMode="system" track={true} />

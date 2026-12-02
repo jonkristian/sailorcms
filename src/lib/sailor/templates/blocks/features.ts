@@ -2,6 +2,8 @@ export const featuresBlock = {
   name: 'Features Section',
   slug: 'features',
   description: 'A grid of features with icons, titles, and descriptions',
+  icon: 'LayoutGrid',
+  category: 'Layout',
   options: {
     titleField: 'title'
   },

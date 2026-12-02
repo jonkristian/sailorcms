@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
+  import { FoldState, parentIds } from '../fold-state.svelte';
   import { GripVertical, ChevronUp, ChevronDown, ChevronRight } from '@lucide/svelte';
   import {
     Table,
@@ -11,6 +12,7 @@
   } from 'sailorcms/components/ui/table/index.js';
   import type { Snippet } from 'svelte';
   import { m } from '$sailor/i18n';
+  import DropMarker from '../dnd/DropMarker.svelte';
 
   interface Column {
     key: string;
@@ -26,7 +28,8 @@
     sortable?: boolean;
     selectable?: boolean;
     selectedItems?: string[];
-    onSelect?: (id: string, selected: boolean) => void;
+    /** A row's checkbox; `range` when Shift was held. */
+    onSelect?: (id: string, selected: boolean, range?: boolean) => void;
     onSelectAll?: (selected: boolean) => void;
     onReorder?: (newItems: any[]) => void;
     isDeleteDisabled?: (item: any) => boolean; // Function to check if delete should be disabled for this item
@@ -46,6 +49,14 @@
     // handler. That lets cell renderers keep interactive children without
     // double-firing.
     onRowClick?: (item: any) => void;
+    /** Actions for a row, shown at its end on hover or focus. */
+    rowActions?: Snippet<[any]>;
+    /** Below the rows, inside the table's card, e.g. its pagination. */
+    footer?: Snippet;
+    /** Tighter rows, as in power editing. */
+    dense?: boolean;
+    /** Which parents are open, when the page keeps it (to remember it, or open all). */
+    fold?: FoldState;
   }
 
   let {
@@ -65,8 +76,16 @@
     cellRenderer,
     nestable = false,
     onNestChange,
-    onRowClick
+    onRowClick,
+    rowActions,
+    footer,
+    dense = false,
+    fold: foldProp
   }: Props = $props();
+
+  const cellY = $derived(dense ? 'py-1.5' : 'py-3');
+  // The first column's left padding, unless the checkbox column comes first
+  const firstPad = $derived(selectable ? '' : 'pl-4');
 
   // Skip row click when the user actually clicked a child button/link/input or
   // an element explicitly marked `data-row-click="ignore"`. Keeps row-as-button
@@ -86,8 +105,9 @@
   let isDragging = $state(false);
   let dropPosition: 'before' | 'after' | 'inside' = $state('after');
 
-  // Hierarchical state
-  let expandedItems: Set<string> = $state(new Set());
+  // Which parents are open: the page's, else the table's own, all shut
+  const ownFold = new FoldState({ startOpen: false, ids: () => parentIds(items ?? []) });
+  const fold = $derived(foldProp ?? ownFold);
 
   // Interface for hierarchical items
   interface HierarchicalItem {
@@ -145,7 +165,7 @@
       sortedItems.forEach((item) => {
         const children = childrenMap.get(item.id) || [];
         const hasChildren = children.length > 0;
-        const isExpanded = expandedItems.has(item.id);
+        const isExpanded = hasChildren && fold.isOpen(item.id);
 
         result.push({
           item,
@@ -182,16 +202,6 @@
     const visible = visibleItems();
     return selectedItems.length > 0 && selectedItems.length < visible.length;
   });
-
-  // Toggle expand/collapse for an item
-  function toggleExpanded(itemId: string) {
-    if (expandedItems.has(itemId)) {
-      expandedItems.delete(itemId);
-    } else {
-      expandedItems.add(itemId);
-    }
-    expandedItems = new Set(expandedItems);
-  }
 
   // Drag handlers
   function handleDragStart(event: DragEvent, index: number) {
@@ -328,10 +338,7 @@
         newIndex = 0; // First child
         // Auto-expand the target so the moved child stays visible after re-render —
         // otherwise it appears to vanish even though it's correctly nested.
-        if (!expandedItems.has(targetHierarchicalItem.item.id)) {
-          expandedItems.add(targetHierarchicalItem.item.id);
-          expandedItems = new Set(expandedItems);
-        }
+        fold.open(targetHierarchicalItem.item.id);
       } else {
         // For 'before' and 'after', use target's parent
         newParentId = targetHierarchicalItem.item.parent_id;
@@ -406,9 +413,8 @@
     onSelectAll?.(checked);
   }
 
-  function handleSelect(id: string, checked: boolean) {
-    onSelect?.(id, checked);
-  }
+  // Whether Shift was held as a row's checkbox was pressed
+  let shift = false;
 
   function getDropIndicatorPosition(targetIndex: number): number {
     if (typeof document === 'undefined') return 0;
@@ -442,37 +448,37 @@
   }
 </script>
 
-<div class="relative overflow-hidden rounded-lg border">
+<div class="bg-card ring-border relative overflow-hidden rounded-xl ring-1">
   <!-- Drop indicator overlay -->
   {#if isDragging && dragOverIndex !== -1 && draggedIndex !== dragOverIndex && sortable}
     {#if dropPosition === 'inside'}
-      <!-- Inside drop indicator - overlay on the target row -->
-      <div
-        class="pointer-events-none absolute inset-0 z-50"
-        style="top: {getDropIndicatorPosition(dragOverIndex)}px; height: 48px;"
-      >
-        <div
-          class="absolute inset-0 z-10 m-1 rounded border-2 border-blue-500 bg-blue-500/20 transition-all duration-200"
-        ></div>
-      </div>
+      <DropMarker
+        inside
+        class="inset-x-1 bottom-auto"
+        style="top: {getDropIndicatorPosition(dragOverIndex) + 4}px; height: 40px;"
+      />
     {:else}
-      <!-- Before/After drop indicator - thin line -->
-      <div
-        class="pointer-events-none absolute right-0 left-0 z-50"
-        style="top: {getDropIndicatorPosition(dragOverIndex)}px;"
-      >
-        <div class="rounded bg-blue-500 transition-all duration-200" style="height: 4px;"></div>
-      </div>
+      <DropMarker class="mx-2" style="top: {getDropIndicatorPosition(dragOverIndex)}px;" />
     {/if}
   {/if}
 
   <Table>
-    <TableHeader class="bg-muted sticky top-0 z-10">
-      <TableRow>
-        {#each columns as column, columnIndex}
+    <TableHeader class="bg-card sticky top-0 z-10">
+      <TableRow class="hover:bg-transparent">
+        {#if selectable}
+          <TableHead class="w-10 pl-4">
+            <Checkbox
+              checked={isAllSelected()}
+              indeterminate={isSomeSelected()}
+              onCheckedChange={handleSelectAll}
+              aria-label={m.table_select_all()}
+            />
+          </TableHead>
+        {/if}
+        {#each columns as column, columnIndex (column.key)}
           {#if !column.hidden}
             <TableHead
-              class={columnIndex === 0 ? 'pl-4' : ''}
+              class={['text-muted-foreground text-xs font-semibold', columnIndex === 0 && firstPad]}
               style={column.width
                 ? `width: ${typeof column.width === 'string' ? column.width : column.width + 'px'}; ${typeof column.width === 'number' ? `min-width: ${column.width}px; max-width: ${column.width}px;` : ''}`
                 : ''}
@@ -534,27 +540,22 @@
             </TableHead>
           {/if}
         {/each}
-        {#if selectable}
-          <TableHead class="w-8">
-            <div class="flex w-full items-center justify-center pr-4">
-              <Checkbox
-                checked={isAllSelected()}
-                indeterminate={isSomeSelected()}
-                onCheckedChange={handleSelectAll}
-                aria-label={m.table_select_all()}
-              />
-            </div>
-          </TableHead>
+        {#if rowActions}
+          <TableHead class="w-24 pr-4"><span class="sr-only">{m.table_actions()}</span></TableHead>
         {/if}
       </TableRow>
     </TableHeader>
     <TableBody>
       {#if hierarchicalItems().length > 0}
-        {#each hierarchicalItems() as hierarchicalItem, index}
+        {#each hierarchicalItems() as hierarchicalItem, index (hierarchicalItem.item.id)}
           {@const item = hierarchicalItem.item}
           <TableRow
             data-state={selectedItems.includes(item.id) ? 'selected' : ''}
-            class={`${draggedIndex === index ? 'opacity-50' : ''} ${onRowClick ? 'hover:bg-muted/50 cursor-pointer' : ''}`}
+            class={[
+              'group',
+              draggedIndex === index && 'opacity-50',
+              onRowClick && 'cursor-pointer'
+            ]}
             ondragover={(e) => sortable && handleDragOver(e, index)}
             ondragleave={(e) => sortable && handleDragLeave(e)}
             ondrop={(e) => sortable && handleDrop(e, index)}
@@ -565,41 +566,35 @@
                 }
               : undefined}
           >
-            {#each columns as column, columnIndex}
+            {#if selectable}
+              <TableCell class={[cellY, 'pl-4']}>
+                <Checkbox
+                  bind:checked={
+                    () => selectedItems.includes(item.id),
+                    (checked) => {
+                      onSelect?.(item.id, checked, shift);
+                      shift = false;
+                    }
+                  }
+                  onpointerdown={(e: PointerEvent) => (shift = e.shiftKey)}
+                  disabled={isDeleteDisabled?.(item)}
+                  aria-label={m.draggable_select_row()}
+                />
+              </TableCell>
+            {/if}
+            {#each columns as column, columnIndex (column.key)}
               {#if !column.hidden}
                 <TableCell
-                  class={`py-3 ${columnIndex === 0 ? 'pl-4' : ''}`}
+                  class={[cellY, columnIndex === 0 && firstPad]}
                   style={column.width
                     ? `width: ${typeof column.width === 'string' ? column.width : column.width + 'px'}; ${typeof column.width === 'number' ? `min-width: ${column.width}px; max-width: ${column.width}px;` : ''}`
                     : ''}
                 >
                   {#if columnIndex === 0}
-                    <!-- First column with controls -->
-                    <div
-                      class="flex items-center gap-2"
-                      style="padding-left: {nestable ? hierarchicalItem.level * 20 : 0}px;"
-                    >
-                      {#if nestable}
-                        <!-- Expand/collapse control -->
-                        <div class="flex w-4 flex-shrink-0 items-center justify-center">
-                          {#if hierarchicalItem.hasChildren}
-                            <button
-                              type="button"
-                              class="hover:bg-muted rounded p-0.5"
-                              onclick={() => toggleExpanded(item.id)}
-                            >
-                              {#if hierarchicalItem.isExpanded}
-                                <ChevronDown class="h-4 w-4" />
-                              {:else}
-                                <ChevronRight class="h-4 w-4" />
-                              {/if}
-                            </button>
-                          {/if}
-                        </div>
-                      {/if}
-
+                    <!-- First column: the grip in a fixed column, as in the sortable lists,
+                         then the fold arrow and title stepping in by level -->
+                    <div class="flex items-center gap-2">
                       {#if sortable}
-                        <!-- Drag handle -->
                         <div class="flex w-4 flex-shrink-0 items-center justify-center">
                           <button
                             draggable="true"
@@ -610,6 +605,33 @@
                             <GripVertical class="text-muted-foreground h-3.5 w-3.5" />
                             <span class="sr-only">{m.table_drag_to_reorder()}</span>
                           </button>
+                        </div>
+                      {/if}
+
+                      {#if nestable}
+                        {@const name = item.title || item.name || ''}
+                        <div
+                          class="flex w-4 flex-shrink-0 items-center justify-center"
+                          style="margin-left: {hierarchicalItem.level * 20}px;"
+                        >
+                          {#if hierarchicalItem.hasChildren}
+                            <button
+                              type="button"
+                              class="text-muted-foreground hover:bg-muted hover:text-foreground rounded p-0.5"
+                              aria-expanded={hierarchicalItem.isExpanded}
+                              aria-label={hierarchicalItem.isExpanded
+                                ? m.draggable_fold({ name })
+                                : m.draggable_unfold({ name })}
+                              onclick={() => fold.toggle(item.id)}
+                            >
+                              <ChevronRight
+                                class={[
+                                  'h-4 w-4 transition-transform',
+                                  hierarchicalItem.isExpanded && 'rotate-90'
+                                ]}
+                              />
+                            </button>
+                          {/if}
                         </div>
                       {/if}
 
@@ -633,15 +655,13 @@
                 </TableCell>
               {/if}
             {/each}
-            {#if selectable}
-              <TableCell class="py-3">
-                <div class="flex w-full items-center justify-center pr-4">
-                  <Checkbox
-                    checked={selectedItems.includes(item.id)}
-                    onCheckedChange={(checked) => handleSelect(item.id, checked)}
-                    disabled={isDeleteDisabled?.(item)}
-                    aria-label={m.table_select_row()}
-                  />
+            {#if rowActions}
+              <TableCell class={[cellY, 'pr-3']}>
+                <div
+                  class="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+                  data-row-click="ignore"
+                >
+                  {@render rowActions(item)}
                 </div>
               </TableCell>
             {/if}
@@ -649,7 +669,10 @@
         {/each}
       {:else}
         <TableRow>
-          <TableCell colspan={columns.length + (selectable ? 1 : 0)} class="h-24 text-center">
+          <TableCell
+            colspan={columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0)}
+            class="h-24 text-center"
+          >
             {#if empty}
               {@render empty()}
             {:else}
@@ -662,4 +685,7 @@
       {/if}
     </TableBody>
   </Table>
+  {#if footer}
+    <div class="border-t px-4 py-2.5">{@render footer()}</div>
+  {/if}
 </div>

@@ -1,189 +1,153 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import { generateUUID } from 'sailorcms/core/utils/common';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
-  import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
+  import BulkActionsBar from 'sailorcms/components/sailor/table/BulkActionsBar.svelte';
   import FilterBar from 'sailorcms/components/sailor/table/FilterBar.svelte';
+  import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
+  import UserAvatar from 'sailorcms/components/sailor/UserAvatar.svelte';
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import UserBulkDeleteDialog from './(components)/UserBulkDeleteDialog.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
   import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
-  import { page } from '$app/state';
+  import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
   import { formatTableDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import type { PageData } from './$types';
-  import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
   import { getRoleColor } from 'sailorcms/core/utils/user';
   import { m } from '$sailor/i18n';
-  import { pluralize } from 'sailorcms/utils/ui/text';
-
-  interface User {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-    created_at: string;
-    updated_at: string;
-  }
-
-  interface Column {
-    key: string;
-    label: string;
-    sortable?: boolean;
-  }
 
   const { data } = $props();
 
-  // Table filters (search-only)
-  const tableFilters = useTableFilters({
-    baseUrl: '/sailor/users',
-    config: { search: true }
-  });
+  const tableFilters = useTableFilters({ baseUrl: '/sailor/users', config: { search: true } });
 
-  // Use composable for selection functionality - exclude current user
-  const selectableUsers = $derived(data.users.filter((user) => user.id !== page.data?.user?.id));
+  // You can't select or delete yourself
+  const me = $derived(page.data?.user?.id);
+  const selectableUsers = $derived(data.users.filter((user) => user.id !== me));
   const selection = useBulkSelection(() => selectableUsers);
 
-  // Custom user delete dialog state
-  let userDeleteDialogOpen = $state(false);
+  // Who the delete dialog is for: the selection, or one row's own delete
+  let deleteIds = $state<string[]>([]);
+  let deleteOpen = $state(false);
   let deleteLoading = $state(false);
 
-  const columns: Column[] = [
+  function askDelete(ids: string[]) {
+    deleteIds = ids;
+    deleteOpen = true;
+  }
+
+  const columns = [
     { key: 'title', label: m.users_col_name(), sortable: true },
-    { key: 'email', label: m.users_col_email(), sortable: true },
     { key: 'role', label: m.users_col_role(), sortable: true },
     { key: 'created_at', label: m.users_col_created(), sortable: true }
   ];
 
-  function formatDate(date: string | Date) {
-    return formatTableDate(date, getUserLocale());
-  }
+  // DataTable links and sorts by `title`
+  const rows = $derived(data.users.map((user) => ({ ...user, title: user.name })));
 
-  // Transform data for display. Leave `created_at` raw — the cellRenderer
-  // calls `formatDate` itself; pre-formatting here would feed a localized
-  // string back into `new Date(...)`, hit NaN, and render '-'.
-  const displayUsers = $derived(
-    data.users.map((user) => ({
-      ...user,
-      title: user.name // Map name to title for DataTable linking
-    }))
-  );
+  const edit = (id: string) => goto(`/sailor/users/${id}`);
 </script>
 
 <svelte:head>
   <title>{m.users_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
+<div class="container mx-auto flex flex-col gap-4 px-6 pb-10">
   <Header
     title={m.users_page_title()}
     description={m.users_page_description()}
-    itemCount={data.users.length}
+    itemCount={data.pagination?.totalItems ?? data.users.length}
     showAddButton={true}
     showCountBadge={true}
     addButtonAction={() => goto(`/sailor/users/${generateUUID()}`)}
   />
 
-  <!-- Bulk Actions and Search Bar -->
-  <div class="mb-4 flex items-center justify-between">
-    <!-- Left side: Selection Counter and Search -->
-    <div class="flex items-center gap-4">
-      {#if selection.selectedCount > 0}
-        <div class="text-muted-foreground text-sm">
-          {m.bulk_selection_count({
-            selected: selection.selectedCount,
-            total: selection.totalCount,
-            items: pluralize(selection.totalCount, m.common_user_singular(), m.common_user_plural())
-          })}
+  <BulkActionsBar
+    selectedCount={selection.selectedCount}
+    totalCount={selection.totalCount}
+    labels={{ singular: m.common_user_singular(), plural: m.common_user_plural() }}
+    onClear={selection.clearSelection}
+    actions={[
+      {
+        label: m.common_delete(),
+        icon: Trash2,
+        variant: 'destructive',
+        onClick: () => askDelete(selection.selectedItems)
+      }
+    ]}
+  >
+    {#snippet filters()}
+      <FilterBar config={{ search: true }} {tableFilters} />
+    {/snippet}
+  </BulkActionsBar>
+
+  <DataTable
+    {columns}
+    items={rows}
+    selectable={true}
+    selectedItems={selection.selectedItems}
+    onSelect={selection.handleSelect}
+    onSelectAll={selection.handleSelectAll}
+    isDeleteDisabled={(user) => user.id === me}
+  >
+    {#snippet cellRenderer(item: any, column: any)}
+      {#if column.key === 'title'}
+        <!-- The person, then their email beneath, like a title over its slug -->
+        <div class="flex min-w-0 items-center gap-3">
+          <UserAvatar name={item.name} image={item.image} highlight={item.id === me} />
+          <div class="min-w-0">
+            <a
+              href="/sailor/users/{item.id}"
+              class="hover:text-primary block truncate font-medium"
+              title={item.name || item.email}
+            >
+              {item.name || item.email}
+            </a>
+            <span class="text-muted-foreground block truncate text-xs">{item.email}</span>
+          </div>
         </div>
+      {:else if column.key === 'role'}
+        <!-- As stored: a role has no translation, and custom ones (content-manager) would
+             only be mangled by capitalising -->
+        <Badge variant="secondary" class={getRoleColor(item.role)}>{item.role}</Badge>
+      {:else if column.key === 'created_at'}
+        {formatTableDate(item.created_at, getUserLocale())}
       {:else}
-        <!-- Search when no selection -->
-        <FilterBar config={{ search: true }} {tableFilters} />
+        {item[column.key] || '-'}
       {/if}
-    </div>
-
-    <!-- Right side: Actions -->
-    <div class="flex items-center gap-2">
-      <Button
-        variant="destructive"
-        class="h-9"
-        onclick={() => {
-          userDeleteDialogOpen = true;
-        }}
-        disabled={selection.selectedCount === 0}
-      >
-        {selection.selectedCount > 0
-          ? `${m.common_delete()} (${selection.selectedCount})`
-          : m.common_delete()}
-      </Button>
-    </div>
-  </div>
-
-  <div class="space-y-6">
-    <DataTable
-      {columns}
-      items={displayUsers}
-      selectable={true}
-      selectedItems={selection.selectedItems}
-      onSelect={selection.handleSelect}
-      onSelectAll={selection.handleSelectAll}
-      isDeleteDisabled={(user) => user.id === page.data?.user?.id}
-    >
-      {#snippet cellRenderer(item: any, column: any)}
-        {#if column.key === 'title'}
-          {@const label = item.name || item.email || item.id}
-          <button
-            class="block w-full cursor-pointer truncate text-left font-medium hover:underline"
-            title={label}
-            onclick={() => goto(`/sailor/users/${item.id}`)}
-          >
-            {label}
-          </button>
-        {:else if column.key === 'role'}
-          <!-- Rendered as-is. A role is the raw identifier from the database
-               with no translated counterpart, unlike status, so capitalising it
-               would dress a value up as a label — and it breaks outright on a
-               custom role like `content-manager`. -->
-          <Badge variant="secondary" class={getRoleColor(item.role)}>
-            {item.role}
-          </Badge>
-        {:else if column.key === 'created_at'}
-          {formatDate(item.created_at)}
-        {:else}
-          {item[column.key] || '-'}
-        {/if}
-      {/snippet}
-    </DataTable>
-
-    {#if data.pagination}
-      <Pagination
-        page={data.pagination.page}
-        pageSize={data.pagination.pageSize}
-        totalItems={data.pagination.totalItems}
-        totalPages={data.pagination.totalPages}
-        hasNextPage={data.pagination.hasNextPage}
-        hasPreviousPage={data.pagination.hasPreviousPage}
-        useUrlNavigation={true}
-        showTotalItems={true}
-        showPageSizeSelector={true}
-      />
-    {/if}
-  </div>
+    {/snippet}
+    {#snippet rowActions(item: any)}
+      <IconAction icon={Pencil} label={m.table_action_edit()} onclick={() => edit(item.id)} />
+      {#if item.id !== me}
+        <IconAction icon={Trash2} label={m.common_delete()} onclick={() => askDelete([item.id])} />
+      {/if}
+    {/snippet}
+    {#snippet footer()}
+      {#if data.pagination}
+        <Pagination
+          class=""
+          {...data.pagination}
+          useUrlNavigation
+          showTotalItems
+          showPageSizeSelector
+        />
+      {/if}
+    {/snippet}
+  </DataTable>
 </div>
 
-<!-- User Bulk Delete Dialog with Adoption -->
+<!-- Deleting a user hands their content to someone else, so it has its own dialog -->
 <UserBulkDeleteDialog
-  bind:open={userDeleteDialogOpen}
-  userIds={selection.selectedItems}
+  bind:open={deleteOpen}
+  userIds={deleteIds}
   availableUsers={data.users}
   bind:isLoading={deleteLoading}
   onSuccess={() => {
     selection.clearSelection();
-    // Refresh page to update user list
     goto(page.url.href, { refreshAll: true });
   }}
-  onCancel={() => {
-    userDeleteDialogOpen = false;
-  }}
+  onCancel={() => (deleteOpen = false)}
 />

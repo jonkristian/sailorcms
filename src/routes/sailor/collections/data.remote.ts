@@ -2,7 +2,7 @@
 import { command, getRequestEvent } from '$app/server';
 import { db } from 'sailorcms/core/db/index.server';
 import { log } from 'sailorcms/core/utils/logger';
-import { eq, and, or, sql, asc, ne } from 'drizzle-orm';
+import { eq, and, or, sql, asc, ne, inArray } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { generateUUID } from 'sailorcms/core/utils/common';
@@ -378,6 +378,65 @@ export const updateCollectionItemsAuthor = command(
       }
     } catch (err) {
       return { success: false, error: 'Failed to update author' };
+    }
+  }
+);
+
+/**
+ * Set the status of several items, e.g. publish them from the list. A translated
+ * collection keeps its status per language; this sets the default language's, the one
+ * the list shows.
+ */
+export const updateCollectionItemsStatus = command(
+  'unchecked',
+  async ({
+    collectionSlug,
+    itemIds,
+    status
+  }: {
+    collectionSlug: string;
+    itemIds: string[];
+    status: string;
+  }) => {
+    const { locals } = getRequestEvent();
+    if (!Array.isArray(itemIds) || itemIds.length === 0 || !status) {
+      return { success: false, error: 'Items and a status are required' };
+    }
+    if (!(await locals.security.hasPermission('update', 'content'))) {
+      return { success: false, error: 'You do not have permission to update content' };
+    }
+
+    const collectionTable = (schema as any)[`collection_${collectionSlug}`];
+    if (!collectionTable) {
+      return { success: false, error: `Collection '${collectionSlug}' not found` };
+    }
+
+    try {
+      const isLocalized =
+        (fieldConfigurations as any).collections?.[collectionSlug]?.localized === true;
+      const table = isLocalized
+        ? (schema as any)[`collection_${collectionSlug}_locales`]
+        : collectionTable;
+      if (!table?.status) return { success: false, error: 'This collection has no status' };
+
+      const values: Record<string, any> = { status, updated_at: new Date() };
+      if (table.last_modified_by && locals.user?.id) values.last_modified_by = locals.user.id;
+
+      const where = isLocalized
+        ? and(
+            inArray(table[`${collectionSlug}_id`], itemIds),
+            eq(table.locale, getContentSettings().defaultLocale)
+          )
+        : inArray(table.id, itemIds);
+      await db.update(table).set(values).where(where);
+
+      for (const itemId of itemIds) {
+        await SearchIndexService.onSaveSafe('collection', collectionSlug, itemId);
+      }
+      return { success: true, updatedCount: itemIds.length };
+    } catch (err) {
+      log.error('Failed to update item status', { collectionSlug }, err as Error);
+      return { success: false, error: 'Failed to update status' };
     }
   }
 );

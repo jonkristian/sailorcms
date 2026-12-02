@@ -2,10 +2,11 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import { toast, toastResult } from 'sailorcms/core/ui/toast';
   import type { PageData } from './$types';
+  import { untrack } from 'svelte';
   import Header from 'sailorcms/components/sailor/Header.svelte';
+  import { FoldState, parentIds } from 'sailorcms/components/sailor/fold-state.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
@@ -16,17 +17,33 @@
   import { generateUUID } from 'sailorcms/core/utils/common';
   import { refreshAll } from '$app/navigation';
   import FileText from '@lucide/svelte/icons/file-text';
+  import Copy from '@lucide/svelte/icons/copy';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import UserRoundPen from '@lucide/svelte/icons/user-round-pen';
+  import Send from '@lucide/svelte/icons/send';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
+  import List from '@lucide/svelte/icons/list';
+  import ListTree from '@lucide/svelte/icons/list-tree';
+  import StatusDot from 'sailorcms/components/sailor/StatusDot.svelte';
+  import UserAvatar from 'sailorcms/components/sailor/UserAvatar.svelte';
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
+  import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
+  import { languageName } from 'sailorcms/core/ui/language-name';
   import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
   import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
-  import { formatTableDate } from 'sailorcms/core/utils/date';
+  import { formatRelativeTime } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { getStatusBadge } from 'sailorcms/core/ui/status-badge';
+  import { withParams } from 'sailorcms/core/ui/url-params';
+  import { pluralize } from 'sailorcms/utils/ui/text';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import SelectDialog from 'sailorcms/components/sailor/dialogs/SelectDialog.svelte';
   import {
     cloneCollectionItems,
     deleteCollectionItems,
     updateCollectionItemsAuthor,
+    updateCollectionItemsStatus,
     updateCollectionItemsSort,
     updateCollectionItemNesting
   } from '../data.remote.js';
@@ -37,6 +54,78 @@
 
   // Use server-provided pagination data
   let pagination = $derived(data.pagination);
+
+  const dense = $derived(isPower());
+
+  // Status views: every status the collection has, one click each, with counts
+  const statuses = $derived<string[]>(
+    ((data.collectionType.fields as any)?.status?.options ?? []).map((o: any) =>
+      typeof o === 'string' ? o : o.value
+    )
+  );
+  const currentStatus = $derived(page.url.searchParams.get('status') ?? '');
+  const untranslatedView = $derived(page.url.searchParams.get('view') === 'untranslated');
+  const allCount = $derived(Object.values(data.statusCounts ?? {}).reduce((sum, n) => sum + n, 0));
+
+  /** The list URL for a view, with any other view dropped. */
+  function viewHref(params: Record<string, string>) {
+    return withParams(page.url, { status: null, view: null, ...params });
+  }
+
+  type View = {
+    key: string;
+    label: string;
+    count: number;
+    href: string;
+    current: boolean;
+    /** Counted as something to fix rather than a plain filter. */
+    alert?: boolean;
+  };
+  const views = $derived<View[]>([
+    {
+      key: 'all',
+      label: m.collections_view_all(),
+      count: allCount,
+      href: viewHref({}),
+      current: !currentStatus && !untranslatedView
+    },
+    ...statuses.map((status) => ({
+      key: status,
+      label: getStatusBadge(status).label,
+      count: data.statusCounts?.[status] ?? 0,
+      href: viewHref({ status }),
+      current: currentStatus === status && !untranslatedView
+    })),
+    // Items still to translate, for collections in more than one language
+    ...(data.locales?.length > 1
+      ? [
+          {
+            key: 'untranslated',
+            label: m.collections_view_untranslated(),
+            count: data.untranslatedCount ?? 0,
+            href: viewHref({ view: 'untranslated' }),
+            current: untranslatedView,
+            alert: true
+          }
+        ]
+      : [])
+  ]);
+
+  // A nesting collection shows its tree, or a flat list to sort and scan
+  const nestable = $derived(!!data.collectionType.options?.nestable);
+  const flat = $derived(page.url.searchParams.get('layout') === 'list');
+  // Which parents of the tree are open, remembered per collection; rebuilt only when
+  // the collection changes, not on every reload of its rows
+  const slug = $derived(data.collectionType.slug);
+  const fold = $derived.by(() => {
+    const key = `collection_${slug}`;
+    return untrack(() => new FoldState({ key, startOpen: false, ids: () => parentIds(items) }));
+  });
+  const tree = $derived(nestable && !flat);
+  const layoutHref = (list: boolean) => withParams(page.url, { layout: list ? 'list' : null });
+
+  // Languages column, for collections in more than one language
+  const languages = $derived<string[]>(data.locales?.length > 1 ? data.locales : []);
 
   // Use composables for selection and delete functionality. SvelteKit reuses
   // this page component across `[slug]` changes, so without an explicit
@@ -113,7 +202,10 @@
    * relation filter lives in the URL, so it has to be checked separately.
    */
   const isFiltered = $derived(
-    tableFilters.hasActiveFilters || page.url.searchParams.has('relation')
+    tableFilters.hasActiveFilters ||
+      page.url.searchParams.has('relation') ||
+      page.url.searchParams.has('status') ||
+      page.url.searchParams.has('view')
   );
 
   /** Drop every filter at once, the relation one included, by going to the bare list URL. */
@@ -121,8 +213,6 @@
     goto(`/sailor/collections/${data.collectionType.slug}`, { reset: false });
   }
 
-  // Local bulk action state for Select
-  let bulkAction = $state('');
   let authorDialogOpen = $state(false);
   let authorOptions: Array<{ label: string; value: string }> = $state([]);
   let selectedAuthorId = $state('');
@@ -178,10 +268,12 @@
   const columns = $derived([
     { key: 'title', label: m.collections_col_title(), sortable: true, width: 300 },
     ...extraColumns,
-    { key: 'status', label: m.collections_col_status(), sortable: true, width: 100 },
-    { key: 'author', label: m.collections_col_author(), sortable: true, width: 150 },
-    { key: 'updated_at', label: m.collections_col_updated(), sortable: true, width: 120 },
-    { key: 'created_at', label: m.collections_col_created(), sortable: true, width: 120 }
+    ...(languages.length
+      ? [{ key: 'locales', label: m.collections_col_languages(), width: 130 }]
+      : []),
+    { key: 'status', label: m.collections_col_status(), sortable: true, width: 130 },
+    { key: 'author', label: m.collections_col_author(), sortable: true, width: 180 },
+    { key: 'updated_at', label: m.collections_col_edited(), sortable: true, width: 130 }
   ]);
 
   function handleEdit(id: string) {
@@ -239,14 +331,38 @@
     goto(`/sailor/collections/${data.collectionType.slug}/${newId}`);
   }
 
-  // Handle clone selected items
-  async function handleCloneSelected() {
-    if (selection.selectedCount === 0) return;
+  // Publish or unpublish the selection
+  const publishing = $derived(statuses.includes('draft') && statuses.includes('published'));
+  async function setStatus(status: string) {
+    try {
+      const result = await updateCollectionItemsStatus({
+        collectionSlug: data.collectionType.slug,
+        itemIds: selection.selectedItems,
+        status
+      });
+      if (
+        toastResult(
+          result,
+          status === 'published' ? m.save_toast_published : m.save_toast_unpublished,
+          m.collections_status_failed
+        )
+      ) {
+        await refreshAll();
+        selection.clearSelection();
+      }
+    } catch {
+      toast.error(m.collections_status_failed());
+    }
+  }
+
+  // Duplicate the given items, or the selection
+  async function duplicate(itemIds = selection.selectedItems) {
+    if (itemIds.length === 0) return;
 
     try {
       const result = await cloneCollectionItems({
         collectionSlug: data.collectionType.slug,
-        itemIds: selection.selectedItems
+        itemIds
       });
 
       if (toastResult(result, m.toast_items_cloned, m.toast_items_clone_failed)) {
@@ -264,20 +380,57 @@
 </svelte:head>
 
 {#key data.collectionType.slug}
-  <div class="container mx-auto px-6">
+  <div class="container mx-auto flex flex-col gap-4 px-6 pb-10">
     <Header
       title={data.collectionType.name.plural}
       description={data.collectionType.description}
-      itemCount={pagination.totalItems}
       showAddButton={true}
-      showCountBadge={true}
       addButtonAction={handleAddNew}
-    />
+      compact={dense}
+      showExpandCollapseButton={tree && fold.any}
+      expanded={fold.allOpen}
+      expandCollapseAction={(open) => fold.setAll(open)}
+    >
+      {#snippet eyebrow()}
+        <span class="text-muted-foreground text-sm">
+          {pagination.totalItems}
+          {pluralize(
+            pagination.totalItems,
+            data.collectionType.name.singular,
+            data.collectionType.name.plural
+          ).toLowerCase()}
+        </span>
+      {/snippet}
+    </Header>
+
+    <!-- Status views: the common filters, one click each -->
+    {#if statuses.length > 1}
+      <nav class="flex flex-wrap items-center gap-x-1 border-b" aria-label={m.collections_views()}>
+        {#each views as view (view.key)}
+          <a
+            href={view.href}
+            aria-current={view.current ? 'page' : undefined}
+            class="text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground -mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 text-sm font-semibold"
+          >
+            {view.label}
+            <span
+              class={[
+                'rounded-full px-1.5 text-xs font-semibold',
+                view.alert && view.count
+                  ? 'bg-warning/15 text-warning'
+                  : 'bg-muted text-muted-foreground'
+              ]}
+            >
+              {view.count}
+            </span>
+          </a>
+        {/each}
+      </nav>
+    {/if}
 
     <!-- Shown while filtered even with no rows: the controls are the only way
          to clear a filter, so hiding them here strands the user. -->
     {#if items.length > 0 || isFiltered}
-      <!-- Table Controls with FilterBar -->
       <BulkActionsBar
         selectedCount={selection.selectedCount}
         totalCount={selection.totalCount}
@@ -285,56 +438,43 @@
           singular: data.collectionType.name.singular.toLowerCase(),
           plural: data.collectionType.name.plural.toLowerCase()
         }}
-        actions={selection.selectedCount > 0
-          ? [
-              {
-                label: m.globals_table_delete_count({ count: selection.selectedCount }),
-                variant: 'destructive',
-                onClick: () => initiateBulkDelete(selection.selectedItems)
-              }
-            ]
-          : []}
+        onClear={selection.clearSelection}
+        actions={[
+          {
+            label: m.collections_action_change_author(),
+            icon: UserRoundPen,
+            onClick: openAuthorDialog
+          },
+          ...(publishing
+            ? [
+                { label: m.save_publish(), icon: Send, onClick: () => setStatus('published') },
+                {
+                  label: m.save_unpublish(),
+                  icon: EyeOff,
+                  onClick: () => setStatus('draft')
+                }
+              ]
+            : []),
+          { label: m.collections_action_duplicate(), icon: Copy, onClick: () => duplicate() },
+          {
+            label: m.common_delete(),
+            icon: Trash2,
+            variant: 'destructive',
+            onClick: () => initiateBulkDelete(selection.selectedItems)
+          }
+        ]}
       >
-        {#snippet extraActions()}
-          {#if selection.selectedCount > 0}
-            <div class="flex items-center gap-2">
-              <Select.Root
-                type="single"
-                value={bulkAction}
-                onValueChange={async (value) => {
-                  if (!value) return;
-                  if (value === 'change-author') {
-                    await openAuthorDialog();
-                  } else if (value === 'clone') {
-                    await handleCloneSelected();
-                  }
-                  bulkAction = '';
-                }}
-              >
-                <Select.Trigger class="h-9 w-44"
-                  >{m.collections_bulk_action_select()}</Select.Trigger
-                >
-                <Select.Content>
-                  <Select.Item value="change-author"
-                    >{m.collections_action_change_author()}</Select.Item
-                  >
-                  <Select.Item value="clone">{m.collections_action_clone()}</Select.Item>
-                </Select.Content>
-              </Select.Root>
-            </div>
-          {/if}
-        {/snippet}
         {#snippet filters()}
-          <div class="flex items-center gap-4">
-            <FilterBar config={{ search: true }} {tableFilters} />
+          <FilterBar config={{ search: true }} {tableFilters} />
 
-            <!-- Filter by a many-to-many relation, e.g. products in a category. -->
-            <RelationFilter
-              fields={data.collectionType.fields ?? {}}
-              slug={data.collectionType.slug}
-            />
+          <!-- Filter by a many-to-many relation, e.g. products in a category. -->
+          <RelationFilter
+            fields={data.collectionType.fields ?? {}}
+            slug={data.collectionType.slug}
+          />
 
-            <!-- Sort dropdown -->
+          <div class="ml-auto flex items-center gap-2">
+            <span class="text-muted-foreground text-sm">{m.collections_sort_label()}</span>
             <Select.Root
               type="single"
               value={tableFilters.sortBy}
@@ -345,28 +485,46 @@
                 }
               }}
             >
-              <Select.Trigger class="h-9">
+              <Select.Trigger>
                 {allSortOptions.find((o) => o.value === tableFilters.sortBy)?.label ||
                   m.common_unknown()}
               </Select.Trigger>
               <Select.Content>
-                {#each allSortOptions as option}
+                {#each allSortOptions as option (option.value)}
                   <Select.Item value={option.value}>{option.label}</Select.Item>
                 {/each}
               </Select.Content>
             </Select.Root>
+            {#if nestable}
+              <nav class="bg-muted flex rounded-lg p-0.5" aria-label={m.collections_layout()}>
+                {#each [{ list: false, icon: ListTree, label: m.collections_layout_tree() }, { list: true, icon: List, label: m.collections_layout_list() }] as option (option.label)}
+                  <a
+                    href={layoutHref(option.list)}
+                    aria-current={flat === option.list ? 'page' : undefined}
+                    aria-label={option.label}
+                    title={option.label}
+                    class="text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground flex size-8 items-center justify-center rounded-md aria-[current=page]:shadow-sm"
+                  >
+                    <option.icon class="size-4" />
+                  </a>
+                {/each}
+              </nav>
+            {/if}
           </div>
         {/snippet}
       </BulkActionsBar>
     {/if}
 
-    <!-- Simple HTML table using DataTable component -->
     {#if items.length > 0}
       <DataTable
         {items}
         {columns}
-        sortable={data.collectionType.options?.sortable && tableFilters.sortBy === 'sort'}
-        nestable={data.collectionType.options?.nestable || false}
+        {dense}
+        sortable={data.collectionType.options?.sortable &&
+          tableFilters.sortBy === 'sort' &&
+          !(nestable && flat)}
+        nestable={tree}
+        {fold}
         selectable={true}
         selectedItems={selection.selectedItems}
         onSelect={selection.handleSelect}
@@ -379,20 +537,49 @@
       >
         {#snippet cellRenderer(item: any, column: any)}
           {#if column.key === 'title'}
-            <button
-              class="block w-full cursor-pointer truncate text-left font-medium hover:underline"
+            <a
+              href="/sailor/collections/{data.collectionType.slug}/{item.id}"
+              class="hover:text-primary block truncate font-medium"
               title={item.title || item.name || item.id}
-              onclick={() => handleEdit(item.id)}
             >
               {item.title || item.name || item.id}
-            </button>
+            </a>
+            {#if !dense && item.slug}
+              <span class="text-muted-foreground block truncate text-xs">/{item.slug}</span>
+            {/if}
+          {:else if column.key === 'locales'}
+            <span class="flex gap-1 text-[11px] font-bold">
+              {#each languages as code (code)}
+                {@const done = item.locales?.includes(code)}
+                <span
+                  class={[
+                    'rounded px-1.5 py-0.5',
+                    done ? 'bg-muted' : 'border-warning text-warning border border-dashed'
+                  ]}
+                  title={done
+                    ? languageName(code)
+                    : m.collections_language_missing({ language: languageName(code) })}
+                >
+                  {code.split('-')[0].toUpperCase()}
+                </span>
+              {/each}
+            </span>
           {:else if column.key === 'status'}
-            {@const badge = getStatusBadge(item.status)}
-            <Badge class={badge.classes}>{badge.label}</Badge>
+            <span class="whitespace-nowrap"><StatusDot status={item.status} /></span>
           {:else if column.key === 'author'}
-            {item.author_name || item.author_email || m.common_unknown()}
+            {@const author = item.author_name || item.author_email}
+            {#if author}
+              <span class="flex min-w-0 items-center gap-2">
+                <UserAvatar name={author} class="size-6 text-[10px]" />
+                <span class="truncate">{author}</span>
+              </span>
+            {:else}
+              <span class="text-muted-foreground">{m.common_unknown()}</span>
+            {/if}
           {:else if column.key === 'updated_at' || column.key === 'created_at'}
-            {formatTableDate(item[column.key], getUserLocale())}
+            <span class="text-muted-foreground whitespace-nowrap">
+              {formatRelativeTime(item[column.key], getUserLocale())}
+            </span>
           {:else if Array.isArray(item[column.key])}
             <!-- Relation and other multi-value fields arrive as objects. -->
             <span
@@ -411,17 +598,40 @@
             {item[column.key] || '-'}
           {/if}
         {/snippet}
-        {#snippet empty()}
-          <div class="text-center">
-            <FileText class="text-muted-foreground mx-auto my-2 size-6" />
-            <h3 class="text-sm font-medium">
-              No {data.collectionType.name.plural.toLowerCase()} found.
-            </h3>
-          </div>
+        {#snippet rowActions(item: any)}
+          <IconAction
+            icon={Pencil}
+            label={m.table_action_edit()}
+            onclick={() => handleEdit(item.id)}
+          />
+          <IconAction
+            icon={Copy}
+            label={m.collections_action_duplicate()}
+            onclick={() => duplicate([item.id])}
+          />
+          <IconAction
+            icon={Trash2}
+            label={m.common_delete()}
+            onclick={() => initiateBulkDelete([item.id])}
+          />
+        {/snippet}
+        {#snippet footer()}
+          <Pagination
+            class=""
+            page={data.pagination.page}
+            pageSize={data.pagination.pageSize}
+            totalItems={data.pagination.totalItems}
+            totalPages={data.pagination.totalPages}
+            hasNextPage={data.pagination.hasNextPage}
+            hasPreviousPage={data.pagination.hasPreviousPage}
+            useUrlNavigation={true}
+            showTotalItems={true}
+            showPageSizeSelector={true}
+          />
         {/snippet}
       </DataTable>
     {:else}
-      <div class="rounded-lg border p-8 text-center">
+      <div class="bg-card ring-border rounded-xl p-8 text-center ring-1">
         <FileText class="text-muted-foreground mx-auto my-2 size-6" />
         {#if isFiltered}
           <h3 class="text-lg font-medium">
@@ -449,18 +659,6 @@
         {/if}
       </div>
     {/if}
-
-    <Pagination
-      page={data.pagination.page}
-      pageSize={data.pagination.pageSize}
-      totalItems={data.pagination.totalItems}
-      totalPages={data.pagination.totalPages}
-      hasNextPage={data.pagination.hasNextPage}
-      hasPreviousPage={data.pagination.hasPreviousPage}
-      useUrlNavigation={true}
-      showTotalItems={true}
-      showPageSizeSelector={true}
-    />
 
     <!-- Delete Confirmation Dialog -->
     <DeleteDialog

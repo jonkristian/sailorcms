@@ -1,543 +1,471 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { goto, refreshAll, afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
+  import Upload from '@lucide/svelte/icons/upload';
+  import UploadCloud from '@lucide/svelte/icons/cloud-upload';
+  import Search from '@lucide/svelte/icons/search';
+  import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+  import Table2 from '@lucide/svelte/icons/table-2';
+  import TagIcon from '@lucide/svelte/icons/tag';
+  import Download from '@lucide/svelte/icons/download';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import { m } from '$sailor/i18n';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { LayoutGrid, List } from '@lucide/svelte';
-  import { toast, toastResult } from 'sailorcms/core/ui/toast';
-  import { type FileType } from 'sailorcms/core/files/file';
+  import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
+  import * as Select from 'sailorcms/components/ui/select/index.js';
   import Header from 'sailorcms/components/sailor/Header.svelte';
+  import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import MediaEditModal from 'sailorcms/components/sailor/MediaEditModal.svelte';
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import BulkActionsBar from 'sailorcms/components/sailor/table/BulkActionsBar.svelte';
-  import FilterBar from 'sailorcms/components/sailor/table/FilterBar.svelte';
-  import { m } from '$sailor/i18n';
-  import { pluralize } from 'sailorcms/utils/ui/text';
-  import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
-  import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
-  import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
-  import type { Tag } from 'sailorcms/core/types/tag';
-  import MediaGrid from './(components)/MediaGrid.svelte';
-  import MediaTable from './(components)/MediaTable.svelte';
-  import {
-    deleteFiles as deleteMediaFiles,
-    updateFilesTags as updateMediaFilesTags,
-    getFile as getFileById
-  } from 'sailorcms/remote/files.remote.js';
-  import { uploadFiles, type UploadOptions } from 'sailorcms/core/files/upload';
-  import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
-  import * as Select from 'sailorcms/components/ui/select/index.js';
   import TagsInput from 'sailorcms/components/sailor/fields/TagsInput.svelte';
   import FileUploadProgress from 'sailorcms/components/sailor/FileUploadProgress.svelte';
-
-  // Type for the file data with tags (matches server response)
-  type FileWithTags = FileType & {
-    tags?: Tag[];
-  };
+  import { UploadTracker } from 'sailorcms/components/sailor/files/upload-tracker.svelte';
+  import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
+  import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
+  import { formatFileSize } from 'sailorcms/core/files/file';
+  import { toast, toastResult } from 'sailorcms/core/ui/toast';
+  import { withParams } from 'sailorcms/core/ui/url-params';
+  import { pluralize } from 'sailorcms/utils/ui/text';
+  import type { Tag } from 'sailorcms/core/types/tag';
+  import {
+    deleteFiles,
+    updateFilesTags,
+    getFile as getFileById
+  } from 'sailorcms/remote/files.remote.js';
+  import MediaFilters from './(components)/MediaFilters.svelte';
+  import MediaGrid from './(components)/MediaGrid.svelte';
+  import MediaTable from './(components)/MediaTable.svelte';
+  import type { MediaFile } from './(components)/media-file';
+  import FileDetails from './(components)/FileDetails.svelte';
 
   let { data } = $props();
 
-  // Extract available tags from server data
-  let availableTags: Tag[] = $state(
-    // svelte-ignore state_referenced_locally
-    data.availableTags || []
-  );
-  // Initialize view mode from URL parameters, defaulting to 'table'
-  let viewMode: 'table' | 'grid' = $state(
-    (page.url.searchParams.get('viewMode') as 'table' | 'grid') || 'table'
-  );
-
-  // Set up filters with type and tags support
-  let filterConfigForState = $derived({
-    search: true,
-    select: [
-      {
-        key: 'type',
-        label: m.media_filter_type_label(),
-        options: [
-          { value: 'all', label: m.media_filter_type_all() },
-          { value: 'image', label: m.media_filter_type_image() },
-          { value: 'video', label: m.media_filter_type_video() },
-          { value: 'document', label: m.media_filter_type_document() }
-        ],
-        default: 'all'
-      }
-    ],
-    multiSelect: [
-      {
-        key: 'tags',
-        label: m.media_filter_tags_label(),
-        options: [] as { value: string; label: string }[]
-      }
-    ]
-  });
-
-  // `useTableFilters` only reads `config.sort` once on construction (static
-  // sort defaults), so capturing the initial `filterConfigForState` here is
-  // intentional — the FilterBar consumer below reads it reactively for
-  // the translated labels.
-  const tableFilters = useTableFilters({
-    baseUrl: '/sailor/media',
-    // svelte-ignore state_referenced_locally
-    config: filterConfigForState
-  });
-
-  // Create reactive tag options
-  const tagOptions = $derived(availableTags.map((tag) => ({ value: tag.name, label: tag.name })));
-
-  // Upload progress state
-  let uploadProgressOpen = $state(false);
-  let uploadFilesList: Array<{
-    name: string;
-    size: number;
-    status: 'pending' | 'uploading' | 'success' | 'error';
-    progress: number;
-    error?: string;
-  }> = $state([]);
-
-  // Edit modal state
-  let editModalOpen = $state(false);
-  let editingFile: FileType | null = $state(null);
-
-  // Delete confirmation dialog state
-  let deleteDialogOpen = $state(false);
-  let deleteDialogLoading = $state(false);
-  let pendingDeleteItems: { ids: string[]; count: number } = $state({ ids: [], count: 0 });
-
-  // Bulk operations state
-  let bulkAction = $state('');
-  let tagsDialogOpen = $state(false);
-  let tagsDialogMode: 'add' | 'remove' | 'replace' = $state('add');
-  let selectedTags: Tag[] = $state([]);
-
-  // Use server-provided pagination data
-  let pagination = $derived(data.pagination);
-  let files = $derived(data.files);
-
-  // Use composable for selection functionality
+  const files = $derived(data.files as MediaFile[]);
+  const pagination = $derived(data.pagination);
   const selection = useBulkSelection(() => files);
+  const dense = $derived(isPower());
+  const view = $derived(page.url.searchParams.get('view') === 'table' ? 'table' : 'grid');
+  const filtered = $derived(
+    ['search', 'type', 'fix', 'tags'].some((key) => page.url.searchParams.get(key))
+  );
 
-  // Available tags are provided by the server-side load function
-  // No need to fetch them client-side
+  // The open file: in the details column on wide screens, in the edit dialog otherwise
+  const wide = new MediaQuery('min-width: 1280px');
+  let currentId = $state<string | null>(null);
+  let focused = $state<MediaFile | null>(null);
+  const current = $derived(
+    files.find((file) => file.id === currentId) ?? (focused?.id === currentId ? focused : null)
+  );
+  let details = $state<ReturnType<typeof FileDetails>>();
+  let editing = $state<MediaFile | null>(null);
 
-  // Omnibar links into individual files as `/sailor/media?focus=<id>`. On
-  // arrival, resolve the file (current page first, then a one-off fetch for
-  // older items not on this page) and open the edit modal. The param is
-  // stripped so refresh / filter changes don't re-open the dialog.
+  function openFile(file: MediaFile) {
+    if (file.id === currentId) return;
+    if (details?.isDirty() && !confirm(m.media_discard_changes())) return;
+    if (wide.current) currentId = file.id;
+    else editing = file;
+  }
+
+  function closeFile() {
+    if (details?.isDirty() && !confirm(m.media_discard_changes())) return;
+    currentId = null;
+  }
+
+  // The command bar links to a file as `?focus=<id>`: open it, then drop the parameter
   afterNavigate(async () => {
-    const focusId = page.url.searchParams.get('focus');
-    if (!focusId) return;
-    const next = new URL(page.url.href);
-    next.searchParams.delete('focus');
-    await goto(next.toString(), { replace: true, reset: false });
-
-    const fromList = files.find((f: FileWithTags) => f.id === focusId);
-    if (fromList) {
-      openEditModal(fromList);
-      return;
+    const id = page.url.searchParams.get('focus');
+    if (!id) return;
+    await goto(withParams(page.url, { focus: null }), { replace: true, reset: false });
+    let file = files.find((f) => f.id === id);
+    if (!file) {
+      const result = await getFileById({ fileId: id });
+      if (!result.success || !result.file) return;
+      file = result.file as unknown as MediaFile;
+      focused = file;
     }
-    try {
-      const r = await getFileById({ fileId: focusId });
-      if (r.success && r.file) {
-        openEditModal(r.file as unknown as FileWithTags);
-      }
-    } catch (err) {
-      console.error('focus file fetch failed', err);
-    }
+    openFile(file);
   });
 
-  function triggerFileUpload() {
+  // Search, as you type
+  let search = $state(untrack(() => data.filters.search));
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  function onSearch() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(
+      () => goto(withParams(page.url, { search: search.trim() }), { replace: true, reset: false }),
+      300
+    );
+  }
+
+  const sorts = $derived([
+    { value: 'newest', label: m.media_sort_newest() },
+    { value: 'oldest', label: m.media_sort_oldest() },
+    { value: 'name', label: m.media_sort_name() },
+    { value: 'largest', label: m.media_sort_largest() }
+  ]);
+
+  // Uploads: the button, U, or files dropped anywhere on the page
+  const uploads = new UploadTracker();
+  let dropping = $state(false);
+
+  async function upload(list: FileList | File[]) {
+    const uploaded = await uploads.upload(list);
+    if (uploaded.length) await refreshAll();
+  }
+
+  function pickFiles() {
     const input = document.createElement('input');
     input.type = 'file';
     input.multiple = true;
-    input.accept = '*/*';
-    input.onchange = async (e) => {
-      const files = (e.target as HTMLInputElement).files;
-      if (files && files.length > 0) {
-        // Initialize upload progress
-        uploadFilesList = Array.from(files).map((file) => ({
-          name: file.name,
-          size: file.size,
-          status: 'pending' as const,
-          progress: 0
-        }));
-        uploadProgressOpen = true;
-
-        try {
-          // Update status to uploading
-          uploadFilesList = uploadFilesList.map((file) => ({ ...file, status: 'uploading' }));
-
-          // Use the upload function with progress tracking
-          const results = await uploadFiles(files, {
-            onFileProgress: (fileName: string, progress: number) => {
-              uploadFilesList = uploadFilesList.map((file) =>
-                file.name === fileName ? { ...file, progress: Math.round(progress) } : file
-              );
-            },
-            onFileComplete: (fileName: string, result: any) => {
-              uploadFilesList = uploadFilesList.map((file) =>
-                file.name === fileName ? { ...file, status: 'success', progress: 100 } : file
-              );
-            },
-            onFileError: (fileName: string, error: string) => {
-              uploadFilesList = uploadFilesList.map((file) =>
-                file.name === fileName ? { ...file, status: 'error', error } : file
-              );
-            },
-            onAllComplete: (results: any[]) => {
-              // Check if all uploads were successful
-              const allSuccessful = results.every((r: any) => r.result?.success);
-
-              if (allSuccessful) {
-                // Close dialog after a short delay
-                setTimeout(() => {
-                  uploadProgressOpen = false;
-                  refreshAll(); // Refresh the file list
-                }, 1500);
-              }
-            }
-          });
-        } catch (error) {
-          // Mark all files as failed
-          uploadFilesList = uploadFilesList.map((file) => ({
-            ...file,
-            status: 'error',
-            error: error instanceof Error ? error.message : 'Unknown error'
-          }));
-        }
-      }
-    };
+    input.onchange = () => input.files && upload(input.files);
     input.click();
   }
 
-  // Copy filename function for grid view
-  async function copyFilename(filename: string) {
-    try {
-      await navigator.clipboard.writeText(filename);
-      toast.success(m.toast_filename_copied());
-    } catch (err) {
-      console.error('Failed to copy filename:', err);
-      toast.error(m.toast_filename_copy_failed());
-    }
-  }
+  const carriesFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
 
-  // Handle view mode change with pageSize adjustment
-  async function changeViewMode(newViewMode: 'table' | 'grid') {
-    viewMode = newViewMode;
+  // Deleting
+  let deleteOpen = $state(false);
+  let deleting = $state(false);
+  let pendingDelete = $state<string[]>([]);
 
-    const url = new URL(page.url.href);
-
-    // Set view mode in URL parameters
-    url.searchParams.set('viewMode', newViewMode);
-
-    // Set pageSize based on view mode
-    const newPageSize = newViewMode === 'grid' ? 50 : 20;
-    url.searchParams.set('pageSize', newPageSize.toString());
-    url.searchParams.set('page', '1'); // Reset to first page
-
-    await goto(url.pathname + url.search);
-  }
-
-  async function deleteFiles(ids: string[]) {
-    try {
-      const result = await deleteMediaFiles({ ids });
-
-      if (toastResult(result, m.toast_files_deleted, m.toast_files_delete_failed)) {
-        await refreshAll();
-      }
-    } catch (error) {
-      toast.error(m.toast_files_delete_failed());
-    }
-  }
-
-  function requestDelete(ids: string | string[]) {
-    const idArray = Array.isArray(ids) ? ids : [ids];
-    if (idArray.length === 0) return;
-    pendingDeleteItems = { ids: idArray, count: idArray.length };
-    deleteDialogOpen = true;
-  }
-
-  function openEditModal(file: FileWithTags) {
-    // The whole row: the image editor needs `edits` and `original_url` too.
-    editingFile = file;
-    editModalOpen = true;
+  function requestDelete(ids: string[]) {
+    if (!ids.length) return;
+    pendingDelete = ids;
+    deleteOpen = true;
   }
 
   async function executeDelete() {
-    deleteDialogLoading = true;
+    deleting = true;
     try {
-      await deleteFiles(pendingDeleteItems.ids);
-      selection.clearSelection();
-      deleteDialogOpen = false;
+      const result = await deleteFiles({ ids: pendingDelete });
+      if (toastResult(result, m.toast_files_deleted, m.toast_files_delete_failed)) {
+        if (currentId && pendingDelete.includes(currentId)) currentId = null;
+        selection.clearSelection();
+        deleteOpen = false;
+        await refreshAll();
+      }
+    } catch {
+      toast.error(m.toast_files_delete_failed());
     } finally {
-      deleteDialogLoading = false;
+      deleting = false;
     }
   }
 
-  // Handle bulk tag operations
-  function handleBulkTagAction(action: string) {
-    if (selection.selectedItems.length === 0) return;
-
-    tagsDialogMode = action as 'add' | 'remove' | 'replace';
-    selectedTags = [];
-    tagsDialogOpen = true;
+  async function copyLink(file: MediaFile) {
+    try {
+      await navigator.clipboard.writeText(new URL(file.url, location.origin).href);
+      toast.success(m.media_link_copied());
+    } catch {
+      toast.error(m.media_link_copy_failed());
+    }
   }
 
-  async function executeBulkTagOperation() {
-    if (selection.selectedItems.length === 0 || selectedTags.length === 0) return;
+  function downloadSelected() {
+    for (const file of files.filter((f) => selection.selectedItems.includes(f.id))) {
+      const link = document.createElement('a');
+      link.href = file.url;
+      link.download = file.name;
+      link.click();
+    }
+  }
 
+  // Tags for the selection: add, replace or remove
+  let tagsOpen = $state(false);
+  let tagsMode = $state<'add' | 'replace' | 'remove'>('add');
+  let tagsPicked = $state<Tag[]>([]);
+  const tagModes = $derived([
+    { value: 'add' as const, label: m.media_action_add_tags() },
+    { value: 'replace' as const, label: m.media_action_replace_tags() },
+    { value: 'remove' as const, label: m.media_action_remove_tags() }
+  ]);
+
+  function openTags() {
+    tagsMode = 'add';
+    tagsPicked = [];
+    tagsOpen = true;
+  }
+
+  async function applyTags() {
     try {
-      const tagNames = selectedTags.map((tag) => tag.name);
-      const result = await updateMediaFilesTags({
+      const result = await updateFilesTags({
         ids: selection.selectedItems,
-        tags: tagNames,
-        mode: tagsDialogMode
+        tags: tagsPicked.map((tag) => tag.name),
+        mode: tagsMode
       });
-
       if (toastResult(result, m.toast_tags_updated, m.toast_tags_update_failed)) {
-        await refreshAll();
+        tagsOpen = false;
         selection.clearSelection();
-        tagsDialogOpen = false;
-        selectedTags = [];
+        await refreshAll();
       }
-    } catch (error) {
-      console.error('Failed to update tags:', error);
+    } catch {
       toast.error(m.toast_tags_update_failed());
     }
   }
+
+  const selectedFiles = $derived(
+    pluralize(selection.selectedCount, m.common_file_singular(), m.common_file_plural())
+  );
 </script>
 
 <svelte:head>
   <title>{m.media_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
+<svelte:window
+  ondragover={(e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    dropping = true;
+  }}
+  ondragleave={(e) => {
+    if (!e.relatedTarget) dropping = false;
+  }}
+  ondrop={(e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    dropping = false;
+    if (e.dataTransfer?.files.length) upload(e.dataTransfer.files);
+  }}
+/>
+
+<div class="flex min-h-full flex-col">
   <Header
     title={m.media_page_title()}
-    description={m.media_page_description()}
-    itemCount={pagination.totalItems}
-    showAddButton={true}
-    showCountBadge={true}
-    addButtonAction={triggerFileUpload}
-  />
+    contained={false}
+    compact={dense}
+    showAddButton
+    addLabel={m.media_upload()}
+    addIcon={Upload}
+    addKey="U"
+    addButtonAction={pickFiles}
+    submitting={uploads.busy}
+  >
+    {#snippet eyebrow()}
+      <span class="text-muted-foreground text-sm">
+        {data.counts.all}
+        {pluralize(data.counts.all, m.common_file_singular(), m.common_file_plural())},
+        {formatFileSize(data.counts.bytes)}
+      </span>
+    {/snippet}
+  </Header>
 
-  {#if files.length > 0}
-    <!-- Table Controls with BulkActionsBar and FilterBar -->
-    <BulkActionsBar
-      selectedCount={selection.selectedCount}
-      totalCount={selection.totalCount}
-      labels={{ singular: m.common_file_singular(), plural: m.common_file_plural() }}
-      actions={selection.selectedCount > 0
-        ? [
-            {
-              label: m.globals_table_delete_count({ count: selection.selectedCount }),
-              variant: 'destructive',
-              onClick: () => requestDelete(selection.selectedItems)
-            }
-          ]
-        : []}
-    >
-      {#snippet extraActions()}
-        {#if selection.selectedCount > 0}
-          <div class="flex items-center gap-2">
+  <div class="flex flex-1">
+    <aside class={['hidden shrink-0 border-r px-4 lg:block', dense ? 'w-48 py-4' : 'w-56 py-6']}>
+      <MediaFilters counts={data.counts} tags={data.tags} filters={data.filters} />
+    </aside>
+
+    <main class={['flex min-w-0 flex-1 flex-col px-6', dense ? 'gap-3 py-4' : 'gap-4 py-6']}>
+      <BulkActionsBar
+        selectedCount={selection.selectedCount}
+        totalCount={selection.totalCount}
+        onClear={selection.clearSelection}
+        labels={{ singular: m.common_file_singular(), plural: m.common_file_plural() }}
+        actions={[
+          { label: m.media_edit_tags_label(), icon: TagIcon, onClick: openTags },
+          { label: m.media_download(), icon: Download, onClick: downloadSelected },
+          {
+            label: m.common_delete(),
+            icon: Trash2,
+            variant: 'destructive',
+            onClick: () => requestDelete(selection.selectedItems)
+          }
+        ]}
+      >
+        {#snippet filters()}
+          <label
+            class="border-input bg-background flex h-9 w-full items-center gap-2 rounded-md border px-2.5 sm:w-72"
+          >
+            <Search class="text-muted-foreground size-4 shrink-0" />
+            <span class="sr-only">{m.media_search()}</span>
+            <input
+              type="search"
+              bind:value={search}
+              oninput={onSearch}
+              placeholder={m.media_search()}
+              class="min-w-0 flex-1 bg-transparent text-sm outline-none"
+            />
+          </label>
+          <div class="ml-auto flex items-center gap-2">
+            <span class="text-muted-foreground text-sm">{m.collections_sort_label()}</span>
             <Select.Root
               type="single"
-              value={bulkAction}
-              onValueChange={async (value) => {
-                if (!value) return;
-                if (value === 'add-tags') {
-                  handleBulkTagAction('add');
-                } else if (value === 'replace-tags') {
-                  handleBulkTagAction('replace');
-                } else if (value === 'remove-tags') {
-                  handleBulkTagAction('remove');
-                }
-                bulkAction = '';
-              }}
+              value={data.filters.sort}
+              onValueChange={(value) => value && goto(withParams(page.url, { sort: value }))}
             >
-              <Select.Trigger class="h-9 w-44">{m.media_bulk_action_select()}</Select.Trigger>
+              <Select.Trigger>
+                {sorts.find((sort) => sort.value === data.filters.sort)?.label}
+              </Select.Trigger>
               <Select.Content>
-                <Select.Item value="add-tags">{m.media_action_add_tags()}</Select.Item>
-                <Select.Item value="replace-tags">{m.media_action_replace_tags()}</Select.Item>
-                <Select.Item value="remove-tags">{m.media_action_remove_tags()}</Select.Item>
+                {#each sorts as sort (sort.value)}
+                  <Select.Item value={sort.value}>{sort.label}</Select.Item>
+                {/each}
               </Select.Content>
             </Select.Root>
+            <nav class="bg-muted flex rounded-lg p-0.5" aria-label={m.collections_layout()}>
+              {#each [{ value: 'grid', icon: LayoutGrid, label: m.media_view_grid() }, { value: 'table', icon: Table2, label: m.media_view_table() }] as option (option.value)}
+                <a
+                  href={withParams(page.url, { view: option.value === 'table' ? 'table' : null })}
+                  aria-current={view === option.value ? 'page' : undefined}
+                  aria-label={option.label}
+                  title={option.label}
+                  class="text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground flex size-8 items-center justify-center rounded-md aria-[current=page]:shadow-sm"
+                >
+                  <option.icon class="size-4" />
+                </a>
+              {/each}
+            </nav>
           </div>
-        {/if}
+        {/snippet}
+      </BulkActionsBar>
 
-        <!-- View Mode Switcher -->
-        <div class="flex items-center gap-1 rounded-md border">
-          <Button
-            variant={viewMode === 'table' ? 'secondary' : 'ghost'}
-            size="sm"
-            onclick={() => changeViewMode('table')}
-            class="h-9 px-2"
-            title={m.media_view_table()}
-          >
-            <List class="h-4 w-4" />
-          </Button>
-          <Button
-            variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
-            size="sm"
-            onclick={() => changeViewMode('grid')}
-            class="h-9 px-2"
-            title={m.media_view_grid()}
-          >
-            <LayoutGrid class="h-4 w-4" />
-          </Button>
+      {#if !dense && data.counts.all > 0}
+        <p
+          class="text-muted-foreground flex items-center justify-center gap-2 rounded-xl border-2 border-dashed py-3 text-sm"
+        >
+          <UploadCloud class="size-4" />{m.media_drop_hint()}
+        </p>
+      {/if}
+
+      {#if data.counts.all === 0}
+        <button
+          type="button"
+          onclick={pickFiles}
+          class="text-muted-foreground hover:border-primary hover:text-foreground flex flex-col items-center gap-2 rounded-xl border-2 border-dashed py-16"
+        >
+          <UploadCloud class="size-8" />
+          <span class="text-foreground font-semibold">{m.media_empty_title()}</span>
+          <span class="text-sm">{m.media_drop_hint()}</span>
+        </button>
+      {:else if !files.length}
+        <div class="flex flex-col items-center gap-2 py-16 text-center">
+          <p class="font-semibold">{m.media_empty_no_files()}</p>
+          {#if filtered}
+            <Button variant="outline" href="/sailor/media">{m.media_clear_filters()}</Button>
+          {/if}
         </div>
-      {/snippet}
-      {#snippet filters()}
-        <FilterBar
-          config={{
-            search: true,
-            select: [
-              {
-                key: 'type',
-                label: m.media_filter_type_label(),
-                options: [
-                  { value: 'all', label: m.media_filter_type_all() },
-                  { value: 'image', label: m.media_filter_type_image() },
-                  { value: 'video', label: m.media_filter_type_video() },
-                  { value: 'document', label: m.media_filter_type_document() }
-                ],
-                default: 'all'
-              }
-            ],
-            multiSelect: [
-              {
-                key: 'tags',
-                label: m.media_filter_tags_label(),
-                options: tagOptions
-              }
-            ]
-          }}
-          {tableFilters}
+      {:else if view === 'table'}
+        <MediaTable
+          {files}
+          {dense}
+          {currentId}
+          selectedItems={selection.selectedItems}
+          onSelect={selection.handleSelect}
+          onSelectAll={selection.handleSelectAll}
+          onOpen={openFile}
+          onCopyLink={copyLink}
+          onDelete={(id) => requestDelete([id])}
+        >
+          {#snippet footer()}
+            <Pagination
+              class=""
+              {...pagination}
+              useUrlNavigation
+              showTotalItems
+              showPageSizeSelector
+            />
+          {/snippet}
+        </MediaTable>
+      {:else}
+        <MediaGrid
+          {files}
+          {dense}
+          {currentId}
+          selectedItems={selection.selectedItems}
+          onSelect={selection.handleSelect}
+          onOpen={openFile}
         />
-      {/snippet}
-    </BulkActionsBar>
-  {/if}
+        <Pagination {...pagination} useUrlNavigation showTotalItems showPageSizeSelector />
+      {/if}
+    </main>
 
-  <!-- Clean View Components -->
-  {#if viewMode === 'table'}
-    <MediaTable
-      {files}
-      selectedItems={selection.selectedItems}
-      onSelect={(id) => selection.handleSelect(id, !selection.selectedItems.includes(id))}
-      onSelectAll={selection.handleSelectAll}
-      onEdit={openEditModal}
-      onDelete={requestDelete}
-    />
-  {:else}
-    <MediaGrid
-      {files}
-      selectedItems={selection.selectedItems}
-      onSelect={(id) => selection.handleSelect(id, !selection.selectedItems.includes(id))}
-      onEdit={openEditModal}
-      onRemove={requestDelete}
-      onCopy={copyFilename}
-    />
-  {/if}
-
-  <Pagination
-    page={pagination.page}
-    pageSize={pagination.pageSize}
-    totalItems={pagination.totalItems}
-    totalPages={pagination.totalPages}
-    hasNextPage={pagination.hasNextPage}
-    hasPreviousPage={pagination.hasPreviousPage}
-    useUrlNavigation={true}
-    showTotalItems={true}
-    showPageSizeSelector={true}
-  />
+    {#if current && wide.current}
+      {#key current.id}
+        <FileDetails
+          bind:this={details}
+          file={current}
+          onClose={closeFile}
+          onEditImage={() => (editing = current)}
+          onDelete={() => requestDelete([current.id])}
+        />
+      {/key}
+    {/if}
+  </div>
 </div>
 
-<!-- Edit Modal -->
-{#if editModalOpen && editingFile}
+{#if dropping}
+  <div
+    class="bg-primary/5 border-primary pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed"
+    aria-hidden="true"
+  >
+    <p class="bg-background flex items-center gap-2 rounded-lg px-4 py-2 font-semibold shadow-lg">
+      <UploadCloud class="text-primary size-5" />{m.media_drop_now()}
+    </p>
+  </div>
+{/if}
+
+<FileUploadProgress tracker={uploads} altHref="/sailor/media?fix=alt" />
+
+{#if editing}
   <MediaEditModal
-    bind:open={editModalOpen}
-    file={editingFile}
+    open
+    file={editing}
+    onClose={() => (editing = null)}
     onSave={async () => {
-      refreshAll();
-      editModalOpen = false;
+      await refreshAll();
     }}
   />
 {/if}
 
-<!-- Delete Confirmation Dialog -->
 <DeleteDialog
-  bind:open={deleteDialogOpen}
-  itemCount={pendingDeleteItems.count}
+  bind:open={deleteOpen}
+  itemCount={pendingDelete.length}
   labels={{ singular: m.common_file_singular(), plural: m.common_file_plural() }}
   onConfirm={executeDelete}
-  isLoading={deleteDialogLoading}
+  isLoading={deleting}
 />
 
-<!-- Tags Input Dialog -->
-<Dialog.Root bind:open={tagsDialogOpen}>
-  <Dialog.Content>
+<Dialog.Root bind:open={tagsOpen}>
+  <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
-      <Dialog.Title>
-        {tagsDialogMode === 'add'
-          ? m.media_tags_dialog_title_add()
-          : tagsDialogMode === 'remove'
-            ? m.media_tags_dialog_title_remove()
-            : m.media_tags_dialog_title_replace()}
-      </Dialog.Title>
+      <Dialog.Title>{m.media_tags_dialog_title()}</Dialog.Title>
       <Dialog.Description>
-        {#if tagsDialogMode === 'add'}
-          {m.media_tags_dialog_description_add({
-            count: selection.selectedCount,
-            files: pluralize(
-              selection.selectedCount,
-              m.common_file_singular(),
-              m.common_file_plural()
-            )
-          })}
-        {:else if tagsDialogMode === 'remove'}
-          {m.media_tags_dialog_description_remove({
-            count: selection.selectedCount,
-            files: pluralize(
-              selection.selectedCount,
-              m.common_file_singular(),
-              m.common_file_plural()
-            )
-          })}
-        {:else}
-          {m.media_tags_dialog_description_replace({
-            count: selection.selectedCount,
-            files: pluralize(
-              selection.selectedCount,
-              m.common_file_singular(),
-              m.common_file_plural()
-            )
-          })}
-        {/if}
+        {m.media_tags_dialog_for({ count: selection.selectedCount, files: selectedFiles })}
       </Dialog.Description>
     </Dialog.Header>
-    <div class="space-y-4">
+    <div class="flex flex-col gap-4">
+      <div class="bg-muted flex rounded-lg p-0.5 text-sm font-semibold" role="radiogroup">
+        {#each tagModes as mode (mode.value)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={tagsMode === mode.value}
+            class={[
+              'flex-1 rounded-md py-1.5',
+              tagsMode === mode.value
+                ? 'bg-background shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            ]}
+            onclick={() => (tagsMode = mode.value)}
+          >
+            {mode.label}
+          </button>
+        {/each}
+      </div>
       <TagsInput
-        value={selectedTags}
-        onChange={(tags) => (selectedTags = tags as Tag[])}
-        placeholder={tagsDialogMode === 'add'
-          ? m.media_tags_input_placeholder_add()
-          : tagsDialogMode === 'remove'
-            ? m.media_tags_input_placeholder_remove()
-            : m.media_tags_input_placeholder_replace()}
+        value={tagsPicked}
+        scope="media"
+        onChange={(next) => (tagsPicked = next as Tag[])}
+        placeholder={m.media_edit_tags_placeholder()}
       />
     </div>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (tagsDialogOpen = false)}>{m.common_cancel()}</Button
-      >
-      <Button onclick={executeBulkTagOperation} disabled={selectedTags.length === 0}>
-        {tagsDialogMode === 'add'
-          ? m.media_tags_dialog_title_add()
-          : tagsDialogMode === 'remove'
-            ? m.media_tags_dialog_title_remove()
-            : m.media_tags_dialog_title_replace()}
+      <Button variant="ghost" onclick={() => (tagsOpen = false)}>{m.common_cancel()}</Button>
+      <Button onclick={applyTags} disabled={!tagsPicked.length}>
+        {tagModes.find((mode) => mode.value === tagsMode)?.label}
       </Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
-
-<!-- File Upload Progress Dialog -->
-<FileUploadProgress bind:open={uploadProgressOpen} files={uploadFilesList} />

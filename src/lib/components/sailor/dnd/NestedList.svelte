@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
+  import DropMarker from './DropMarker.svelte';
+  import { FoldState } from '../fold-state.svelte';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import BulkActionsBar from '../table/BulkActionsBar.svelte';
+  import { toggleSelection } from 'sailorcms/composables/useBulkSelection.svelte';
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import { m } from '$sailor/i18n';
-  import { Check, Minus } from '@lucide/svelte';
 
   // Custom vertical-only animation
   function verticalFlip(node: Element, { from, to }: { from: DOMRect; to: DOMRect }, params = {}) {
@@ -31,14 +33,14 @@
     nestable = false,
     showSelection = false,
     showSelectionControls = true,
-    extraControls,
     canAcceptChild,
     indentNested = true,
-    listClass = 'relative space-y-4',
+    listClass,
     nestedGroups = false,
     isGroupNode,
     groupOuterClass,
-    groupInnerClass
+    groupInnerClass,
+    fold: foldProp
   }: {
     data: FlatItem[];
     onDataChange?: (updatedData: FlatItem[]) => void;
@@ -51,7 +53,6 @@
     // provides its own selection toolbar (the collection editor does) while
     // still wanting per-item checkboxes via showSelection.
     showSelectionControls?: boolean;
-    extraControls?: any;
     // Optional gate for 'inside' (nesting) drops. When provided, a middle-zone
     // hover only resolves to 'inside' if it returns true; otherwise the drop
     // falls back to before/after. Used by block grouping to allow only
@@ -60,10 +61,10 @@
     // When false, nested rows aren't given the depth-based left margin (the
     // consumer handles containment visually instead, e.g. via itemClass).
     indentNested?: boolean;
-    // Class for the rows container. Defaults to `space-y-4` (even spacing
-    // between every row). A consumer drawing multi-row containers can drop the
-    // spacing (`'relative'`) and own per-row margins via itemClass — no margin
-    // overrides needed.
+    // Class for the rows container. Left out, the rows share one card: a line
+    // above each top-level row, children indented under a tinted parent. A
+    // consumer laying rows out as separate boxes passes its own (the blocks
+    // editor uses `grid gap-5`).
     listClass?: string;
     // Nested rendering: when true, a root node that is a group (isGroupNode) or
     // has children is rendered as an outer wrapper (groupOuterClass) holding its
@@ -74,6 +75,8 @@
     isGroupNode?: (node: FlatItem) => boolean;
     groupOuterClass?: (node: FlatItem) => string;
     groupInnerClass?: string;
+    /** Which parents are open, when the page keeps it (to remember it, or fold all). */
+    fold?: FoldState;
   } = $props();
 
   // Drag state
@@ -106,7 +109,12 @@
    */
   let outdentBar: { bottom: number; left: number } | null = $state(null);
 
-  const INDENT_PX = 16;
+  /** One card for all rows, styled here; a custom listClass styles its own. */
+  const joined = $derived(listClass === undefined);
+  // 20px drops a child's guide line from the centre of its parent's checkbox
+  // Rows without children already keep a slot the width of the fold arrow, so a
+  // small step on top reads as one level in
+  const INDENT_PX = $derived(joined ? 12 : 16);
   /** Reach to use when a row has no measured neighbour (first, last, alone). */
   const DEFAULT_REACH_PX = 8;
 
@@ -144,6 +152,7 @@
 
   // Selection state
   let selectedNodes: Set<string> = $state(new Set());
+  let lastSelected: string | null = null;
 
   // Delete confirmation dialog state
   let deleteDialogOpen = $state(false);
@@ -155,7 +164,43 @@
 
   // Tree nodes derived directly from data — no internal duplicate state
   const tree: TreeNode[] = $derived(buildTree(data || []));
-  const treeNodes: { node: TreeNode; depth: number }[] = $derived(getTreeNodes(tree));
+  const allTreeNodes: { node: TreeNode; depth: number }[] = $derived(getTreeNodes(tree));
+  /**
+   * Which parents are open: the page's, when it offers open or close all, else this
+   * list's own, all open. A folded parent's descendants are left out of `treeNodes`, so
+   * drags only see what is on screen, and it still takes them along by `parent_id`.
+   */
+  const ownFold = new FoldState({
+    startOpen: true,
+    ids: () => allTreeNodes.filter(({ node }) => node.children.length).map(({ node }) => node.id)
+  });
+  const fold = $derived(foldProp ?? ownFold);
+  const treeNodes = $derived.by(() => {
+    const shown: typeof allTreeNodes = [];
+    let hideBelow = Infinity;
+    for (const entry of allTreeNodes) {
+      if (entry.depth > hideBelow) continue;
+      hideBelow =
+        entry.node.children.length && !fold.isOpen(entry.node.id) ? entry.depth : Infinity;
+      shown.push(entry);
+    }
+    return shown;
+  });
+
+  /** In the joined list rows stay put and the row indents its own title. */
+  function treeOf(node: TreeNode, depth: number) {
+    if (!joined || !nestable) return undefined;
+    // The group's heading row carries the fold arrow, so its children start right
+    // after the grip; deeper levels step in by the arrow's width to sit under their
+    // parent's title. Top-level rows without children keep the arrow's slot so
+    // they line up with the headings.
+    return {
+      indent: Math.max(0, depth - 1) * 28,
+      slot: depth === 0 && !node.children.length,
+      folded: !fold.isOpen(node.id),
+      onFold: node.children.length ? () => fold.toggle(node.id) : undefined
+    };
+  }
   // Flat index per node id (DFS order = treeNodes order) so nested rendering can
   // still drive the index-based drag handlers.
   const flatIndexById: Map<string, number> = $derived(
@@ -517,6 +562,7 @@
     // Handle different drop positions
     if (nestable && dropPosition === 'inside') {
       removedItem.parent_id = targetItem.id;
+      fold.open(targetItem.id);
 
       let insertIndex = -1;
       const targetChildren = newItems.filter((item) => item.parent_id === targetItem.id);
@@ -599,20 +645,32 @@
   // Selection handlers
   function handleSelectAll(checked: boolean) {
     if (checked) {
-      selectedNodes = new Set(treeNodes.map(({ node }) => node.id));
+      selectedNodes = new Set(allTreeNodes.map(({ node }) => node.id));
     } else {
       selectedNodes = new Set();
     }
   }
 
-  function handleSelectNode(nodeId: string, checked: boolean) {
-    const newSelectedNodes = new Set(selectedNodes);
-    if (checked) {
-      newSelectedNodes.add(nodeId);
-    } else {
-      newSelectedNodes.delete(nodeId);
-    }
-    selectedNodes = newSelectedNodes;
+  /**
+   * A row's checkbox: the row, and in a tree everything under it, so a group's heading
+   * ticks the group; with Shift, every row shown from the last one clicked.
+   */
+  function handleSelectNode(nodeId: string, checked: boolean, range = false) {
+    const node = allTreeNodes.find((entry) => entry.node.id === nodeId)?.node;
+    const ids = node ? [node.id, ...descendantIds(node)] : [nodeId];
+    selectedNodes = new Set(
+      toggleSelection(
+        [...selectedNodes],
+        ids,
+        checked,
+        range ? { order: treeNodes.map((entry) => entry.node.id), last: lastSelected } : undefined
+      )
+    );
+    lastSelected = nodeId;
+  }
+
+  function descendantIds(node: TreeNode): string[] {
+    return node.children.flatMap((child) => [child.id, ...descendantIds(child)]);
   }
 
   function handleBulkDelete() {
@@ -650,62 +708,32 @@
     deleteDialogOpen = false;
     pendingDeleteItems = { ids: [], count: 0 };
   }
-
-  // Check if all nodes are selected
-  let allSelected = $derived(treeNodes.length > 0 && selectedNodes.size === treeNodes.length);
-  let someSelected = $derived(selectedNodes.size > 0 && selectedNodes.size < treeNodes.length);
 </script>
 
-<div class="space-y-4">
-  <!-- Selection Controls and Bulk Actions -->
+<!-- A row's checkbox ticks the row (a group's heading, its group; Shift, a range); what
+     to do with the selection, select all included, floats at the bottom -->
+<div class={joined && !nestable ? 'bg-card ring-border rounded-lg ring-1' : 'flex flex-col gap-2'}>
   {#if showSelectionControls && showSelection && treeNodes.length > 0}
-    <div class="flex items-center justify-between">
-      <!-- Left side: Selection info -->
-      {#if selectedNodes.size > 0}
-        <div class="text-muted-foreground text-sm">
-          {m.blocks_items_selected({ selected: selectedNodes.size, total: treeNodes.length })}
-        </div>
-      {:else}
-        <div></div>
-      {/if}
-
-      <!-- Right side: Extra Controls, Select All and Delete Selected -->
-      <div class="flex items-center gap-2">
-        {#if extraControls}
-          {@render extraControls()}
-        {/if}
-        {#if selectedNodes.size > 0}
-          <Button variant="destructive" size="sm" onclick={handleBulkDelete}>
-            {m.blocks_delete_selected({ count: selectedNodes.size })}
-          </Button>
-        {/if}
-        <Button
-          variant="ghost"
-          size="sm"
-          class="flex items-center gap-2"
-          onclick={() => handleSelectAll(!allSelected)}
-          aria-label={m.blocks_select_all_aria()}
-          aria-pressed={allSelected}
-        >
-          <span
-            class="border-input bg-background flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border"
-            class:bg-primary={allSelected || someSelected}
-            class:border-primary={allSelected || someSelected}
-            aria-hidden="true"
-          >
-            {#if someSelected && !allSelected}
-              <Minus class="text-primary-foreground h-3 w-3" />
-            {:else if allSelected}
-              <Check class="text-primary-foreground h-3 w-3" />
-            {/if}
-          </span>
-          <span class="text-sm font-medium">{m.blocks_select_all()}</span>
-        </Button>
-      </div>
-    </div>
+    <BulkActionsBar
+      selectedCount={selectedNodes.size}
+      totalCount={allTreeNodes.length}
+      labels={{ singular: m.common_item_singular(), plural: m.common_item_plural() }}
+      onClear={() => (selectedNodes = new Set())}
+      onSelectAll={() => handleSelectAll(true)}
+      actions={onBulkDelete
+        ? [
+            {
+              label: m.common_delete(),
+              icon: Trash2,
+              variant: 'destructive',
+              onClick: handleBulkDelete
+            }
+          ]
+        : []}
+    />
   {/if}
 
-  <div class={listClass} bind:this={listEl}>
+  <div class={listClass ?? (nestable ? 'relative flex flex-col' : 'relative')} bind:this={listEl}>
     <!-- Drop zone at the very top (overlay, no layout impact) -->
     {#if isDragging}
       <div
@@ -718,10 +746,7 @@
         ondrop={(e) => handleDrop(e, 0)}
       >
         {#if dragOverIndex === 0 && draggedIndex !== -1 && draggedIndex !== 0 && dropPosition === 'before'}
-          <div
-            class="absolute top-0 right-0 left-0 z-10 mx-4 rounded bg-blue-500 transition-all duration-200"
-            style="height: 4px;"
-          ></div>
+          <DropMarker class="top-0 mx-4" />
         {/if}
       </div>
     {/if}
@@ -731,8 +756,8 @@
       {@const reachTop = reach?.top ?? DEFAULT_REACH_PX}
       {@const reachBottom = reach?.bottom ?? DEFAULT_REACH_PX}
       <div
-        class="relative transition-all duration-200"
-        class:opacity-60={draggedId === node.id}
+        class="relative transition-opacity duration-200"
+        class:opacity-40={draggedId === node.id}
         data-drag-item
         data-item-id={node.id}
         role="button"
@@ -741,7 +766,7 @@
         ondragover={(e) => handleDragOver(e, index)}
         ondragleave={handleDragLeave}
         ondrop={(e) => handleDrop(e, index)}
-        style={nestable && indentNested ? `margin-left: ${depth * INDENT_PX}px;` : ''}
+        style={nestable && indentNested && !joined ? `margin-left: ${depth * INDENT_PX}px;` : ''}
       >
         <!-- Rows are laid out with a gap between them, and that gap belonged to
              nothing: no `dragover` fired over it, so the indicator froze at a
@@ -775,29 +800,30 @@
                  the same pixel. Fixed offsets put them ~5px apart, and a 1px
                  pointer move flipped between them — one line that looked like
                  two. -->
-            <div
-              class="absolute right-0 left-0 z-10 mx-4 rounded bg-blue-500 transition-all duration-200"
-              style="height: 4px; top: -{reachTop + 2}px;"
-            ></div>
+            <DropMarker
+              class="mx-4"
+              style="top: -{reachTop + 1}px;{joined && nestable
+                ? ` margin-left: ${16 + depth * INDENT_PX}px;`
+                : ''}"
+            />
           {:else if dropPosition === 'after'}
             <!-- Where rows are indented, the line outdents by whole indent steps
                  so its left edge reads as the level it will land at. Where depth
                  is containment instead, it steps outside the box entirely. `mx-4`
-                 is 16px, added back because an inline margin replaces it. -->
-            <div
-              class="absolute right-0 left-0 z-10 mx-4 rounded bg-blue-500 transition-all duration-200"
+                 is 16px, added back because an inline margin replaces it. The
+                 joined list doesn't move its rows, so there is nothing to undo. -->
+            <DropMarker
+              class="mx-4"
               style={outdentBar
-                ? `height: 4px; bottom: -${outdentBar.bottom}px; margin-left: -${outdentBar.left}px; margin-right: -${outdentBar.left}px;`
-                : `height: 4px; bottom: -${reachBottom + 2}px;${
+                ? `bottom: -${outdentBar.bottom - 1}px; margin-left: -${outdentBar.left}px; margin-right: -${outdentBar.left}px;`
+                : `bottom: -${reachBottom + 1}px;${
                     dropDepth === null || !indentNested
                       ? ''
-                      : ` margin-left: ${INDENT_PX + (dropDepth - depth) * INDENT_PX}px;`
+                      : ` margin-left: ${16 + (dropDepth - (joined ? 0 : depth)) * INDENT_PX}px;`
                   }`}
-            ></div>
+            />
           {:else if nestable && dropPosition === 'inside'}
-            <div
-              class="absolute inset-0 z-10 rounded-lg border-2 border-blue-500 bg-blue-500/20 transition-all duration-200"
-            ></div>
+            <DropMarker inside />
           {/if}
         {/if}
 
@@ -813,7 +839,9 @@
           isDragging: draggedIndex === index,
           showSelection,
           isSelected: selectedNodes.has(node.id),
-          onSelectNode: (checked: boolean) => handleSelectNode(node.id, checked)
+          onSelectNode: (checked: boolean, range?: boolean) =>
+            handleSelectNode(node.id, checked, range),
+          tree: treeOf(node, depth)
         })}
       </div>
     {/snippet}
@@ -843,7 +871,26 @@
       {/each}
     {:else}
       {#each treeNodes as { node, depth }, index (node.id)}
-        <div animate:verticalFlip={{ duration: 300 }}>
+        <!-- Rows have a line between them either way. Flat, they share one card; a
+             tree has one card per top-level item, headed by it, holding its
+             descendants, so each group reads as a unit -->
+        {@const groupEnd = (treeNodes[index + 1]?.depth ?? 0) === 0}
+        <div
+          class={joined
+            ? nestable
+              ? [
+                  'bg-card border-x border-t',
+                  depth === 0 && 'rounded-t-lg',
+                  depth === 0 && !groupEnd && 'bg-muted/40',
+                  depth === 0 && index > 0 && 'mt-2',
+                  groupEnd && 'rounded-b-lg border-b'
+                ]
+              : index > 0
+                ? 'border-t'
+                : undefined
+            : undefined}
+          animate:verticalFlip={{ duration: 300 }}
+        >
           {@render row(node, index, depth)}
         </div>
       {/each}

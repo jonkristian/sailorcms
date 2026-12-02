@@ -20,32 +20,26 @@
   };
 </script>
 
+<!-- On the dark sidebar: light text like its other items, the icon and an edge in the
+     sidebar's red, so a problem stands out and still reads -->
 {#if alerts.length > 0}
-  <div class="{className} space-y-2 px-2 group-data-[collapsible=icon]:hidden">
+  <div class={['flex flex-col gap-2', className]}>
     {#each alerts as alert (alert.id)}
       {@const Icon = ICON_BY_KIND[alert.kind] ?? AlertCircle}
-      {#if alert.href}
-        <a
-          href={alert.href}
-          class="border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15 flex items-start gap-2 rounded-md border p-2 text-xs leading-tight transition-colors"
-        >
-          <Icon class="mt-0.5 h-4 w-4 shrink-0" />
-          <div class="flex-1">
-            <p class="font-medium">{alert.title}</p>
-            <p class="mt-0.5 opacity-80">{alert.description}</p>
-          </div>
-        </a>
-      {:else}
-        <div
-          class="border-destructive/40 bg-destructive/10 text-destructive flex items-start gap-2 rounded-md border p-2 text-xs leading-tight"
-        >
-          <Icon class="mt-0.5 h-4 w-4 shrink-0" />
-          <div class="flex-1">
-            <p class="font-medium">{alert.title}</p>
-            <p class="mt-0.5 opacity-80">{alert.description}</p>
-          </div>
-        </div>
-      {/if}
+      <svelte:element
+        this={alert.href ? 'a' : 'div'}
+        href={alert.href}
+        class={[
+          'bg-sidebar-accent text-sidebar-foreground border-sidebar-destructive flex items-start gap-2.5 rounded-md border-l-2 px-2.5 py-2 text-xs leading-snug',
+          alert.href && 'hover:bg-sidebar-accent/70 transition-colors'
+        ]}
+      >
+        <Icon class="text-sidebar-destructive mt-px size-4 shrink-0" />
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <span class="font-semibold">{alert.title}</span>
+          <span class="text-sidebar-foreground/70">{alert.description}</span>
+        </span>
+      </svelte:element>
     {/each}
   </div>
 {/if}

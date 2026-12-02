@@ -2,6 +2,8 @@ export const galleryBlock = {
   name: 'Gallery',
   slug: 'gallery',
   description: 'A grid of images',
+  icon: 'GalleryHorizontal',
+  category: 'Media',
   options: {
     titleField: 'title'
   },

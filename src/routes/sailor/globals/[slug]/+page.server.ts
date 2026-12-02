@@ -1,6 +1,6 @@
 // Admin list / flat-edit page for a global.
 //
-// Dual-purpose: renders FlatView for flat globals (in-place edit shape) OR
+// Dual-purpose: renders GlobalEditor for flat globals (in-place edit shape) OR
 // list/inline/nested view for repeatable globals. Thin wrapper around
 // `loadGlobalsForList` — auth + permissions resolution live here, all data
 // load logic (including localized branching) lives in the loader.

@@ -25,7 +25,7 @@
   import { Label } from 'sailorcms/components/ui/label/index.js';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import { getFiles } from 'sailorcms/remote/files.remote.js';
-  import { uploadFiles } from 'sailorcms/core/files/upload';
+  import { UploadTracker } from 'sailorcms/components/sailor/files/upload-tracker.svelte';
   import FileUploadProgress from 'sailorcms/components/sailor/FileUploadProgress.svelte';
   import VerticalList from 'sailorcms/components/sailor/dnd/VerticalList.svelte';
   import { m } from '$sailor/i18n';
@@ -53,21 +53,12 @@
   let currentPage = $state(1);
   let previewFile: FileType | null = $state(null);
   let focusedIndex: number | null = $state(null);
-  let uploadLoading = $state(false);
+  const uploads = new UploadTracker();
 
   let files: FileType[] = $state([]);
   let loading = $state(false);
   let totalCount = $state(0);
   let totalPages = $state(1);
-
-  let uploadProgressOpen = $state(false);
-  let uploadFilesList: Array<{
-    name: string;
-    size: number;
-    status: 'pending' | 'uploading' | 'success' | 'error';
-    progress: number;
-    error?: string;
-  }> = $state([]);
 
   let itemsPerPage = $state(20);
 
@@ -184,79 +175,14 @@
   }
 
   async function handleFileUpload(fileList: FileList) {
-    if (uploadLoading) return;
-
-    uploadLoading = true;
-
-    // Initialize upload progress
-    uploadFilesList = Array.from(fileList).map((file) => ({
-      name: file.name,
-      size: file.size,
-      status: 'pending' as const,
-      progress: 0
-    }));
-    uploadProgressOpen = true;
-
-    try {
-      // Update status to uploading
-      uploadFilesList = uploadFilesList.map((file) => ({ ...file, status: 'uploading' }));
-
-      // Use the upload function with progress tracking
-      const results = await uploadFiles(Array.from(fileList), {
-        onFileProgress: (fileName: string, progress: number) => {
-          uploadFilesList = uploadFilesList.map((file) =>
-            file.name === fileName ? { ...file, progress: Math.round(progress) } : file
-          );
-        },
-        onFileComplete: (fileName: string, result: any) => {
-          uploadFilesList = uploadFilesList.map((file) =>
-            file.name === fileName ? { ...file, status: 'success', progress: 100 } : file
-          );
-        },
-        onFileError: (fileName: string, error: string) => {
-          uploadFilesList = uploadFilesList.map((file) =>
-            file.name === fileName ? { ...file, status: 'error', error } : file
-          );
-        },
-        onAllComplete: (results: any[]) => {
-          // Check if all uploads were successful
-          const allSuccessful = results.every((r: any) => r.result?.success);
-
-          if (allSuccessful) {
-            const uploaded = results
-              .flatMap((r: any) => r.result?.files ?? [])
-              .filter((f: any) => f && f.id) as FileType[];
-            if (uploaded.length > 0) {
-              const existingIds = new Set(files.map((f) => f.id));
-              const newOnly = uploaded.filter((f) => !existingIds.has(f.id));
-              files = [...newOnly, ...files];
-              totalCount += newOnly.length;
-              totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage));
-            }
-
-            if (!multiple && uploaded.length === 1) {
-              handleSelect(uploaded[0].id);
-            }
-
-            setTimeout(() => {
-              uploadProgressOpen = false;
-              uploadLoading = false;
-            }, 1500);
-          } else {
-            // If some uploads failed, reset loading state immediately
-            uploadLoading = false;
-          }
-        }
-      });
-    } catch (error) {
-      // Mark all files as failed
-      uploadFilesList = uploadFilesList.map((file) => ({
-        ...file,
-        status: 'error',
-        error: error instanceof Error ? error.message : 'Unknown error'
-      }));
-      uploadLoading = false;
-    }
+    const uploaded = await uploads.upload(fileList);
+    if (!uploaded.length) return;
+    const existingIds = new Set(files.map((f) => f.id));
+    const newOnly = uploaded.filter((f) => !existingIds.has(f.id));
+    files = [...newOnly, ...files];
+    totalCount += newOnly.length;
+    totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage));
+    if (!multiple && uploaded.length === 1) handleSelect(uploaded[0].id);
   }
 
   // Update the file input handler
@@ -302,10 +228,10 @@
             <Button
               variant="outline"
               class="flex h-9 items-center gap-2"
-              disabled={uploadLoading}
+              disabled={uploads.busy}
               onclick={handleFileInput}
             >
-              {#if uploadLoading}
+              {#if uploads.busy}
                 <LoaderCircle class="h-4 w-4 animate-spin" />
               {:else}
                 <Upload class="h-4 w-4" />
@@ -732,5 +658,5 @@
 {/if}
 
 {#if browser}
-  <FileUploadProgress bind:open={uploadProgressOpen} files={uploadFilesList} />
+  <FileUploadProgress tracker={uploads} />
 {/if}

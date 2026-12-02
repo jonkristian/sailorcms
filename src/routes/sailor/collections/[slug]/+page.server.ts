@@ -25,7 +25,10 @@ export const load = async ({ params, locals, url }: any) => {
       sortOrder: (url.searchParams.get('sortOrder') as 'asc' | 'desc' | null) ?? undefined,
       relationField: url.searchParams.get('relation') ?? undefined,
       relationValue: url.searchParams.get('relationValue') ?? undefined,
-      relationRecursive: url.searchParams.get('relationRecursive') === '1'
+      relationRecursive: url.searchParams.get('relationRecursive') === '1',
+      status: url.searchParams.get('status') ?? undefined,
+      untranslated: url.searchParams.get('view') === 'untranslated',
+      flat: url.searchParams.get('layout') === 'list'
     });
   } catch (err) {
     // A `redirect()` or `error()` thrown deeper is a deliberate response, not a
@@ -52,6 +55,9 @@ export const load = async ({ params, locals, url }: any) => {
     collectionType: loaded.collectionType,
     items: loaded.items,
     pagination: loaded.pagination,
+    statusCounts: loaded.statusCounts,
+    locales: loaded.locales,
+    untranslatedCount: loaded.untranslatedCount,
     permissions
   };
 };

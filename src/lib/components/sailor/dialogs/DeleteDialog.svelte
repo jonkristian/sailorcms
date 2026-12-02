@@ -14,7 +14,9 @@
     isLoading = false,
     // When false (default): items are soft-deleted and can be restored from
     // /sailor/recovery. When true: this is the recovery purge — irreversible.
-    permanent = false
+    permanent = false,
+    description,
+    body
   }: {
     open?: boolean;
     itemCount?: number;
@@ -24,6 +26,10 @@
     onCancel?: () => void;
     isLoading?: boolean;
     permanent?: boolean;
+    /** Replaces the line under the title, for things that don't go to Recovery. */
+    description?: string;
+    /** Replaces the question in the body. */
+    body?: string;
   } = $props();
 
   const titleText = $derived.by(() => {
@@ -38,6 +44,7 @@
   });
 
   const bodyText = $derived.by(() => {
+    if (body) return body;
     if (itemCount === 1) {
       if (itemName) {
         return permanent
@@ -77,9 +84,10 @@
         <div>
           <Dialog.Title class="text-left">{titleText}</Dialog.Title>
           <Dialog.Description class="text-left">
-            {permanent
-              ? m.delete_dialog_description_permanent()
-              : m.delete_dialog_description_soft()}
+            {description ??
+              (permanent
+                ? m.delete_dialog_description_permanent()
+                : m.delete_dialog_description_soft())}
           </Dialog.Description>
         </div>
       </div>

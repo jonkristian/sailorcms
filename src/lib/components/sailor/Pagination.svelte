@@ -19,7 +19,8 @@
     pageSizeOptions = [20, 50, 100],
     showTotalItems = true,
     showPageSizeSelector = true,
-    useUrlNavigation = false
+    useUrlNavigation = false,
+    class: className = 'py-4'
   }: {
     page: number;
     pageSize: number;
@@ -33,6 +34,7 @@
     showTotalItems?: boolean;
     showPageSizeSelector?: boolean;
     useUrlNavigation?: boolean;
+    class?: string;
   } = $props();
 
   async function goToPage(newPage: number) {
@@ -78,72 +80,55 @@
   }
 </script>
 
-<div class="py-4">
-  <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-0">
-    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
-      {#if showPageSizeSelector}
-        <div class="flex items-center gap-2">
-          <Select.Root
-            type="single"
-            value={pageSize.toString()}
-            onValueChange={(value: string) => changePageSize(value)}
-          >
-            <Select.Trigger size="sm" class="h-8 w-20" id="rows-per-page">
-              {pageSize}
-            </Select.Trigger>
-            <Select.Content side="top">
-              {#each pageSizeOptions as size (size)}
-                <Select.Item value={size.toString()}>
-                  {size}
-                </Select.Item>
-              {/each}
-            </Select.Content>
-          </Select.Root>
-          <Label for="rows-per-page" class="text-sm font-medium"
-            >{m.pagination_rows_per_page()}</Label
-          >
-        </div>
-      {/if}
-
-      {#if showTotalItems}
-        <!-- Hidden below sm: the results-summary string is the longest cell on the row.
-             The page-position chip on the right covers the same need at narrow widths. -->
-        <div class="text-muted-foreground hidden text-sm sm:block">
-          {m.pagination_showing_results({
-            from: Math.min((page - 1) * pageSize + 1, totalItems),
-            to: Math.min(page * pageSize, totalItems),
-            total: totalItems
-          })}
-        </div>
-      {/if}
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-      <span class="text-sm">
+<!-- One quiet line: the range shown, rows per page and the page controls -->
+<div
+  class={['text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-2 text-sm', className]}
+>
+  {#if showTotalItems}
+    <span>
+      {m.pagination_showing_results({
+        from: Math.min((page - 1) * pageSize + 1, totalItems),
+        to: Math.min(page * pageSize, totalItems),
+        total: totalItems
+      })}
+    </span>
+  {/if}
+  <div class="ml-auto flex items-center gap-2">
+    {#if showPageSizeSelector}
+      <Label for="rows-per-page" class="text-muted-foreground text-sm font-normal"
+        >{m.pagination_rows_per_page()}</Label
+      >
+      <Select.Root
+        type="single"
+        value={pageSize.toString()}
+        onValueChange={(value: string) => changePageSize(value)}
+      >
+        <Select.Trigger size="sm" class="text-foreground h-7 w-18 font-semibold" id="rows-per-page">
+          {pageSize}
+        </Select.Trigger>
+        <Select.Content side="top">
+          {#each pageSizeOptions as size (size)}
+            <Select.Item value={size.toString()}>{size}</Select.Item>
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    {/if}
+    {#if totalPages > 1}
+      <span class="pl-2 whitespace-nowrap">
         {m.pagination_page_position({ current: page, total: totalPages })}
       </span>
-      <Button
-        variant="outline"
-        class="h-8 w-8 p-0"
-        onclick={goToFirstPage}
-        disabled={!hasPreviousPage}
-      >
-        <ChevronsLeft class="h-4 w-4" />
-      </Button>
-      <Button
-        variant="outline"
-        class="h-8 w-8 p-0"
-        onclick={goToPreviousPage}
-        disabled={!hasPreviousPage}
-      >
-        <ChevronLeft class="h-4 w-4" />
-      </Button>
-      <Button variant="outline" class="h-8 w-8 p-0" onclick={goToNextPage} disabled={!hasNextPage}>
-        <ChevronRight class="h-4 w-4" />
-      </Button>
-      <Button variant="outline" class="h-8 w-8 p-0" onclick={goToLastPage} disabled={!hasNextPage}>
-        <ChevronsRight class="h-4 w-4" />
-      </Button>
-    </div>
+      {#each [{ icon: ChevronsLeft, go: goToFirstPage, off: !hasPreviousPage, label: m.pagination_first() }, { icon: ChevronLeft, go: goToPreviousPage, off: !hasPreviousPage, label: m.pagination_previous() }, { icon: ChevronRight, go: goToNextPage, off: !hasNextPage, label: m.pagination_next() }, { icon: ChevronsRight, go: goToLastPage, off: !hasNextPage, label: m.pagination_last() }] as step (step.label)}
+        <Button
+          variant="ghost"
+          size="icon"
+          class="size-7"
+          onclick={step.go}
+          disabled={step.off}
+          aria-label={step.label}
+        >
+          <step.icon class="size-4" />
+        </Button>
+      {/each}
+    {/if}
   </div>
 </div>

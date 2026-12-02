@@ -11,11 +11,13 @@
   import { getCurrentTimestamp } from 'sailorcms/core/utils/date';
   import DraggableCard from 'sailorcms/components/sailor/DraggableCard.svelte';
   import { relationBadges } from 'sailorcms/core/ui/relation-badge';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { SvelteSet } from 'svelte/reactivity';
+  import { SvelteMap } from 'svelte/reactivity';
+  import { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
+  import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
   import {
     bulkUpdateGlobalItems,
     deleteGlobalItem,
+    reorderGlobalItems,
     updateGlobalItemStatus
   } from '../data.remote.js';
 
@@ -24,14 +26,21 @@
     items = [],
     addFn = $bindable<(() => void) | null>(null),
     saveFn = $bindable<(() => Promise<void>) | null>(null),
-    expandCollapseFn = $bindable<((expand: boolean) => void) | null>(null),
+    fold: foldProp,
+    unsaved = $bindable(0),
+    locale,
     permissions
   }: {
     global: any;
     items: any[];
     addFn?: (() => void) | null;
     saveFn?: (() => Promise<void>) | null;
-    expandCollapseFn?: ((expand: boolean) => void) | null;
+    /** Which rows are open, when the page keeps it for its open or close all button. */
+    fold?: FoldState;
+    /** How many rows have edits waiting for Save. */
+    unsaved?: number;
+    /** The language being edited, for localized globals. */
+    locale?: string | null;
     permissions: {
       globals: {
         create: boolean;
@@ -47,13 +56,41 @@
   let canUpdate = $derived(permissions.globals.update);
   let canCreate = $derived(permissions.globals.create);
 
-  let localItems: FlatItem[] = $derived(
-    items.map((item: Record<string, any>) => ({
-      ...item,
-      name: getDisplayTitle(item, global)
-    })) as FlatItem[]
-  );
-  let expandedItems: SvelteSet<string> = $state(new SvelteSet());
+  // Moving rows and switching status save straight away; text edits and new rows wait for
+  // Save. Those wait here, laid over the saved rows so a reload doesn't lose them.
+  const pending = new SvelteMap<string, FlatItem>();
+  // Statuses just switched, until the reload shows them
+  const switched = new SvelteMap<string, string>();
+  // The order just dragged, which also places new rows that aren't saved yet
+  let moved = $state<string[] | null>(null);
+  useUnsavedChanges(() => pending.size > 0);
+
+  const isSaved = (id: string) => items.some((item: any) => item.id === id);
+
+  const localItems: FlatItem[] = $derived.by(() => {
+    const rows: FlatItem[] = items.map((item: Record<string, any>) => {
+      const row = pending.get(item.id) ?? { ...item, name: getDisplayTitle(item, global) };
+      const status = switched.get(item.id);
+      return (status ? { ...row, status } : row) as FlatItem;
+    });
+    for (const [id, row] of pending) if (!isSaved(id)) rows.push(row);
+    if (!moved) return rows;
+    const order = moved;
+    const at = (id: string) => (order.includes(id) ? order.indexOf(id) : Infinity);
+    return rows.toSorted((a, b) => at(a.id) - at(b.id));
+  });
+
+  function edit(row: FlatItem) {
+    pending.set(row.id, row);
+    unsaved = pending.size;
+  }
+
+  function forget(id: string) {
+    pending.delete(id);
+    unsaved = pending.size;
+  }
+  const ownFold = new FoldState({ startOpen: false, ids: () => localItems.map((item) => item.id) });
+  const fold = $derived(foldProp ?? ownFold);
 
   // Generate form fields based on global definition (excluding core fields except title)
   const getFormFields = (global: any) => {
@@ -76,20 +113,12 @@
 
   async function handleStatusToggle(itemId: string, next: string) {
     if (!requirePermission(canUpdate, m.toast_perm_save_items)) return;
-    const idx = localItems.findIndex((i) => i.id === itemId);
-    if (idx === -1) return;
+    const row = pending.get(itemId);
+    if (row) pending.set(itemId, { ...row, status: next });
+    // A new row has nothing on the server yet; its status saves with it
+    if (!isSaved(itemId)) return;
 
-    // Optimistic local update so the pill flips instantly. Roll back on error.
-    const previous = localItems[idx].status;
-    localItems = localItems.map((item, i) =>
-      i === idx ? { ...item, status: next, updated_at: getCurrentTimestamp() } : item
-    );
-
-    // `temp-` ids are unsaved client-side rows — they have no DB row yet, so
-    // there's nothing to update server-side. The new status will persist on
-    // the next bulk save.
-    if (String(itemId).startsWith('temp-')) return;
-
+    switched.set(itemId, next);
     try {
       const result = await updateGlobalItemStatus({
         globalSlug: global.slug,
@@ -100,27 +129,33 @@
       await refreshAll();
     } catch (error) {
       console.error('Error updating status:', error);
-      localItems = localItems.map((item, i) => (i === idx ? { ...item, status: previous } : item));
       toast.error(m.toast_save_items_failed());
-    }
-  }
-
-  // Expand/collapse all items
-  function expandCollapseAll(expand: boolean) {
-    if (expand) {
-      expandedItems = new SvelteSet(localItems.map((item) => item.id));
-    } else {
-      expandedItems = new SvelteSet();
+    } finally {
+      switched.delete(itemId);
     }
   }
 
   addFn = addItem;
   saveFn = saveAllItems;
-  expandCollapseFn = expandCollapseAll;
 
-  // Handle data changes from the Blocks component
-  function handleDataChange(updatedData: FlatItem[]) {
-    localItems = updatedData;
+  // A drag saves the new order straight away
+  async function handleDataChange(updatedData: FlatItem[]) {
+    const previous = moved;
+    moved = updatedData.map((item) => item.id);
+    const saved = updatedData.filter((item) => isSaved(item.id));
+    if (!saved.length) return;
+    try {
+      const result = await reorderGlobalItems({
+        globalSlug: global.slug,
+        items: saved.map((item) => ({ id: item.id, parent_id: null })),
+        locale: locale ?? undefined
+      });
+      if (!result.success) throw new Error(result.error);
+      await refreshAll();
+    } catch {
+      moved = previous;
+      toast.error(m.toast_sort_order_update_failed());
+    }
   }
 
   // Handle item removal from Blocks component
@@ -137,8 +172,7 @@
         const item = localItems.find((item) => item.id === nodeId);
         if (!item) continue;
 
-        const isOnServer = items.some((i: any) => i.id === item.id);
-        if (isOnServer) {
+        if (isSaved(item.id)) {
           const result = await deleteGlobalItem({
             globalSlug: global.slug,
             itemId: item.id
@@ -149,8 +183,7 @@
           }
         }
 
-        localItems = localItems.filter((item) => item.id !== nodeId);
-        expandedItems.delete(nodeId);
+        forget(nodeId);
       }
 
       toast.success(
@@ -171,7 +204,7 @@
     if (!requirePermission(canCreate, m.toast_perm_create_items)) return;
 
     const newItem: FlatItem = {
-      id: `temp-${generateUUID()}`,
+      id: generateUUID(),
       sort: localItems.length,
       created_at: null, // Don't set created_at until saved
       updated_at: getCurrentTimestamp()
@@ -203,8 +236,8 @@
     // Set the display name using the utility function
     newItem.name = getDisplayTitle(newItem, global);
 
-    localItems = [...localItems, newItem];
-    expandedItems.add(newItem.id);
+    edit(newItem);
+    fold.open(newItem.id);
   }
 
   // Handle item deletion from Blocks component
@@ -216,10 +249,8 @@
 
     // The item is "saved" if it exists on the server-loaded items prop —
     // ignore the id shape (legacy rows persisted with temp- prefixes).
-    const isOnServer = items.some((i: any) => i.id === item.id);
-
     try {
-      if (isOnServer) {
+      if (isSaved(item.id)) {
         const result = await deleteGlobalItem({
           globalSlug: global.slug,
           itemId: item.id
@@ -230,9 +261,7 @@
         }
       }
 
-      localItems = localItems.filter((item) => item.id !== nodeId);
-      expandedItems.delete(nodeId);
-      expandedItems = new SvelteSet(expandedItems);
+      forget(nodeId);
 
       toast.success(m.toast_item_deleted());
       await refreshAll();
@@ -242,30 +271,12 @@
     }
   }
 
-  function handleFieldChange(itemIndex: number, fieldKey: string, value: any) {
-    const titleField = global?.options?.titleField;
-    localItems = localItems.map((item, i) => {
-      if (i !== itemIndex) return item;
-      const updated: FlatItem = {
-        ...item,
-        [fieldKey]: value,
-        updated_at: getCurrentTimestamp()
-      };
-      if (fieldKey === titleField) {
-        updated.name = getDisplayTitle(updated, global);
-      }
-      return updated;
-    });
-  }
-
-  // Toggle item expansion
-  function toggleExpanded(itemId: string) {
-    if (expandedItems.has(itemId)) {
-      expandedItems.delete(itemId);
-    } else {
-      expandedItems.add(itemId);
-    }
-    expandedItems = new SvelteSet(expandedItems);
+  function handleFieldChange(itemId: string, fieldKey: string, value: any) {
+    const row = localItems.find((item) => item.id === itemId);
+    if (!row) return;
+    const updated: FlatItem = { ...row, [fieldKey]: value, updated_at: getCurrentTimestamp() };
+    if (fieldKey === global?.options?.titleField) updated.name = getDisplayTitle(updated, global);
+    edit(updated);
   }
 
   // Get title value for slug generation
@@ -276,32 +287,38 @@
     return null;
   }
 
-  // Save all items
+  // Save the rows waiting for it, at the places they now sit
   async function saveAllItems() {
     if (!requirePermission(canUpdate, m.toast_perm_save_items)) return;
+    if (!pending.size) return;
 
     try {
-      // Prepare items with proper sort order, excluding the name field
-      const itemsToSave = localItems.map((item, index) => {
-        const { name, ...itemWithoutName } = item;
-        return {
-          ...itemWithoutName,
-          sort: index,
-          updated_at: getCurrentTimestamp()
-        };
+      const itemsToSave = localItems.flatMap((item, index) => {
+        if (!pending.has(item.id)) return [];
+        const { name, ...row } = item;
+        return [{ ...row, sort: index, updated_at: getCurrentTimestamp() }];
       });
 
       const result = await bulkUpdateGlobalItems({
         globalSlug: global.slug,
-        items: itemsToSave
+        items: itemsToSave,
+        locale: locale ?? undefined
       });
 
-      if (result.success) {
-        toast.success(m.toast_all_items_saved());
-        await refreshAll();
-      } else {
-        throw new Error(result.error || m.toast_save_items_failed());
+      if (!result.success) throw new Error(result.error || m.toast_save_items_failed());
+      // New rows take their places among the saved ones
+      if (itemsToSave.some((item) => !isSaved(item.id))) {
+        await reorderGlobalItems({
+          globalSlug: global.slug,
+          items: localItems.map((item) => ({ id: item.id, parent_id: null })),
+          locale: locale ?? undefined
+        });
       }
+      toast.success(m.toast_all_items_saved());
+      await refreshAll();
+      pending.clear();
+      moved = null;
+      unsaved = 0;
     } catch (error) {
       console.error('Error saving items:', error);
       toast.error(m.toast_save_items_failed());
@@ -317,16 +334,10 @@
     onRemove={canDelete ? handleRemoveItem : undefined}
     onBulkDelete={canDelete ? handleBulkDelete : undefined}
   >
-    {#snippet extraControls()}
-      <Button variant="ghost" size="sm" onclick={() => expandCollapseAll(expandedItems.size === 0)}>
-        {expandedItems.size === 0 ? 'Expand All' : 'Collapse All'}
-      </Button>
-    {/snippet}
     {#snippet children({
       node,
       handleDelete,
       dragHandleAttributes,
-      isDragging = false,
       showSelection = false,
       isSelected = false,
       onSelectNode
@@ -334,7 +345,6 @@
       node: FlatItem;
       handleDelete: (id: string) => void;
       dragHandleAttributes: Record<string, any>;
-      isDragging?: boolean;
       showSelection?: boolean;
       isSelected?: boolean;
       onSelectNode?: (checked: boolean) => void;
@@ -345,12 +355,11 @@
       <DraggableCard
         title={getDisplayTitle(item, global)}
         badges={relationBadges(item, global.fields)}
-        open={expandedItems.has(item.id)}
-        onToggle={() => toggleExpanded(item.id)}
+        open={fold.isOpen(item.id)}
+        onToggle={() => fold.toggle(item.id)}
         onRemove={canDelete ? () => handleDelete(item.id) : undefined}
         showRemove={canDelete}
         dragAttributes={dragHandleAttributes}
-        {isDragging}
         {showSelection}
         {isSelected}
         {onSelectNode}
@@ -363,7 +372,7 @@
           : undefined}
       >
         {#snippet children()}
-          {#each formFields as { key, field }}
+          {#each formFields as { key, field } (key)}
             <FieldRenderer
               {field}
               value={localItems[actualIndex]?.[key]}
@@ -372,7 +381,7 @@
               currentItemId={item.id}
               entityType="global_{global.slug}"
               readonly={!canUpdate}
-              onChange={(value) => handleFieldChange(actualIndex, key, value)}
+              onChange={(value) => handleFieldChange(item.id, key, value)}
             />
           {/each}
         {/snippet}

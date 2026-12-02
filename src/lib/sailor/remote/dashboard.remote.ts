@@ -2,425 +2,316 @@
 import { query, getRequestEvent } from '$app/server';
 import { db } from 'sailorcms/core/db/index.server';
 import * as schema from '$sailor/generated/schema';
-import { desc, count, eq, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, like, or, sql, type SQL } from 'drizzle-orm';
 import { SystemSettingsService } from 'sailorcms/core/services/settings.server';
 import { getDashboardActivityLink } from 'sailorcms/core/utils/routing';
+import { getContentSettings } from 'sailorcms/core/settings/i18n';
+import { missingLanguageSql } from 'sailorcms/core/data/loaders/collection-list.server';
 import { entityLabelJoin } from 'sailorcms/utils/data/entity-label.server';
 
-interface DashboardStats {
-  collections: number;
-  globals: number;
-  users: number;
-  files: number;
-}
-
-interface DashboardData {
-  stats: DashboardStats;
-  recentFiles: Array<{
-    id: string;
-    name: string;
-    mime_type: string;
-    size: number;
-    path: string;
-    url: string;
-    alt: string | null;
-    title: string | null;
-    description: string | null;
-    created_at: Date;
-    updated_at: Date;
-  }>;
-  recentUsers: Array<{
-    id: string;
-    name?: string;
-    email: string;
-    image?: string;
-    role: 'admin' | 'editor' | 'viewer';
-    created_at: Date;
-    updated_at: Date;
-  }>;
-  recentActivity: Array<{
-    id: string;
-    type: 'content' | 'user' | 'settings';
-    action: 'created' | 'updated' | 'deleted' | 'published' | 'viewed';
-    title: string;
-    description?: string;
-    user: {
-      name: string;
-      email: string;
-      image?: string;
-    };
-    timestamp: Date;
-    contentType?: string;
-    link?: string;
-  }>;
-  siteInfo: {
-    name?: string;
-    url?: string;
-    description?: string;
-  };
-}
-
-interface RecentEntityRow {
+/** A collection item or global as the dashboard lists it. */
+export interface DashboardItem {
   id: string;
+  title: string;
+  status: string | null;
+  /** The collection or global it belongs to, e.g. "Posts". */
+  typeLabel: string;
+  href: string;
+  /** True when it was created and not edited since. */
+  created: boolean;
+  updatedAt: Date;
+  user: { id: string | null; name: string | null; image: string | null };
+}
+
+export interface DashboardFile {
+  id: string;
+  name: string;
+  mime_type: string;
+  size: number;
+  path: string;
+  url: string;
+  alt: string | null;
   title: string | null;
+  description: string | null;
+  original_url: string | null;
+  edits: string | null;
   created_at: Date;
   updated_at: Date;
-  last_modified_by: string | null;
-  modifier_name: string | null;
-  modifier_email: string | null;
-  modifier_image: string | null;
 }
 
-/**
- * Read the most recently touched rows of a collection/global with the
- * effective title, timestamps, and the user who last modified it (joined
- * in-query, not via N+1 lookups). Localized entities resolve title /
- * updated_at / last_modified_by from the default-locale `_locales` row when
- * present — see `entityLabelJoin` for the rule.
- */
-async function readRecentEntityRows(
-  kind: 'collection' | 'global',
-  slug: string,
-  limit: number
-): Promise<RecentEntityRow[]> {
-  const j = entityLabelJoin(kind, slug);
-  if (!j.table) return [];
+export interface DashboardData {
+  me: { id: string; name: string } | null;
+  siteInfo: { name?: string; url?: string; description?: string };
+  /** Your drafts, newest first. */
+  myDrafts: DashboardItem[];
+  /** What you edited last, newest first. */
+  myRecent: DashboardItem[];
+  /** Recent changes by everyone, newest first. */
+  activity: DashboardItem[];
+  /** Each collection with its item and draft counts. */
+  content: ({ slug: string; label: string; icon: string | null; href: string } & ItemCounts)[];
+  files: { total: number; missingAlt: number; recent: DashboardFile[] };
+}
 
-  const modifierId = sql<
-    string | null
-  >`COALESCE(${j.last_modified_by}, ${j.table.author ?? sql`NULL`})`;
+/** Timestamps read through COALESCE come back as raw seconds; normalise both shapes. */
+function toDate(value: Date | number | string | null | undefined): Date {
+  if (value instanceof Date) return value;
+  if (typeof value === 'number') return new Date(value < 1e11 ? value * 1000 : value);
+  return value ? new Date(value) : new Date(0);
+}
+
+type EntityType = { slug: string; label: string; flat?: boolean; kind: 'collection' | 'global' };
+
+/**
+ * Recently touched, not deleted rows of one collection or global, with the effective title
+ * and the user who last changed it. Localized entities read title and timestamps from the
+ * default-locale row (see `entityLabelJoin`).
+ */
+async function readItems(
+  type: EntityType,
+  opts: { limit: number; userId?: string; status?: string }
+): Promise<DashboardItem[]> {
+  const j = entityLabelJoin(type.kind, type.slug);
+  if (!j.table) return [];
+  const t = j.table;
+  const modifierId = sql<string | null>`COALESCE(${j.last_modified_by}, ${t.author ?? sql`NULL`})`;
+
+  const where: (SQL | undefined)[] = [t.deleted_at ? isNull(t.deleted_at) : undefined];
+  if (opts.userId) where.push(sql`${modifierId} = ${opts.userId}`);
+  if (opts.status) where.push(t.status ? eq(t.status, opts.status) : sql`0`);
 
   let q = db
     .select({
-      id: j.table.id,
+      id: t.id,
       title: j.title,
-      created_at: j.table.created_at,
+      status: t.status ?? sql<string | null>`NULL`,
+      created_at: t.created_at,
       updated_at: j.updated_at,
-      last_modified_by: j.last_modified_by,
-      modifier_name: schema.users.name,
-      modifier_email: schema.users.email,
-      modifier_image: schema.users.image
+      user_id: modifierId,
+      user_name: schema.users.name,
+      user_image: schema.users.image
     })
-    .from(j.table)
+    .from(t)
     .$dynamic();
+  if (j.localesTable && j.joinCondition) q = q.leftJoin(j.localesTable, j.joinCondition);
 
-  if (j.localesTable && j.joinCondition) {
-    q = q.leftJoin(j.localesTable, j.joinCondition);
-  }
-
-  return (await q
-    .leftJoin(schema.users, eq(schema.users.id, modifierId))
+  const rows = (await q
+    .leftJoin(schema.users, sql`${schema.users.id} = ${modifierId}`)
+    .where(and(...where))
     .orderBy(desc(j.updated_at))
-    .limit(limit)) as unknown as RecentEntityRow[];
+    .limit(opts.limit)) as any[];
+
+  return rows.map((row) => {
+    const created = toDate(row.created_at);
+    const updated = toDate(row.updated_at ?? row.created_at);
+    return {
+      id: row.id,
+      title: type.flat ? type.label : row.title || 'Untitled',
+      status: row.status ?? null,
+      typeLabel: type.label,
+      href: getDashboardActivityLink(
+        type.kind,
+        { slug: type.slug, data_type: type.flat ? 'flat' : 'repeatable' },
+        row.id
+      ),
+      created: created.getTime() === updated.getTime(),
+      updatedAt: updated,
+      user: { id: row.user_id ?? null, name: row.user_name ?? null, image: row.user_image ?? null }
+    };
+  });
 }
 
-interface BuildActivityOptions {
-  idPrefix: string;
-  entityLabel: string;
-  contentTypeLabel: string;
-  link: string;
-  /** When false the entry id is just `idPrefix` (used for flat globals). */
-  useIdInPrefix?: boolean;
-}
+type ItemCounts = { total: number; drafts: number; untranslated: number };
 
 /**
- * Drizzle decodes `integer('x', { mode: 'timestamp' })` to a Date when the
- * column is referenced directly, but a `COALESCE(...)` wrapping returns the
- * raw stored value (seconds since epoch). The localized branch of
- * `entityLabelJoin` uses COALESCE, so consumers can receive either shape.
- * Normalize both forms back to a Date.
+ * Item and draft counts for one collection, not counting deleted items, and how many
+ * aren't in every language yet when it's translated.
  */
-function toDate(value: Date | number | string | null | undefined): Date | null {
-  if (value == null) return null;
-  if (value instanceof Date) return value;
-  if (typeof value === 'number') {
-    // SQLite + drizzle timestamp mode stores seconds; anything beneath
-    // ~year 5138 in seconds is below the millisecond threshold.
-    return new Date(value < 1e11 ? value * 1000 : value);
+async function countItems(slug: string): Promise<ItemCounts> {
+  const t = (schema as any)[`collection_${slug}`];
+  if (!t) return { total: 0, drafts: 0, untranslated: 0 };
+  const [row] = await db
+    .select({
+      total: count(),
+      drafts: t.status
+        ? sql<number>`SUM(CASE WHEN ${t.status} = 'draft' THEN 1 ELSE 0 END)`
+        : sql<number>`0`
+    })
+    .from(t)
+    .where(t.deleted_at ? isNull(t.deleted_at) : undefined);
+  let untranslated = 0;
+  if (
+    (schema as any)[`collection_${slug}_locales`] &&
+    (getContentSettings().locales?.length ?? 0) > 1
+  ) {
+    const [missing] = await db
+      .select({ total: count() })
+      .from(t)
+      .where(and(t.deleted_at ? isNull(t.deleted_at) : undefined, missingLanguageSql(slug, t.id)));
+    untranslated = Number(missing?.total ?? 0);
   }
-  return new Date(value);
+  return { total: Number(row?.total ?? 0), drafts: Number(row?.drafts ?? 0), untranslated };
 }
 
-function buildActivityEntry(
-  item: RecentEntityRow,
-  opts: BuildActivityOptions
-): {
-  id: string;
-  type: 'content';
-  action: 'created' | 'updated';
-  title: string;
-  descriptionKey: 'created' | 'edited' | 'updated';
-  entity: string;
-  timestamp: Date;
-  contentType: string;
-  link: string;
-  user: { name: string; email: string; image: string | undefined };
-} {
-  const created = toDate(item.created_at);
-  const updated = toDate(item.updated_at);
-  const isCreated = created && updated ? created.getTime() === updated.getTime() : false;
-  const action = isCreated ? ('created' as const) : ('updated' as const);
-  const descriptionKey = isCreated
-    ? ('created' as const)
-    : item.last_modified_by
-      ? ('edited' as const)
-      : ('updated' as const);
-
-  return {
-    id: opts.useIdInPrefix === false ? opts.idPrefix : `${opts.idPrefix}-${item.id}`,
-    type: 'content',
-    action,
-    title: item.title || 'Untitled',
-    descriptionKey,
-    entity: opts.entityLabel,
-    timestamp: updated ?? created ?? new Date(0),
-    contentType: opts.contentTypeLabel,
-    link: opts.link,
-    user: {
-      name: item.modifier_name || 'Unknown User',
-      email: item.modifier_email || '',
-      image: item.modifier_image ?? undefined
-    }
-  };
-}
+const newestFirst = (a: DashboardItem, b: DashboardItem) =>
+  b.updatedAt.getTime() - a.updatedAt.getTime();
 
 /**
- * Get dashboard data including stats, recent files, activity, and site info
+ * Everything the dashboard shows: what needs you, where you left off, recent changes,
+ * content counts and recent uploads.
  */
 export const getDashboardData = query(async (): Promise<DashboardData> => {
   const { locals } = getRequestEvent();
-  try {
-    // Check permissions for different resources
-    const canViewUsers = await locals.security.hasPermission('read', 'users');
-    const canViewSettings = await locals.security.hasPermission('read', 'settings');
-    // Build queries based on permissions
-    const queries = [
-      // Stats queries (always show collections and globals)
-      db
-        .select({ count: count() })
-        .from(schema.collectionTypes)
-        .then((r: any) => r[0]?.count || 0),
-      db
-        .select({ count: count() })
-        .from(schema.globalTypes)
-        .then((r: any) => r[0]?.count || 0),
-      // Only show user count if user can view users
-      canViewUsers
-        ? db
-            .select({ count: count() })
-            .from(schema.users)
-            .then((r: any) => r[0]?.count || 0)
-        : Promise.resolve(0),
-      // Files count (most users can see this)
-      db
-        .select({ count: count() })
-        .from(schema.files)
-        .then((r: any) => r[0]?.count || 0),
+  const me = locals.user ? { id: locals.user.id, name: locals.user.name ?? '' } : null;
 
-      // Recent files
-      db
-        .select({
-          id: schema.files.id,
-          name: schema.files.name,
-          mime_type: schema.files.mime_type,
-          size: schema.files.size,
-          path: schema.files.path,
-          url: schema.files.url,
-          alt: schema.files.alt,
-          // The dashboard opens the same edit modal as the media library, and
-          // that modal writes back every field it holds. Omitting these would
-          // load them as empty and blank them on the first save.
-          title: schema.files.title,
-          description: schema.files.description,
-          // The modal's image editor starts from the upload and stored edits.
-          original_url: schema.files.original_url,
-          edits: schema.files.edits,
-          created_at: schema.files.created_at,
-          updated_at: schema.files.updated_at
-        })
-        .from(schema.files)
-        .orderBy(desc(schema.files.created_at))
-        .limit(8),
+  const [canReadContent, canViewFiles, collections, globals, siteSettings] = await Promise.all([
+    locals.security.hasPermission('read', 'content'),
+    locals.security.hasPermission('read', 'files'),
+    db
+      .select({
+        slug: schema.collectionTypes.slug,
+        name_plural: schema.collectionTypes.name_plural,
+        icon: schema.collectionTypes.icon
+      })
+      .from(schema.collectionTypes)
+      .orderBy(asc(schema.collectionTypes.sort), asc(schema.collectionTypes.slug)),
+    db
+      .select({
+        slug: schema.globalTypes.slug,
+        name_singular: schema.globalTypes.name_singular,
+        name_plural: schema.globalTypes.name_plural,
+        data_type: schema.globalTypes.data_type
+      })
+      .from(schema.globalTypes),
+    Promise.all([
+      SystemSettingsService.getSetting('site.name'),
+      SystemSettingsService.getSetting('site.url'),
+      SystemSettingsService.getSetting('site.description')
+    ])
+  ]);
 
-      // Recent users (only if user can view users)
-      canViewUsers
-        ? db
-            .select({
-              id: schema.users.id,
-              name: schema.users.name,
-              email: schema.users.email,
-              image: schema.users.image,
-              role: schema.users.role,
-              created_at: schema.users.created_at,
-              updated_at: schema.users.updated_at
-            })
-            .from(schema.users)
-            .orderBy(desc(schema.users.created_at))
-            .limit(4)
-        : Promise.resolve([]),
+  const types: EntityType[] = canReadContent
+    ? [
+        ...collections.map((c: any) => ({
+          kind: 'collection' as const,
+          slug: c.slug,
+          label: c.name_plural
+        })),
+        ...globals.map((g: any) => ({
+          kind: 'global' as const,
+          slug: g.slug,
+          label: g.data_type === 'flat' ? g.name_singular : g.name_plural,
+          flat: g.data_type === 'flat'
+        }))
+      ]
+    : [];
 
-      // Get collection types for building activity queries
-      db
-        .select({
-          id: schema.collectionTypes.id,
-          name_singular: schema.collectionTypes.name_singular,
-          name_plural: schema.collectionTypes.name_plural,
-          slug: schema.collectionTypes.slug
-        })
-        .from(schema.collectionTypes)
-        .limit(10),
+  // Missing tables (a template without a migration yet) shouldn't take the dashboard down
+  const safe = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
 
-      // Get global types for building activity queries
-      db
-        .select({
-          id: schema.globalTypes.id,
-          name_singular: schema.globalTypes.name_singular,
-          name_plural: schema.globalTypes.name_plural,
-          slug: schema.globalTypes.slug,
-          data_type: schema.globalTypes.data_type
-        })
-        .from(schema.globalTypes)
-        .limit(5),
-
-      // Site settings (public info - always available)
-      Promise.all([
-        SystemSettingsService.getSetting('site.name'),
-        SystemSettingsService.getSetting('site.url'),
-        SystemSettingsService.getSetting('site.description')
-      ])
-    ];
-
-    const [
-      collectionsCount,
-      globalsCount,
-      usersCount,
-      filesCount,
-      recentFiles,
-      recentUsers,
-      collectionsForActivity,
-      globalsForActivity,
-      siteSettings
-    ] = await Promise.all(queries);
-
-    // Build stats
-    const stats: DashboardStats = {
-      collections: collectionsCount,
-      globals: globalsCount,
-      users: usersCount,
-      files: filesCount
-    };
-
-    // Build recent activity from actual content changes
-    const recentActivity = [];
-
-    // Get recent content from collection tables
-    for (const collection of collectionsForActivity) {
-      try {
-        const items = await readRecentEntityRows('collection', collection.slug, 3);
-        for (const item of items) {
-          recentActivity.push(
-            buildActivityEntry(item, {
-              idPrefix: collection.slug,
-              entityLabel: collection.name_singular.toLowerCase(),
-              contentTypeLabel: collection.name_plural.toLowerCase(),
-              link: getDashboardActivityLink('collection', { slug: collection.slug }, item.id)
-            })
-          );
-        }
-      } catch {
-        // Skip collections that don't have content tables yet
-        continue;
-      }
-    }
-
-    // Get recent content from global tables (all global types)
-    for (const global of globalsForActivity) {
-      try {
-        if (global.data_type === 'flat') {
-          // Flat globals: single record per global, link to /sailor/globals/{slug}.
-          // Flat globals have no `title` column — substitute the global name.
-          const items = await readRecentEntityRows('global', global.slug, 1);
-          for (const item of items) {
-            recentActivity.push(
-              buildActivityEntry(
-                { ...item, title: global.name_singular },
-                {
-                  idPrefix: `${global.slug}-flat`,
-                  useIdInPrefix: false,
-                  entityLabel: global.name_singular.toLowerCase(),
-                  contentTypeLabel: global.name_singular.toLowerCase(),
-                  link: getDashboardActivityLink('global', { slug: global.slug, data_type: 'flat' })
-                }
+  // Typed by hand: `db` is untyped (the adapter picks SQLite or Postgres at runtime), and
+  // its queries in here would otherwise leave every result untyped. Per type: recent, mine,
+  // and my drafts; then counts per collection; then the media queries.
+  const none: DashboardItem[] = [];
+  const [perType, counts, files]: [
+    [DashboardItem[], DashboardItem[], DashboardItem[]][],
+    ItemCounts[],
+    any
+  ] = await Promise.all([
+    Promise.all(
+      types.map((type) =>
+        Promise.all([
+          safe(readItems(type, { limit: 5 }), none),
+          me ? safe(readItems(type, { limit: 3, userId: me.id }), none) : none,
+          me && type.kind === 'collection'
+            ? safe(readItems(type, { limit: 5, userId: me.id, status: 'draft' }), none)
+            : none
+        ])
+      )
+    ),
+    canReadContent
+      ? Promise.all(
+          collections.map((c: any) =>
+            safe(countItems(c.slug), { total: 0, drafts: 0, untranslated: 0 })
+          )
+        )
+      : [],
+    canViewFiles
+      ? Promise.all([
+          db.select({ total: count() }).from(schema.files).where(isNull(schema.files.deleted_at)),
+          db
+            .select({ total: count() })
+            .from(schema.files)
+            .where(
+              and(
+                isNull(schema.files.deleted_at),
+                like(schema.files.mime_type, 'image/%'),
+                or(isNull(schema.files.alt), eq(schema.files.alt, ''))
               )
-            );
-          }
-        } else {
-          // Repeatable globals: multiple records, link to /sailor/globals/{slug}/{id}
-          const items = await readRecentEntityRows('global', global.slug, 2);
-          for (const item of items) {
-            recentActivity.push(
-              buildActivityEntry(item, {
-                idPrefix: global.slug,
-                entityLabel: global.name_singular.toLowerCase(),
-                contentTypeLabel: global.name_plural.toLowerCase(),
-                link: getDashboardActivityLink('global', {
-                  slug: global.slug,
-                  data_type: 'repeatable'
-                })
-              })
-            );
-          }
-        }
-      } catch {
-        // Skip globals that don't have content tables yet
-        continue;
-      }
-    }
+            ),
+          db
+            .select({
+              id: schema.files.id,
+              name: schema.files.name,
+              mime_type: schema.files.mime_type,
+              size: schema.files.size,
+              path: schema.files.path,
+              url: schema.files.url,
+              alt: schema.files.alt,
+              // The dashboard opens the media edit modal, which writes back every field it holds
+              title: schema.files.title,
+              description: schema.files.description,
+              original_url: schema.files.original_url,
+              edits: schema.files.edits,
+              created_at: schema.files.created_at,
+              updated_at: schema.files.updated_at
+            })
+            .from(schema.files)
+            .where(isNull(schema.files.deleted_at))
+            .orderBy(desc(schema.files.created_at))
+            .limit(6)
+        ])
+      : null
+  ]);
 
-    // Sort activities by timestamp (most recent first)
-    recentActivity.sort(
-      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-    );
+  const [siteName, siteUrl, siteDescription] = siteSettings;
 
-    // Build site info
-    const [siteName, siteUrl, siteDescription] = siteSettings;
-    const siteInfo = {
+  return {
+    me,
+    siteInfo: {
       name: siteName || undefined,
       url: siteUrl || undefined,
       description: siteDescription || undefined
-    };
-
-    return {
-      stats,
-      recentFiles: recentFiles.map((file: any) => ({
-        ...file,
-        created_at: new Date(file.created_at),
-        updated_at: new Date(file.updated_at)
-      })),
-      recentUsers: recentUsers.map((user: any) => ({
-        ...user,
-        role: user.role || 'viewer', // Default to 'viewer' if no role is set
-        created_at: new Date(user.created_at),
-        updated_at: new Date(user.updated_at)
-      })),
-      recentActivity: recentActivity.slice(0, 10),
-      siteInfo
-    };
-  } catch (error) {
-    console.error('Error fetching dashboard data:', error);
-
-    // Return fallback data
-    return {
-      stats: {
-        collections: 0,
-        globals: 0,
-        users: 0,
-        files: 0
-      },
-      recentFiles: [],
-      recentUsers: [],
-      recentActivity: [],
-      siteInfo: {}
-    };
-  }
+    },
+    activity: perType
+      .flatMap(([recent]) => recent)
+      .sort(newestFirst)
+      .slice(0, 8),
+    myRecent: perType
+      .flatMap(([, mine]) => mine)
+      .sort(newestFirst)
+      .slice(0, 3),
+    myDrafts: perType
+      .flatMap(([, , drafts]) => drafts)
+      .sort(newestFirst)
+      .slice(0, 5),
+    content: (canReadContent ? collections : []).map((c: any, i: number) => ({
+      slug: c.slug,
+      label: c.name_plural,
+      icon: c.icon ?? null,
+      href: `/sailor/collections/${c.slug}`,
+      ...(counts[i] ?? { total: 0, drafts: 0, untranslated: 0 })
+    })),
+    files: files
+      ? {
+          total: Number(files[0][0]?.total ?? 0),
+          missingAlt: Number(files[1][0]?.total ?? 0),
+          recent: (files[2] as any[]).map((f) => ({
+            ...f,
+            created_at: toDate(f.created_at),
+            updated_at: toDate(f.updated_at)
+          }))
+        }
+      : { total: 0, missingAlt: 0, recent: [] }
+  };
 });

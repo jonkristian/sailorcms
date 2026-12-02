@@ -1,197 +1,214 @@
 <script lang="ts">
-  import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle
-  } from 'sailorcms/components/ui/card/index.js';
-  import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow
-  } from 'sailorcms/components/ui/table/index.js';
-  import * as Collapsible from 'sailorcms/components/ui/collapsible/index.js';
-  import { onMount } from 'svelte';
-  import { formatJson } from 'sailorcms/core/ui/syntax-highlighting';
-  import { Database, FileJson, Table as TableIcon, ChevronDown, Globe } from '@lucide/svelte';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
+  import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
+  import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
+  import { Button } from 'sailorcms/components/ui/button/index.js';
   import Header from 'sailorcms/components/sailor/Header.svelte';
+  import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
+  import { formatJson } from 'sailorcms/core/ui/syntax-highlighting';
   import { m } from '$sailor/i18n';
+  import { Badge } from 'sailorcms/components/ui/badge/index.js';
+  import type { Component } from 'svelte';
+  import DatabaseIcon from '@lucide/svelte/icons/database';
+  import Globe from '@lucide/svelte/icons/globe';
+  import FileJson from '@lucide/svelte/icons/file-json';
+  import TableIcon from '@lucide/svelte/icons/table';
+  import type { PageData } from './$types';
 
-  let {
-    data
-  }: {
-    data: {
-      tables: TableInfo[];
-      collectionTypes: CollectionInfo[];
-      blockTypes: BlockInfo[];
-      globalTypes: GlobalTypeInfo[];
-    };
-  } = $props();
+  const { data }: { data: PageData } = $props();
 
-  interface CollectionInfo {
-    id: string;
-    name_singular: string;
-    name_plural: string;
-    slug: string;
-    description: string;
-    schema: string;
-  }
+  // What a type or table is, which sets its badge's colour
+  type Kind =
+    'collection' | 'global' | 'block' | 'globalData' | 'blockData' | 'junction' | 'meta' | 'system';
+  const tone: Record<Kind, string> = {
+    collection: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+    global: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
+    block: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+    globalData:
+      'border-cyan-200 bg-transparent text-cyan-600 dark:border-cyan-800 dark:text-cyan-400',
+    blockData:
+      'border-purple-200 bg-transparent text-purple-600 dark:border-purple-800 dark:text-purple-400',
+    junction: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
+    meta: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
+    system: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+  };
 
-  interface BlockInfo {
+  type ContentType = {
     id: string;
     name: string;
+    slug: string;
+    type: string;
+    kind: Kind;
+    description: string | null;
     schema: string;
-  }
+  };
 
-  interface GlobalTypeInfo {
+  const typeColumns = [
+    { key: 'name', label: m.settings_db_col_name() },
+    { key: 'type', label: m.settings_db_col_type(), width: 140 },
+    { key: 'description', label: '' }
+  ];
+  const tableColumns = [
+    { key: 'name', label: m.settings_db_col_name() },
+    { key: 'type', label: m.settings_db_col_type(), width: 180 },
+    { key: 'rowCount', label: m.settings_db_col_rows(), width: 100 }
+  ];
+
+  // A row of collection_types, global_types or block_types
+  type TypeRow = {
     id: string;
-    name_singular: string;
-    name_plural: string;
-    slug: string;
-    description: string;
-    data_type: string;
-    schema: string;
-    options: string;
-  }
-
-  interface GlobalInfo {
-    slug: string;
-    name: {
-      singular: string;
-      plural: string;
-    };
-    description: string;
-    options?: {
-      singleton?: boolean;
-      sortable?: boolean;
-      nestable?: boolean;
-    };
-  }
-
-  interface TableInfo {
     name: string;
-    rowCount: number | string;
-  }
+    name_plural?: string;
+    slug: string;
+    description?: string | null;
+    schema?: string | null;
+    data_type?: string | null;
+    options?: any;
+  };
 
-  // Reactive formatted schemas
-  let formattedSchemas: Record<string, string> = $state({});
+  const collections = $derived<ContentType[]>(
+    data.collectionTypes.map((c: TypeRow) => ({
+      id: c.id,
+      name: c.name_plural,
+      slug: c.slug,
+      type: m.settings_db_badge_collection(),
+      kind: 'collection',
+      description: c.description,
+      schema: c.schema
+    }))
+  );
+  const globals = $derived<ContentType[]>(
+    data.globalTypes.map((g: TypeRow) => ({
+      id: g.id,
+      name: g.name_plural,
+      slug: g.slug,
+      type: getGlobalType(g.data_type ?? null, g.options ?? null),
+      kind: 'global',
+      description: g.description,
+      schema: g.schema
+    }))
+  );
+  const blocks = $derived<ContentType[]>(
+    data.blockTypes.map((b: TypeRow) => ({
+      id: b.id,
+      name: b.name,
+      slug: b.slug,
+      type: m.settings_db_badge_block(),
+      kind: 'block',
+      description: b.description,
+      schema: b.schema
+    }))
+  );
 
-  onMount(async () => {
-    // Pre-format all schemas for better performance
-    const schemasToFormat = [
-      ...data.collectionTypes.map((c: CollectionInfo) => ({ id: c.id, schema: c.schema })),
-      ...data.blockTypes.map((b: BlockInfo) => ({ id: b.id, schema: b.schema })),
-      ...data.globalTypes.map((g: GlobalTypeInfo) => ({ id: g.id, schema: g.schema }))
-    ];
+  // Meta tables last; DataTable keys rows by id
+  const metaTables = ['block_types', 'collection_types', 'global_types'];
+  const tables = $derived(
+    data.tables
+      .map((table) => ({ ...table, id: table.name, ...getTableType(table.name) }))
+      .sort((a, b) => Number(metaTables.includes(a.name)) - Number(metaTables.includes(b.name)))
+  );
 
-    for (const { id, schema } of schemasToFormat) {
-      formattedSchemas[id] = await formatJson(schema);
+  const stats = $derived<{ label: string; count: number; icon: Component; color: string }[]>([
+    {
+      label: m.settings_db_stat_collections(),
+      count: collections.length,
+      icon: DatabaseIcon,
+      color: 'text-blue-600 dark:text-blue-400'
+    },
+    {
+      label: m.settings_db_stat_globals(),
+      count: globals.length,
+      icon: Globe,
+      color: 'text-cyan-600 dark:text-cyan-400'
+    },
+    {
+      label: m.settings_db_stat_blocks(),
+      count: blocks.length,
+      icon: FileJson,
+      color: 'text-purple-600 dark:text-purple-400'
+    },
+    {
+      label: m.settings_db_stat_tables(),
+      count: tables.length,
+      icon: TableIcon,
+      color: 'text-muted-foreground'
     }
-  });
+  ]);
 
-  function getGlobalType(global: GlobalTypeInfo | GlobalInfo): string {
-    // Handle both database and template global types
-    let baseType = 'Global';
-    let isNestable = false;
+  let selected = $state<ContentType | null>(null);
 
-    if ('options' in global && typeof global.options === 'string') {
-      // Database global type - use the stored data_type
-      try {
-        const options = JSON.parse(global.options || '{}');
-        isNestable = options.nestable;
-        // Use the stored data_type from database
-        if ((global as GlobalTypeInfo).data_type) {
-          const dataType = (global as GlobalTypeInfo).data_type;
-          baseType = dataType.charAt(0).toUpperCase() + dataType.slice(1);
-        } else {
-          baseType = 'Global';
-        }
-      } catch {
-        baseType = 'Global';
-      }
-    } else if ('options' in global && typeof global.options === 'object') {
-      // Template global type - check if it has dataType property
-      if ((global as any).dataType) {
-        const dataType = (global as any).dataType;
-        baseType = dataType.charAt(0).toUpperCase() + dataType.slice(1);
-      }
-      isNestable = global.options?.nestable ?? false;
+  function schemaHtml(schema: string) {
+    try {
+      return formatJson(JSON.parse(schema));
+    } catch {
+      return formatJson(schema);
     }
+  }
 
-    // Add nestable modifier if applicable
-    if (isNestable && baseType === 'Repeatable') {
-      return 'Nestable';
+  function capitalize(text: string) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  const globalTypeLabel: Record<string, () => string> = {
+    flat: m.settings_db_global_flat,
+    repeatable: m.settings_db_global_repeatable,
+    relational: m.settings_db_global_relational,
+    nestable: m.settings_db_global_nestable
+  };
+
+  function getGlobalType(dataType: string | null, options: string | null): string {
+    let type = dataType ?? '';
+    try {
+      if (type === 'repeatable' && JSON.parse(options || '{}').nestable) type = 'nestable';
+    } catch {
+      // Unreadable options: fall back to the stored type
     }
-
-    return baseType;
+    return globalTypeLabel[type]?.() ?? m.globals_badge_global();
   }
 
-  function isGlobalTable(tableName: string): boolean {
-    return tableName.startsWith('global_');
-  }
+  function getTableType(tableName: string): { type: string; kind: Kind } {
+    if (metaTables.includes(tableName)) return { type: m.settings_db_type_meta(), kind: 'meta' };
 
-  function isGlobalDataTable(tableName: string): boolean {
-    if (!tableName.startsWith('global_')) return false;
-
-    // Check if this matches an actual global type from the database
-    const globalSlug = tableName.replace('global_', '');
-    const isActualGlobal = data.globalTypes.some((global: any) => global.slug === globalSlug);
-
-    return !isActualGlobal; // If it doesn't match a global, it's probably a data table
-  }
-
-  function getTableType(tableName: string): string {
-    // Meta tables that store type definitions
-    if (tableName === 'block_types') return 'Meta';
-    if (tableName === 'collection_types') return 'Meta';
-    if (tableName === 'global_types') return 'Meta';
-
-    if (isGlobalDataTable(tableName)) {
-      // Extract global name for data tables (e.g., global_menus_items -> Menus Data)
+    if (tableName.startsWith('global_')) {
+      const isGlobal = data.globalTypes.some(
+        (g: TypeRow) => g.slug === tableName.replace('global_', '')
+      );
+      if (isGlobal) return { type: m.globals_badge_global(), kind: 'global' };
+      // A global's item table, e.g. global_menus_items
       const parts = tableName.split('_');
-      if (parts.length > 2) {
-        const globalName = parts[1].charAt(0).toUpperCase() + parts[1].slice(1);
-        return `${globalName} Data`;
-      }
-      return 'Global Data';
+      return {
+        type: m.settings_db_type_data({
+          name: parts.length > 2 ? capitalize(parts[1]) : m.globals_badge_global()
+        }),
+        kind: 'globalData'
+      };
     }
-    if (isGlobalTable(tableName)) return 'Global';
-    if (tableName.startsWith('collection_')) return 'Collection';
-    if (tableName.startsWith('junction_')) return 'Junction';
+    if (tableName.startsWith('collection_')) {
+      return { type: m.settings_db_badge_collection(), kind: 'collection' };
+    }
+    if (tableName.startsWith('junction_')) {
+      return { type: m.settings_db_type_junction(), kind: 'junction' };
+    }
     if (tableName.startsWith('block_')) {
-      // Check if this matches an actual block type from the database
       const blockSlug = tableName.replace('block_', '');
-      const isActualBlock = data.blockTypes.some((block: any) => {
-        const blockNameSnake = block.name.toLowerCase().replace(/\s+/g, '_');
-        const blockNameKebab = block.name.toLowerCase().replace(/\s+/g, '-');
-        const blockNameSingle = block.name.toLowerCase().replace(/\s.*/, ''); // Just first word
-
+      const isBlock = data.blockTypes.some((block: TypeRow) => {
+        const name = block.name.toLowerCase();
         return (
-          blockNameSnake === blockSlug ||
-          blockNameKebab === blockSlug.replace(/_/g, '-') ||
-          blockNameSingle === blockSlug ||
-          blockSlug === blockNameSingle
+          name.replace(/\s+/g, '_') === blockSlug ||
+          name.replace(/\s+/g, '-') === blockSlug.replace(/_/g, '-') ||
+          name.replace(/\s.*/, '') === blockSlug
         );
       });
-
-      if (isActualBlock) {
-        return 'Block';
-      } else {
-        // This is a block data table - extract the parent block name
-        const parts = tableName.split('_');
-        if (parts.length > 2) {
-          const blockName = parts[1].charAt(0).toUpperCase() + parts[1].slice(1);
-          return `${blockName} Data`;
-        }
-        return 'Block Data';
-      }
+      if (isBlock) return { type: m.settings_db_badge_block(), kind: 'block' };
+      const parts = tableName.split('_');
+      return {
+        type: m.settings_db_type_data({
+          name: parts.length > 2 ? capitalize(parts[1]) : m.settings_db_badge_block()
+        }),
+        kind: 'blockData'
+      };
     }
-    return 'System';
+    return { type: m.settings_db_type_system(), kind: 'system' };
   }
 </script>
 
@@ -199,296 +216,92 @@
   <title>{m.settings_db_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
-  <Header title={m.settings_db_page_title()} description={m.settings_db_description()} />
+{#snippet section(title: string, description: string, items: ContentType[])}
+  {#if items.length > 0}
+    <SettingsSection {title} {description}>
+      <DataTable {items} columns={typeColumns} onRowClick={(item) => (selected = item)}>
+        {#snippet cellRenderer(item: ContentType, column: { key: string })}
+          {#if column.key === 'name'}
+            <span class="flex items-baseline gap-2">
+              <span class="truncate font-medium">{item.name}</span>
+              <span class="text-muted-foreground truncate font-mono text-xs">{item.slug}</span>
+            </span>
+          {:else if column.key === 'type'}
+            <Badge variant="secondary" class={tone[item.kind]}>{item.type}</Badge>
+          {:else if column.key === 'description'}
+            <span class="text-muted-foreground block truncate text-sm" title={item.description}>
+              {item.description}
+            </span>
+          {/if}
+        {/snippet}
+      </DataTable>
+    </SettingsSection>
+  {/if}
+{/snippet}
 
-  <div class="flex flex-col gap-6">
-    <!-- Summary Statistics -->
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <Card>
-        <CardContent class="p-4">
-          <div class="flex items-center gap-4">
-            <Database class="h-6 w-6 text-blue-600" />
-            <div>
-              <p class="text-muted-foreground text-sm font-medium">
-                {m.settings_db_stat_collections()}
-              </p>
-              <p class="text-2xl font-bold">{data.collectionTypes.length}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent class="p-4">
-          <div class="flex items-center gap-4">
-            <Globe class="h-6 w-6 text-green-600" />
-            <div>
-              <p class="text-muted-foreground text-sm font-medium">
-                {m.settings_db_stat_globals()}
-              </p>
-              <p class="text-2xl font-bold">{data.globalTypes.length}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent class="p-4">
-          <div class="flex items-center gap-4">
-            <FileJson class="h-6 w-6 text-purple-600" />
-            <div>
-              <p class="text-muted-foreground text-sm font-medium">{m.settings_db_stat_blocks()}</p>
-              <p class="text-2xl font-bold">{data.blockTypes.length}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent class="p-4">
-          <div class="flex items-center gap-4">
-            <TableIcon class="h-6 w-6 text-gray-600" />
-            <div>
-              <p class="text-muted-foreground text-sm font-medium">{m.settings_db_stat_tables()}</p>
-              <p class="text-2xl font-bold">{data.tables.length}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+<Header title={m.settings_nav_database_label()} description={m.settings_db_description()} />
 
-    {#if data.collectionTypes.length > 0}
-      <Card>
-        <CardHeader>
-          <CardTitle class="flex items-center gap-2">
-            <Database class="h-5 w-5" />
-            {m.settings_db_stat_collections()}
-          </CardTitle>
-          <CardDescription>{m.settings_db_collections_description()}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div class="space-y-3">
-            {#each data.collectionTypes as collection (collection.slug)}
-              <Collapsible.Root>
-                <Collapsible.Trigger class="w-full">
-                  <div
-                    class="bg-surface hover:bg-surface/80 flex items-center justify-between rounded-lg px-4 py-3"
-                  >
-                    <div class="flex items-center gap-3">
-                      <span class="font-medium">{collection.name_plural}</span>
-                      <Badge
-                        variant="secondary"
-                        class="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                      >
-                        {m.settings_db_badge_collection()}
-                      </Badge>
-                      {#if collection.description}
-                        <span class="text-muted-foreground text-sm">{collection.description}</span>
-                      {/if}
-                    </div>
-                    <ChevronDown class="h-4 w-4" />
-                  </div>
-                </Collapsible.Trigger>
-                <Collapsible.Content>
-                  <div class="bg-surface/50 mt-2 rounded-lg">
-                    <div class="sugar-high-wrapper p-4">
-                      {@html formattedSchemas[collection.id]}
-                    </div>
-                  </div>
-                </Collapsible.Content>
-              </Collapsible.Root>
-            {/each}
-          </div>
-        </CardContent>
-      </Card>
-    {/if}
+<div class="flex flex-col gap-8">
+  <p class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+    {#each stats as stat (stat.label)}
+      <span class="flex items-center gap-1.5">
+        <stat.icon class={['size-4', stat.color]} />
+        <span class="font-semibold tabular-nums">{stat.count}</span>
+        <span class="text-muted-foreground">{stat.label}</span>
+      </span>
+    {/each}
+  </p>
 
-    {#if data.globalTypes.length > 0}
-      <Card>
-        <CardHeader>
-          <CardTitle class="flex items-center gap-2">
-            <Globe class="h-5 w-5" />
-            {m.settings_db_stat_globals()}
-          </CardTitle>
-          <CardDescription>{m.settings_db_globals_description()}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div class="space-y-3">
-            {#each data.globalTypes as global (global.slug)}
-              <Collapsible.Root>
-                <Collapsible.Trigger class="w-full">
-                  <div
-                    class="bg-surface hover:bg-surface/80 flex items-center justify-between rounded-lg px-4 py-3"
-                  >
-                    <div class="flex items-center gap-3">
-                      <span class="font-medium">{global.name_plural}</span>
-                      <Badge
-                        variant="secondary"
-                        class="bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200"
-                      >
-                        {getGlobalType(global)}
-                      </Badge>
-                      {#if global.description}
-                        <span class="text-muted-foreground text-sm">{global.description}</span>
-                      {/if}
-                    </div>
-                    <ChevronDown class="h-4 w-4" />
-                  </div>
-                </Collapsible.Trigger>
-                <Collapsible.Content>
-                  <div class="bg-surface/50 mt-2 rounded-lg">
-                    <div class="sugar-high-wrapper p-4">
-                      {@html formattedSchemas[global.id]}
-                    </div>
-                  </div>
-                </Collapsible.Content>
-              </Collapsible.Root>
-            {/each}
-          </div>
-        </CardContent>
-      </Card>
-    {/if}
+  {@render section(
+    m.settings_db_stat_collections(),
+    m.settings_db_collections_description(),
+    collections
+  )}
+  {@render section(m.settings_db_stat_globals(), m.settings_db_globals_description(), globals)}
+  {@render section(m.settings_db_stat_blocks(), m.settings_db_blocks_description(), blocks)}
 
-    {#if data.blockTypes.length > 0}
-      <Card>
-        <CardHeader>
-          <CardTitle class="flex items-center gap-2">
-            <FileJson class="h-5 w-5" />
-            {m.settings_db_stat_blocks()}
-          </CardTitle>
-          <CardDescription>{m.settings_db_blocks_description()}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div class="space-y-3">
-            {#each data.blockTypes as block (block.name)}
-              <Collapsible.Root>
-                <Collapsible.Trigger class="w-full">
-                  <div
-                    class="bg-surface hover:bg-surface/80 flex items-center justify-between rounded-lg px-4 py-3"
-                  >
-                    <div class="flex items-center gap-3">
-                      <span class="font-medium">{block.name}</span>
-                      <Badge
-                        variant="secondary"
-                        class="bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
-                      >
-                        {m.settings_db_badge_block()}
-                      </Badge>
-                    </div>
-                    <ChevronDown class="h-4 w-4" />
-                  </div>
-                </Collapsible.Trigger>
-                <Collapsible.Content>
-                  <div class="bg-surface/50 mt-2 rounded-lg">
-                    <div class="sugar-high-wrapper p-4">
-                      {@html formattedSchemas[block.id]}
-                    </div>
-                  </div>
-                </Collapsible.Content>
-              </Collapsible.Root>
-            {/each}
-          </div>
-        </CardContent>
-      </Card>
-    {/if}
-
-    {#if data.tables.length > 0}
-      <Card>
-        <CardHeader>
-          <CardTitle class="flex items-center gap-2">
-            <TableIcon class="h-5 w-5" />
-            {m.settings_db_table_count_title({ count: data.tables.length })}
-          </CardTitle>
-          <CardDescription>{m.settings_db_tables_description()}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{m.settings_db_col_name()}</TableHead>
-                <TableHead>{m.settings_db_col_type()}</TableHead>
-                <TableHead>{m.settings_db_col_rows()}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {@const metaTables = data.tables.filter(
-                (table: any) => getTableType(table.name) === 'Meta'
-              )}
-              {@const otherTables = data.tables.filter(
-                (table: any) => getTableType(table.name) !== 'Meta'
-              )}
-              {@const sortedTables = [...otherTables, ...metaTables]}
-
-              {#each sortedTables as table (table.name)}
-                {@const tableType = getTableType(table.name)}
-                <TableRow>
-                  <TableCell class="font-medium">{table.name}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="secondary"
-                      class={tableType === 'Collection'
-                        ? 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
-                        : tableType === 'Global'
-                          ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200'
-                          : tableType === 'Block'
-                            ? 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200'
-                            : tableType.endsWith(' Data') && table.name.startsWith('block_')
-                              ? 'border-purple-200 bg-transparent text-purple-600 dark:border-purple-800 dark:text-purple-400'
-                              : tableType.endsWith(' Data') && table.name.startsWith('global_')
-                                ? 'border-cyan-200 bg-transparent text-cyan-600 dark:border-cyan-800 dark:text-cyan-400'
-                                : tableType === 'Junction'
-                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
-                                  : tableType === 'Meta'
-                                    ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200'
-                                    : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'}
-                      >{tableType}</Badge
-                    >
-                  </TableCell>
-                  <TableCell>{table.rowCount}</TableCell>
-                </TableRow>
-              {/each}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    {/if}
-  </div>
+  {#if tables.length > 0}
+    <SettingsSection
+      title={m.settings_db_table_count_title({ count: tables.length })}
+      description={m.settings_db_tables_description()}
+    >
+      <DataTable items={tables} columns={tableColumns} dense>
+        {#snippet cellRenderer(table: (typeof tables)[number], column: { key: string })}
+          {#if column.key === 'name'}
+            <span class="font-mono text-sm">{table.name}</span>
+          {:else if column.key === 'type'}
+            <Badge variant="secondary" class={tone[table.kind]}>{table.type}</Badge>
+          {:else if column.key === 'rowCount'}
+            <span class="text-sm tabular-nums">{table.rowCount}</span>
+          {/if}
+        {/snippet}
+      </DataTable>
+    </SettingsSection>
+  {/if}
 </div>
 
-<style>
-  /* Sugar High syntax highlighting - Default (light) theme - Catppuccin Latte colors */
-  .sugar-high-wrapper {
-    --sh-sign: #dc8a78; /* Rosewater - for brackets, commas */
-    --sh-string: #40a02b; /* Green - for string values */
-    --sh-keyword: #8839ef; /* Mauve - for keywords */
-    --sh-class: #fe640b; /* Orange - for numbers */
-    --sh-identifier: #7c7f93; /* Subtext1 - for identifiers */
-    --sh-comment: #9ca0b0; /* Subtext0 - for comments */
-    --sh-jsxliterals: #40a02b; /* Green - for JSX literals */
-    --sh-property: #1e66f5; /* Blue - for property names */
-    --sh-entity: #8839ef; /* Mauve - for entities */
-    --sh-break: transparent;
-    --sh-space: transparent;
-  }
-
-  /* Dark theme - Catppuccin Macchiato colors */
-  :global(.dark) .sugar-high-wrapper {
-    --sh-sign: #f4dbd6; /* Rosewater - for brackets, commas */
-    --sh-string: #a6da95; /* Green - for string values */
-    --sh-keyword: #c6a0f6; /* Mauve - for keywords */
-    --sh-class: #f5a97f; /* Peach - for numbers */
-    --sh-identifier: #b8c0e0; /* Subtext1 - for identifiers */
-    --sh-comment: #a5adcb; /* Subtext0 - for comments */
-    --sh-jsxliterals: #a6da95; /* Green - for JSX literals */
-    --sh-property: #8aadf4; /* Blue - for property names */
-    --sh-entity: #c6a0f6; /* Mauve - for entities */
-  }
-
-  :global(.prose pre) {
-    background: transparent !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  :global(.prose code) {
-    background: transparent !important;
-    padding: 0 !important;
-  }
-</style>
+<Dialog.Root
+  open={selected !== null}
+  onOpenChange={(open) => {
+    if (!open) selected = null;
+  }}
+>
+  <Dialog.Content class="sm:max-w-3xl">
+    {#if selected}
+      <Dialog.Header>
+        <Dialog.Title>{selected.name}</Dialog.Title>
+        <Dialog.Description>{selected.type} · {selected.slug}</Dialog.Description>
+      </Dialog.Header>
+      <div class="max-h-[60vh] min-h-24 overflow-auto rounded-md border p-3 text-xs">
+        {#await schemaHtml(selected.schema)}
+          <WakeLoader label={m.common_loading()} />
+        {:then html}
+          {@html html}
+        {/await}
+      </div>
+      <Dialog.Footer>
+        <Button variant="outline" onclick={() => (selected = null)}>{m.common_close()}</Button>
+      </Dialog.Footer>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>

@@ -15,6 +15,7 @@ import { generateUUID } from 'sailorcms/core/utils/common';
 import { ImageProcessor } from 'sailorcms/core/services/image.server';
 import { ImageEditService } from 'sailorcms/core/services/image-edit.server';
 import { parsePreviousCopies } from 'sailorcms/core/files/image-edits';
+import { fileUses, usedFileIds } from 'sailorcms/core/files/file-usage.server';
 
 /**
  * Delete files
@@ -959,3 +960,83 @@ export const getAuthor = query('unchecked', async ({ userId }: { userId: string 
     return { success: true, name: null };
   }
 });
+
+/** The items and globals a file is used in, for the media library's details. */
+export const getFileUses = query('unchecked', async ({ fileId }: { fileId: string }) => {
+  const { locals } = getRequestEvent();
+  if (!fileId || !(await locals.security.hasPermission('read', 'files'))) return [];
+  return fileUses(fileId);
+});
+
+/** How many files aren't used anywhere, for the media library's filters. */
+export const countUnusedFiles = query(async () => {
+  const { locals } = getRequestEvent();
+  if (!(await locals.security.hasPermission('read', 'files'))) return 0;
+  const live = await db.select({ id: filesTable.id }).from(filesTable).where(liveOnly(filesTable));
+  const used = await usedFileIds(live.map((row: { id: string }) => row.id));
+  return live.length - used.size;
+});
+
+/**
+ * Swap a file's contents for a new upload, keeping its id, so every place using it shows
+ * the new one. The old copy stays stored, so links already copied out keep working.
+ */
+export const replaceFile = command(
+  'unchecked',
+  async ({
+    fileId,
+    file: fileData
+  }: {
+    fileId: string;
+    file: { name: string; type: string; size: number; lastModified: number; data: Uint8Array };
+  }) => {
+    const { locals } = getRequestEvent();
+    if (!(await locals.security.hasPermission('update', 'files'))) {
+      return { success: false, error: 'You do not have permission to update files' };
+    }
+    const [row] = await db.select().from(filesTable).where(eq(filesTable.id, fileId)).limit(1);
+    if (!row) return { success: false, error: 'File not found' };
+
+    try {
+      const file = reconstructFile(fileData);
+      const settings = await getSettings();
+      const validationError = validateFileUtil(file, {
+        maxSize: parseFileSize(settings.storage.upload.maxFileSize),
+        accept: settings.storage.upload.allowedTypes.join(',')
+      });
+      if (validationError) return { success: false, error: validationError };
+
+      const storageProvider = await StorageProviderFactory.getProvider();
+      const stored = await storageProvider.uploadFile(file);
+      const kept = [
+        ...parsePreviousCopies(row.previous_copies),
+        { path: row.path, url: row.url },
+        ...(row.original_path && row.original_url
+          ? [{ path: row.original_path, url: row.original_url }]
+          : [])
+      ];
+
+      await db
+        .update(filesTable)
+        .set({
+          mime_type: file.type,
+          size: file.size,
+          path: stored.path,
+          url: stored.url,
+          hash: await computeFileHash(file),
+          edits: null,
+          original_path: null,
+          original_url: null,
+          previous_copies: JSON.stringify(kept),
+          updated_at: new Date()
+        })
+        .where(eq(filesTable.id, fileId));
+      return { success: true };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to replace file'
+      };
+    }
+  }
+);

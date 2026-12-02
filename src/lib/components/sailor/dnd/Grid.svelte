@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DropMarker from './DropMarker.svelte';
   let {
     items,
     onItemsChange,
@@ -169,7 +170,7 @@
     {#each items as item, index (item.id)}
       <div
         class="relative transition-all duration-200"
-        class:opacity-50={draggedIndex === index}
+        class:opacity-40={draggedIndex === index}
         class:scale-95={draggedIndex !== -1 && index !== draggedIndex}
         animate:gridFlip={{ duration: 300 }}
       >
@@ -198,11 +199,7 @@
                the vertical list's horizontal mode. Filling the whole tile said
                only "this one", which is the one thing that was never in
                question. -->
-          <div
-            class="bg-primary absolute top-0 bottom-0 z-30 w-1 rounded-full transition-all duration-150"
-            class:-left-2={dropPosition === 'before'}
-            class:-right-2={dropPosition === 'after'}
-          ></div>
+          <DropMarker vertical class={dropPosition === 'before' ? '-left-2' : '-right-2'} />
         {/if}
 
         {@render children({

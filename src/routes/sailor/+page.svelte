@@ -1,79 +1,168 @@
 <script lang="ts">
-  import ChartRecentActivity from 'sailorcms/components/sailor/dashboard/RecentActivity.svelte';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import Plus from '@lucide/svelte/icons/plus';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Upload from '@lucide/svelte/icons/upload';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import PencilLine from '@lucide/svelte/icons/pencil-line';
+  import ImageOff from '@lucide/svelte/icons/image-off';
+  import Languages from '@lucide/svelte/icons/languages';
+  import { Button } from 'sailorcms/components/ui/button/index.js';
+  import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
+  import Header from 'sailorcms/components/sailor/Header.svelte';
+  import HeaderActionButton from 'sailorcms/components/sailor/HeaderActionButton.svelte';
+  import NeedsYou, { type Need } from 'sailorcms/components/sailor/dashboard/NeedsYou.svelte';
+  import PickUp from 'sailorcms/components/sailor/dashboard/PickUp.svelte';
+  import Logbook from 'sailorcms/components/sailor/dashboard/Logbook.svelte';
   import ContentOverview from 'sailorcms/components/sailor/dashboard/ContentOverview.svelte';
   import RecentMedia from 'sailorcms/components/sailor/dashboard/RecentMedia.svelte';
-  import RecentUsers from 'sailorcms/components/sailor/dashboard/RecentUsers.svelte';
-  import { ExternalLink } from '@lucide/svelte';
+  import { getLucideIcon } from 'sailorcms/core/ui/lucide-icon';
+  import { generateUUID } from 'sailorcms/core/utils/common';
+  import { timeAgo } from 'sailorcms/utils/ui/datetime';
+  import { getUserLocale } from 'sailorcms/core/ui/user-locale';
+  import type { AdminAlert } from 'sailorcms/core/admin/alerts';
+  import type { DashboardData } from 'sailorcms/remote/dashboard.remote';
   import { m } from '$sailor/i18n';
 
-  interface DashboardData {
-    stats: { collections: number; globals: number; users: number; files: number };
-    recentFiles: any[];
-    recentUsers: any[];
-    recentActivity: any[];
-    siteInfo: { name?: string; url?: string; description?: string };
-  }
-
   let { data } = $props();
-  let dashboardData = $derived(
-    (data.dashboard as DashboardData) || {
-      stats: { collections: 0, globals: 0, users: 0, files: 0 },
-      recentFiles: [],
-      recentUsers: [],
-      recentActivity: [],
-      siteInfo: {}
-    }
+
+  const dash = $derived(data.dashboard as DashboardData);
+  const locale = getUserLocale();
+
+  const greeting = $derived.by(() => {
+    const name = dash.me?.name.split(/\s+/)[0] ?? '';
+    const hour = new Date().getHours();
+    if (!name) return dash.siteInfo.name || m.dashboard_page_title();
+    if (hour < 12) return m.dashboard_greeting_morning({ name });
+    if (hour < 18) return m.dashboard_greeting_afternoon({ name });
+    return m.dashboard_greeting_evening({ name });
+  });
+
+  const today = new Date().toLocaleDateString(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long'
+  });
+
+  // Admin alerts, your drafts, items not in every language, then images missing alt text:
+  // problems before reminders
+  const needs = $derived<Need[]>([
+    ...((page.data.navData?.alerts ?? []) as AdminAlert[]).map((alert) => ({
+      key: `alert-${alert.id}`,
+      icon: TriangleAlert,
+      urgent: true,
+      title: alert.title,
+      detail: alert.description,
+      action: m.dashboard_open(),
+      href: alert.href ?? '/sailor/settings'
+    })),
+    ...dash.myDrafts.map((item) => ({
+      key: `draft-${item.href}-${item.id}`,
+      icon: PencilLine,
+      title: item.title,
+      detail: m.dashboard_needs_draft({
+        type: item.typeLabel,
+        time: timeAgo(item.updatedAt, locale)
+      }),
+      action: m.dashboard_open_draft(),
+      href: item.href
+    })),
+    ...dash.content
+      .filter((item) => item.untranslated)
+      .map((item) => ({
+        key: `untranslated-${item.slug}`,
+        icon: Languages,
+        title: m.dashboard_needs_untranslated_title({
+          count: item.untranslated,
+          type: item.label.toLowerCase()
+        }),
+        detail: m.dashboard_needs_untranslated_detail(),
+        action: m.dashboard_needs_untranslated_action(),
+        href: `${item.href}?view=untranslated`
+      })),
+    ...(dash.files.missingAlt
+      ? [
+          {
+            key: 'missing-alt',
+            icon: ImageOff,
+            title: m.dashboard_needs_alt_title({ count: dash.files.missingAlt }),
+            detail: m.dashboard_needs_alt_detail(),
+            action: m.dashboard_needs_alt_action(),
+            href: '/sailor/media'
+          }
+        ]
+      : [])
+  ]);
+
+  const globals = $derived(
+    ((page.data.navData?.globals ?? []) as { slug: string; name_plural: string }[]).map((g) => ({
+      name: g.name_plural,
+      href: `/sailor/globals/${g.slug}`
+    }))
   );
+  const canViewFiles = $derived(!!page.data.navData?.canViewFiles);
 </script>
 
 <svelte:head>
   <title>{m.dashboard_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto space-y-8 px-6">
-  <div class="space-y-6">
-    <!-- Personalized Header -->
-    <div class="flex items-center justify-between">
-      <div>
-        <div class="flex items-center gap-3">
-          <h1 class="text-3xl font-bold tracking-tight">
-            {dashboardData.siteInfo.name || m.dashboard_page_title()}
-          </h1>
-          {#if dashboardData.siteInfo.url}
-            <a
-              href={dashboardData.siteInfo.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-muted-foreground hover:text-primary transition-colors"
-              title={m.dashboard_visit_site({ url: dashboardData.siteInfo.url })}
-            >
-              <ExternalLink class="h-5 w-5" />
-            </a>
-          {/if}
-        </div>
-        <p class="text-muted-foreground">
-          {dashboardData.siteInfo.description || m.dashboard_fallback_description()}
-        </p>
-      </div>
+<div class="container mx-auto px-6">
+  <Header title={greeting} tall>
+    {#snippet eyebrow()}
+      <p class="text-muted-foreground text-sm first-letter:uppercase">
+        {today}{#if dash.siteInfo.name}, {dash.siteInfo.name}{/if}
+      </p>
+    {/snippet}
+    {#snippet actions()}
+      {#if dash.siteInfo.url}
+        <!-- An icon like the header's other page buttons; the address shows on hover -->
+        <HeaderActionButton
+          icon={ExternalLink}
+          href={dash.siteInfo.url}
+          title={m.dashboard_visit_site({ url: dash.siteInfo.url.replace(/^https?:\/\//, '') })}
+        />
+      {/if}
+      {#if dash.content.length || canViewFiles}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button size="lg" class="px-4 font-semibold" {...props}>
+                <Plus />{m.header_add_button()}<ChevronDown class="size-3.5" />
+              </Button>
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" class="w-56">
+            {#each dash.content as item (item.slug)}
+              {@const Icon = getLucideIcon(item.icon) ?? FileText}
+              <DropdownMenu.Item onSelect={() => goto(`${item.href}/${generateUUID()}`)}>
+                <Icon />{item.label}
+              </DropdownMenu.Item>
+            {/each}
+            {#if canViewFiles}
+              {#if dash.content.length}<DropdownMenu.Separator />{/if}
+              <DropdownMenu.Item onSelect={() => goto('/sailor/media')}>
+                <Upload />{m.dashboard_upload_files()}
+              </DropdownMenu.Item>
+            {/if}
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+      {/if}
+    {/snippet}
+  </Header>
+
+  <div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="flex min-w-0 flex-col gap-8">
+      <NeedsYou {needs} />
+      <PickUp items={dash.myRecent} />
+      <Logbook items={dash.activity} meId={dash.me?.id} />
     </div>
-
-    <!-- Stats Overview -->
-    <ContentOverview stats={dashboardData.stats} />
-
-    <!-- Dashboard Widgets Grid -->
-    <div class="grid gap-6 lg:grid-cols-[2fr_1fr]">
-      <!-- Left Column - Recent Content -->
-      <div class="space-y-6">
-        <ChartRecentActivity data={dashboardData.recentActivity} />
-        <RecentMedia files={dashboardData.recentFiles} />
-      </div>
-
-      <!-- Right Column - Users (if user has permission) -->
-      <div>
-        {#if dashboardData.recentUsers.length > 0}
-          <RecentUsers users={dashboardData.recentUsers} />
-        {/if}
-      </div>
-    </div>
+    <aside class="flex flex-col gap-8">
+      <ContentOverview content={dash.content} {globals} files={canViewFiles ? dash.files : null} />
+      {#if canViewFiles}<RecentMedia files={dash.files.recent as any} />{/if}
+    </aside>
   </div>
 </div>

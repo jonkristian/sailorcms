@@ -1,91 +1,70 @@
 <script lang="ts">
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Label } from 'sailorcms/components/ui/label/index.js';
-  import { Input } from 'sailorcms/components/ui/input/index.js';
-  import LocaleField from 'sailorcms/components/sailor/fields/LocaleField.svelte';
-  import { Textarea } from 'sailorcms/components/ui/textarea/index.js';
-  import { Save, RotateCcw } from '@lucide/svelte';
-  import { toast } from 'sailorcms/core/ui/toast';
-  import { m } from '$sailor/i18n';
+  import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
-  import type { PageData } from './$types';
-  import * as Card from 'sailorcms/components/ui/card/index.js';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import { m } from '$sailor/i18n';
+  import { Button } from 'sailorcms/components/ui/button/index.js';
+  import { Input } from 'sailorcms/components/ui/input/index.js';
+  import { Textarea } from 'sailorcms/components/ui/textarea/index.js';
+  import { Switch } from 'sailorcms/components/ui/switch/index.js';
   import Header from 'sailorcms/components/sailor/Header.svelte';
+  import LocaleField from 'sailorcms/components/sailor/fields/LocaleField.svelte';
+  import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
+  import SettingRow from 'sailorcms/components/sailor/settings/SettingRow.svelte';
+  import SaveBar from 'sailorcms/components/sailor/settings/SaveBar.svelte';
+  import { postAction } from 'sailorcms/components/sailor/settings/post-action';
+  import { toast } from 'sailorcms/core/ui/toast';
+  import type { PageData } from './$types';
 
   const { data }: { data: PageData } = $props();
 
-  let submitting = $state(false);
+  type Values = PageData['settings'];
+  let saved = $state<Values>(untrack(() => ({ ...data.settings })));
+  let values = $state<Values>(untrack(() => ({ ...data.settings })));
+  const dirty = $derived(
+    (Object.keys(values) as (keyof Values)[]).some((key) => values[key] !== saved[key])
+  );
+  const readonly = $derived(!data.permissions.canUpdate);
+
+  let saving = $state(false);
   let purging = $state(false);
-  let formData = $state({
-    // svelte-ignore state_referenced_locally
-    siteName: data.settings.siteName,
-    // svelte-ignore state_referenced_locally
-    siteUrl: data.settings.siteUrl,
-    // svelte-ignore state_referenced_locally
-    siteDescription: data.settings.siteDescription,
-    // svelte-ignore state_referenced_locally
-    siteLang: data.settings.siteLang,
-    // svelte-ignore state_referenced_locally
-    allowRegistration: data.settings.allowRegistration
-  });
 
-  async function handleSubmit(event: Event) {
-    event.preventDefault();
-    submitting = true;
-
+  async function save() {
+    saving = true;
     try {
-      // Create FormData from reactive state, not from form elements
-      const form = new FormData();
-      form.append('siteName', formData.siteName);
-      form.append('siteUrl', formData.siteUrl);
-      form.append('siteDescription', formData.siteDescription);
-      form.append('siteLang', formData.siteLang);
-      if (formData.allowRegistration) {
-        form.append('allowRegistration', 'on');
-      }
-
-      const response = await fetch('?/save', {
-        method: 'POST',
-        body: form
+      const result = await postAction('save', {
+        siteName: values.siteName,
+        siteUrl: values.siteUrl,
+        siteDescription: values.siteDescription,
+        siteLang: values.siteLang ?? '',
+        ...(values.allowRegistration ? { allowRegistration: 'on' } : {})
       });
-      const result = await response.json();
-
-      if (result.type === 'failure') {
-        const errorMessage = result.data?.error || m.toast_save_site_settings_failed();
-        toast.error(errorMessage);
-      } else {
-        toast.success(result.message || m.toast_site_settings_saved());
+      if (result.ok) {
+        saved = { ...values };
+        toast.success(m.toast_site_settings_saved());
         await refreshAll();
+      } else {
+        toast.error(result.error || m.toast_save_site_settings_failed());
       }
-    } catch (error) {
+    } catch {
       toast.error(m.toast_save_site_settings_failed());
     } finally {
-      submitting = false;
+      saving = false;
     }
   }
 
-  async function handlePurge() {
-    if (!confirm(m.settings_purge_confirm())) {
-      return;
-    }
-
+  async function purge() {
+    if (!confirm(m.settings_purge_confirm())) return;
     purging = true;
     try {
-      const response = await fetch('?/purge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      });
-
-      const result = await response.json();
-
-      if (result.type === 'success') {
-        toast.success(result.data?.message || m.toast_settings_purged());
+      const result = await postAction('purge');
+      if (result.ok) {
+        toast.success(m.toast_settings_purged());
         await refreshAll();
       } else {
-        toast.error(result.data?.error || m.toast_purge_settings_failed());
+        toast.error(m.toast_purge_settings_failed());
       }
-    } catch (error) {
-      console.error('Purge error:', error);
+    } catch {
       toast.error(m.toast_purge_settings_failed());
     } finally {
       purging = false;
@@ -97,120 +76,71 @@
   <title>{m.settings_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
-  <Header title={m.settings_page_title()} description={m.settings_page_description()} />
+<Header title={m.settings_nav_settings_label()} description={m.settings_page_description()} />
 
-  <form onsubmit={handleSubmit}>
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>{m.settings_basic_info_title()}</Card.Title>
-        <Card.Description>{m.settings_basic_info_description()}</Card.Description>
-      </Card.Header>
-      <Card.Content class="space-y-6">
-        <!-- Site Name -->
-        <div class="space-y-2">
-          <Label for="siteName">{m.settings_field_site_name()}</Label>
-          <Input id="siteName" name="siteName" bind:value={formData.siteName} required />
-          <p class="text-muted-foreground text-xs">
-            {m.settings_field_site_name_help()}
-          </p>
-        </div>
+<div class="flex flex-col gap-8">
+  <SettingsCard>
+    <SettingRow
+      id="siteName"
+      label={m.settings_field_site_name()}
+      hint={m.settings_field_site_name_help()}
+    >
+      <Input id="siteName" bind:value={values.siteName} required disabled={readonly} />
+    </SettingRow>
+    <SettingRow
+      id="siteUrl"
+      label={m.settings_field_site_url()}
+      hint={m.settings_field_site_url_help()}
+    >
+      <Input id="siteUrl" type="url" bind:value={values.siteUrl} disabled={readonly} />
+    </SettingRow>
+    <SettingRow
+      id="siteDescription"
+      label={m.settings_field_site_description()}
+      hint={m.settings_field_site_description_help()}
+    >
+      <Textarea
+        id="siteDescription"
+        bind:value={values.siteDescription}
+        rows={3}
+        disabled={readonly}
+      />
+    </SettingRow>
+    <SettingRow
+      id="siteLang"
+      label={m.settings_field_site_lang()}
+      hint={m.settings_field_site_lang_help()}
+    >
+      <LocaleField
+        id="siteLang"
+        value={values.siteLang}
+        onChange={(next) => (values.siteLang = next)}
+        contentLocales={data.contentLocales ?? []}
+      />
+    </SettingRow>
+    <SettingRow
+      id="allowRegistration"
+      label={m.settings_field_user_registration()}
+      hint={m.settings_user_registration_help()}
+    >
+      <Switch id="allowRegistration" bind:checked={values.allowRegistration} disabled={readonly} />
+    </SettingRow>
+  </SettingsCard>
 
-        <!-- Site URL -->
-        <div class="space-y-2">
-          <Label for="siteUrl">{m.settings_field_site_url()}</Label>
-          <Input id="siteUrl" name="siteUrl" bind:value={formData.siteUrl} type="url" />
-          <p class="text-muted-foreground text-xs">
-            {m.settings_field_site_url_help()}
-          </p>
-        </div>
-
-        <!-- Site Description -->
-        <div class="space-y-2">
-          <Label for="siteDescription">{m.settings_field_site_description()}</Label>
-          <Textarea
-            id="siteDescription"
-            name="siteDescription"
-            bind:value={formData.siteDescription}
-            rows={3}
-          />
-          <p class="text-muted-foreground text-xs">
-            {m.settings_field_site_description_help()}
-          </p>
-        </div>
-
-        <!-- Site Language -->
-        <div class="space-y-2">
-          <Label for="siteLang">{m.settings_field_site_lang()}</Label>
-          <LocaleField
-            id="siteLang"
-            bind:value={formData.siteLang}
-            onChange={(next) => (formData.siteLang = next)}
-            contentLocales={data.contentLocales ?? []}
-          />
-          <input type="hidden" name="siteLang" value={formData.siteLang ?? ''} />
-          <p class="text-muted-foreground text-xs">
-            {m.settings_field_site_lang_help()}
-          </p>
-        </div>
-
-        <!-- User Registration -->
-        <div class="space-y-2">
-          <Label for="allowRegistration">{m.settings_field_user_registration()}</Label>
-          <div class="flex items-center space-x-3">
-            <input
-              id="allowRegistration"
-              name="allowRegistration"
-              type="checkbox"
-              bind:checked={formData.allowRegistration}
-              class="border-input focus:ring-ring h-4 w-4 rounded border focus:ring-2"
-            />
-            <div class="space-y-1">
-              <p class="text-sm font-medium">{m.settings_user_registration_label()}</p>
-              <p class="text-muted-foreground text-xs">
-                {m.settings_user_registration_help()}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Save Button -->
-        <div class="flex items-center justify-end border-t pt-6">
-          <Button type="submit" disabled={submitting} class="flex items-center gap-2">
-            <Save class="h-4 w-4" />
-            {submitting ? m.settings_saving() : m.settings_save_button()}
-          </Button>
-        </div>
-      </Card.Content>
-    </Card.Root>
-  </form>
-
-  <!-- Settings Management -->
-  <Card.Root class="mt-6">
-    <Card.Header>
-      <Card.Title class="text-lg">{m.settings_management_title()}</Card.Title>
-      <Card.Description>{m.settings_management_description()}</Card.Description>
-    </Card.Header>
-    <Card.Content>
-      <div class="space-y-4">
-        <div class="flex items-center justify-between rounded-lg border p-4">
-          <div>
-            <h4 class="font-medium">{m.settings_purge_title()}</h4>
-            <p class="text-muted-foreground text-sm">
-              {m.settings_purge_description()}
-            </p>
-          </div>
-          <Button
-            variant="destructive"
-            onclick={handlePurge}
-            disabled={purging}
-            class="flex items-center gap-2"
-          >
-            <RotateCcw class="h-4 w-4" />
-            {purging ? m.settings_purging() : m.settings_purge_button()}
-          </Button>
-        </div>
-      </div>
-    </Card.Content>
-  </Card.Root>
+  {#if !readonly}
+    <SettingsCard title={m.settings_management_title()} danger>
+      <SettingRow label={m.settings_purge_title()} hint={m.settings_purge_description()}>
+        <Button
+          variant="outline"
+          class="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive self-start"
+          onclick={purge}
+          disabled={purging}
+        >
+          <RotateCcw />{purging ? m.settings_purging() : m.settings_purge_button()}
+        </Button>
+      </SettingRow>
+    </SettingsCard>
+  {/if}
 </div>
+
+<SaveBar {dirty} {saving} onSave={save} onDiscard={() => (values = { ...saved })} />

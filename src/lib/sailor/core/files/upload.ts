@@ -1,4 +1,23 @@
-import { uploadFiles as uploadFilesRemote } from 'sailorcms/remote/files.remote.js';
+import {
+  uploadFiles as uploadFilesRemote,
+  replaceFile as replaceFileRemote
+} from 'sailorcms/remote/files.remote.js';
+
+/** A file in the form remote functions take. */
+async function serialize(file: File) {
+  return {
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    lastModified: file.lastModified,
+    data: new Uint8Array(await file.arrayBuffer())
+  };
+}
+
+/** Swap a stored file's contents for `file`, keeping its id. */
+export async function replaceFile(fileId: string, file: File) {
+  return replaceFileRemote({ fileId, file: await serialize(file) });
+}
 
 export interface UploadOptions {
   onFileProgress?: (fileName: string, progress: number) => void;
@@ -33,15 +52,7 @@ export async function uploadFiles(
 
     const chunkPromises = chunk.map(async (file) => {
       try {
-        // Convert File to serializable format for remote function
-        const arrayBuffer = await file.arrayBuffer();
-        const serializableFile = {
-          name: file.name,
-          type: file.type,
-          size: file.size,
-          lastModified: file.lastModified,
-          data: new Uint8Array(arrayBuffer)
-        };
+        const serializableFile = await serialize(file);
 
         // Show upload started
         options.onFileProgress?.(file.name, 10);

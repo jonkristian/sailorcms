@@ -1,155 +1,147 @@
 <script lang="ts">
+  import type { Component } from 'svelte';
   import { page } from '$app/state';
-  import { goto } from '$app/navigation';
-  import {
-    Database,
-    Cloud,
-    Upload,
-    Settings,
-    Users,
-    Tags,
-    Mail,
-    Search,
-    Menu
-  } from '@lucide/svelte';
+  import Globe from '@lucide/svelte/icons/globe';
+  import Shield from '@lucide/svelte/icons/shield';
+  import Tags from '@lucide/svelte/icons/tags';
+  import Search from '@lucide/svelte/icons/search';
+  import Import from '@lucide/svelte/icons/import';
+  import Mail from '@lucide/svelte/icons/mail';
+  import HardDrive from '@lucide/svelte/icons/hard-drive';
+  import Database from '@lucide/svelte/icons/database';
+  import Menu from '@lucide/svelte/icons/menu';
   import { m } from '$sailor/i18n';
   import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
+  import Header from 'sailorcms/components/sailor/Header.svelte';
+  import NestedHeaders from 'sailorcms/components/sailor/NestedHeaders.svelte';
+  import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
 
-  const { children } = $props();
+  const { data, children } = $props();
 
-  // Mobile drawer open state; each nav item closes it on click.
-  let mobileNavOpen = $state(false);
+  type Item = {
+    label: string;
+    href: string;
+    icon: Component;
+    badge?: { text: string; alert?: boolean };
+  };
 
-  // Navigation items for settings
-  const navItems = $derived([
+  // Grouped by what you're there to do; problems show as badges
+  const groups = $derived<{ label: string; items: Item[] }[]>([
     {
-      label: m.settings_nav_settings_label(),
-      href: '/sailor/settings',
-      icon: Settings,
-      description: m.settings_nav_settings_description()
+      label: m.settings_group_site(),
+      items: [{ label: m.settings_nav_settings_label(), href: '/sailor/settings', icon: Globe }]
     },
     {
-      label: m.settings_nav_roles_label(),
-      href: '/sailor/settings/roles',
-      icon: Users,
-      description: m.settings_nav_roles_description()
+      label: m.settings_group_people(),
+      items: [{ label: m.settings_nav_roles_label(), href: '/sailor/settings/roles', icon: Shield }]
     },
     {
-      label: m.settings_nav_database_label(),
-      href: '/sailor/settings/database',
-      icon: Database,
-      description: m.settings_nav_database_description()
+      label: m.settings_group_content(),
+      items: [
+        {
+          label: m.settings_nav_tags_label(),
+          href: '/sailor/settings/tags',
+          icon: Tags,
+          badge: data.nav.tags ? { text: String(data.nav.tags) } : undefined
+        },
+        { label: m.settings_nav_search_label(), href: '/sailor/settings/search', icon: Search },
+        { label: m.settings_nav_import_label(), href: '/sailor/settings/import', icon: Import }
+      ]
     },
     {
-      label: m.settings_nav_storage_label(),
-      href: '/sailor/settings/storage',
-      icon: Cloud,
-      description: m.settings_nav_storage_description()
-    },
-    {
-      label: m.settings_nav_mail_label(),
-      href: '/sailor/settings/mail',
-      icon: Mail,
-      description: m.settings_nav_mail_description()
-    },
-    {
-      label: m.settings_nav_tags_label(),
-      href: '/sailor/settings/tags',
-      icon: Tags,
-      description: m.settings_nav_tags_description()
-    },
-    {
-      label: m.settings_nav_search_label(),
-      href: '/sailor/settings/search',
-      icon: Search,
-      description: m.settings_nav_search_description()
-    },
-    {
-      label: m.settings_nav_import_label(),
-      href: '/sailor/settings/import',
-      icon: Upload,
-      description: m.settings_nav_import_description()
+      label: m.settings_group_system(),
+      items: [
+        {
+          label: m.settings_nav_mail_label(),
+          href: '/sailor/settings/mail',
+          icon: Mail,
+          badge: data.nav.failedMail
+            ? { text: m.settings_mail_failed({ count: data.nav.failedMail }), alert: true }
+            : undefined
+        },
+        {
+          label: m.settings_nav_storage_label(),
+          href: '/sailor/settings/storage',
+          icon: HardDrive
+        },
+        {
+          label: m.settings_nav_database_label(),
+          href: '/sailor/settings/database',
+          icon: Database
+        }
+      ]
     }
   ]);
 
-  // Check if current route matches nav item
-  function isActive(href: string) {
-    return page.url.pathname === href;
-  }
+  // Phones: the menu opens as a sheet, and closes on a pick
+  let mobileNavOpen = $state(false);
+  const power = $derived(isPower());
 </script>
 
-<!-- Mobile-only nav trigger. The sticky right-side nav below `md` would eat
-     30–40% of the viewport and squeeze content into ~250px on phones, so on
-     mobile we hide the sidebar and open it as a sheet from the right. -->
-<div class="flex items-center gap-2 px-6 pt-2 md:hidden">
-  <Sheet.Root bind:open={mobileNavOpen}>
-    <Sheet.Trigger>
-      {#snippet child({ props })}
-        <Button {...props} variant="outline" size="sm">
-          <Menu class="mr-2 h-4 w-4" />
-          {m.settings_nav_open_menu()}
-        </Button>
-      {/snippet}
-    </Sheet.Trigger>
-    <Sheet.Content side="right" class="w-72 p-0">
-      <Sheet.Header class="border-b px-4 py-3">
-        <Sheet.Title>{m.settings_nav_open_menu()}</Sheet.Title>
-      </Sheet.Header>
-      <div class="space-y-1 overflow-y-auto p-3">
-        {#each navItems as item (item.href)}
-          {@const active = isActive(item.href)}
-          <button
-            class="hover:bg-muted flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors {active
-              ? 'bg-muted text-foreground font-medium'
-              : 'text-muted-foreground hover:text-foreground'}"
-            onclick={() => {
-              mobileNavOpen = false;
-              goto(item.href);
-            }}
+{#snippet nav(onPick?: () => void)}
+  <nav class={['flex flex-col', power ? 'gap-4' : 'gap-6']} aria-label={m.settings_page_title()}>
+    {#each groups as group (group.label)}
+      <div class="flex flex-col gap-0.5">
+        <h2 class="text-muted-foreground px-2 pb-1 text-[13px] font-semibold">{group.label}</h2>
+        {#each group.items as item (item.href)}
+          <a
+            href={item.href}
+            onclick={onPick}
+            aria-current={page.url.pathname === item.href ? 'page' : undefined}
+            class="hover:bg-muted aria-[current=page]:bg-secondary flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium aria-[current=page]:font-semibold"
           >
-            <item.icon class="h-4 w-4 flex-shrink-0" />
-            <div class="min-w-0 flex-1">
-              <div class="text-sm {active ? 'font-medium' : ''}">{item.label}</div>
-              <div class="text-muted-foreground truncate text-xs">{item.description}</div>
-            </div>
-          </button>
+            <item.icon class="text-muted-foreground size-4 shrink-0" />
+            <span class="min-w-0 flex-1 truncate">{item.label}</span>
+            {#if item.badge}
+              <span
+                class={[
+                  'rounded-full px-1.5 text-xs font-semibold',
+                  item.badge.alert
+                    ? 'bg-destructive/10 text-destructive'
+                    : 'bg-muted text-muted-foreground'
+                ]}
+              >
+                {item.badge.text}
+              </span>
+            {/if}
+          </a>
         {/each}
       </div>
-    </Sheet.Content>
-  </Sheet.Root>
-</div>
+    {/each}
+  </nav>
+{/snippet}
 
-<div class="flex min-h-[calc(100vh-8rem)] px-6">
-  <!-- Main Content Area -->
-  <div class="flex flex-1 flex-col md:pr-6">
-    {@render children()}
+<Header title={m.settings_page_title()} contained={false} compact={power}>
+  {#snippet eyebrow()}
+    {#if data.siteName}<span class="text-muted-foreground text-sm">{data.siteName}</span>{/if}
+  {/snippet}
+  {#snippet actions()}
+    <Sheet.Root bind:open={mobileNavOpen}>
+      <Sheet.Trigger>
+        {#snippet child({ props })}
+          <Button {...props} variant="outline" size="lg" class="md:hidden">
+            <Menu />{m.settings_nav_open_menu()}
+          </Button>
+        {/snippet}
+      </Sheet.Trigger>
+      <Sheet.Content side="right" class="w-72 p-0">
+        <Sheet.Header class="border-b px-4 py-3">
+          <Sheet.Title>{m.settings_nav_open_menu()}</Sheet.Title>
+        </Sheet.Header>
+        <div class="overflow-y-auto p-3">{@render nav(() => (mobileNavOpen = false))}</div>
+      </Sheet.Content>
+    </Sheet.Root>
+  {/snippet}
+</Header>
+
+<div class={['flex px-6 pb-16', power ? 'gap-6 pt-1' : 'gap-10 pt-4']}>
+  <div
+    class="sticky top-[calc(var(--header-height)+1.5rem)] hidden w-56 shrink-0 self-start md:block"
+  >
+    {@render nav()}
   </div>
-
-  <!-- Right Sidebar Navigation — md+ only. Phones get the sheet trigger above. -->
-  <div class="hidden md:contents">
-    <div class="bg-border w-px"></div>
-
-    <div class="bg-background sticky top-16 w-70 self-start pl-6">
-      <div class="h-[calc(100vh-8rem)] overflow-y-auto pt-4">
-        <div class="space-y-2">
-          {#each navItems as item (item.href)}
-            {@const active = isActive(item.href)}
-            <button
-              class="hover:bg-muted flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors {active
-                ? 'bg-muted text-foreground font-medium'
-                : 'text-muted-foreground hover:text-foreground'}"
-              onclick={() => goto(item.href)}
-            >
-              <item.icon class="h-4 w-4 flex-shrink-0" />
-              <div class="min-w-0 flex-1">
-                <div class="text-sm {active ? 'font-medium' : ''}">{item.label}</div>
-                <div class="text-muted-foreground truncate text-xs">{item.description}</div>
-              </div>
-            </button>
-          {/each}
-        </div>
-      </div>
-    </div>
+  <div class="flex max-w-4xl min-w-0 flex-1 flex-col">
+    <NestedHeaders>{@render children()}</NestedHeaders>
   </div>
 </div>

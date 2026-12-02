@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Loader2 } from '@lucide/svelte';
+  import SailLoader from './harbour/SailLoader.svelte';
   import { m } from '$sailor/i18n';
 
   // Renders children immediately and lays a viewport-centered spinner over
@@ -46,5 +46,5 @@
   aria-hidden={ready}
   aria-live="polite"
 >
-  <Loader2 class="text-muted-foreground size-8 animate-spin" aria-label={m.overlay_loading()} />
+  <SailLoader class="text-foreground size-14" label={m.overlay_loading()} />
 </div>

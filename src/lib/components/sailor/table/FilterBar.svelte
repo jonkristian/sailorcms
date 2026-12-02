@@ -102,7 +102,7 @@
 
   <!-- Select Filters -->
   {#if config.select}
-    {#each config.select as selectConfig}
+    {#each config.select as selectConfig (selectConfig.key)}
       {@const currentValue =
         tableFilters?.selectFilters?.[selectConfig.key] ?? selectConfig.default}
       <Select.Root
@@ -119,7 +119,7 @@
           )?.label || selectConfig.label}
         </Select.Trigger>
         <Select.Content>
-          {#each selectConfig.options as option}
+          {#each selectConfig.options as option (option.value)}
             <Select.Item value={option.value}>{option.label}</Select.Item>
           {/each}
         </Select.Content>
@@ -129,7 +129,7 @@
 
   <!-- Multi-Select Filters -->
   {#if config.multiSelect}
-    {#each config.multiSelect as multiConfig}
+    {#each config.multiSelect as multiConfig (multiConfig.key)}
       <div class="flex items-center gap-2">
         <Popover.Root
           open={openComboboxes[multiConfig.key] ?? false}
@@ -137,7 +137,7 @@
         >
           <Popover.Trigger>
             <div
-              class="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 w-48 items-center justify-between rounded-md border px-3 py-2 text-sm focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1"
+              class="border-input bg-input-bg ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 w-48 items-center justify-between rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1"
               role="combobox"
               aria-controls={`${multiConfig.key}-content`}
               aria-expanded={openComboboxes[multiConfig.key]}
@@ -161,7 +161,7 @@
                 {m.filter_no_results({ label: multiConfig.label.toLowerCase() })}
               </Command.Empty>
               <Command.Group class="max-h-64 overflow-auto">
-                {#each multiConfig.options as option}
+                {#each multiConfig.options as option (option.value)}
                   <Command.Item
                     onSelect={() => toggleSelection(multiConfig.key, option.value)}
                     class="flex items-center gap-2"
@@ -182,7 +182,7 @@
         <!-- Selected tags display -->
         {#if (tableFilters?.multiSelectFilters?.[multiConfig.key]?.length ?? 0) > 0}
           <div class="flex flex-wrap gap-1">
-            {#each tableFilters?.multiSelectFilters?.[multiConfig.key] ?? [] as value}
+            {#each tableFilters?.multiSelectFilters?.[multiConfig.key] ?? [] as value (value)}
               {@const option = multiConfig.options.find(
                 (o: { label: string; value: string }) => o.value === value
               )}

@@ -1,167 +1,80 @@
 <script lang="ts">
-  import { Progress } from 'sailorcms/components/ui/progress/index.js';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { X, Upload, CheckCircle, AlertCircle } from '@lucide/svelte';
-  import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
+  import X from '@lucide/svelte/icons/x';
+  import Check from '@lucide/svelte/icons/check';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import { m } from '$sailor/i18n';
+  import WakeLoader from './harbour/WakeLoader.svelte';
+  import IconAction from './editor/IconAction.svelte';
+  import type { UploadTracker } from './files/upload-tracker.svelte';
 
-  interface UploadFile {
-    name: string;
-    size: number;
-    status: 'pending' | 'uploading' | 'success' | 'error';
-    progress: number;
-    error?: string;
-  }
+  /**
+   * Upload progress, in a card at the bottom of the screen: each file and how it went.
+   * With `altHref`, it points to where the new images get their alt text.
+   */
+  let { tracker, altHref }: { tracker: UploadTracker; altHref?: string } = $props();
 
-  let {
-    open = $bindable(false),
-    files = $bindable([]),
-    onCancel
-  }: {
-    open?: boolean;
-    files?: UploadFile[];
-    onCancel?: () => void;
-  } = $props();
-
-  // Computed values
-  const totalFiles = $derived(files.length);
-  const completedFiles = $derived(files.filter((f) => f.status === 'success').length);
-  const failedFiles = $derived(files.filter((f) => f.status === 'error').length);
-  const uploadingFiles = $derived(files.filter((f) => f.status === 'uploading').length);
-  const pendingFiles = $derived(files.filter((f) => f.status === 'pending').length);
-
-  const overallProgress = $derived(() => {
-    if (totalFiles === 0) return 0;
-    const totalProgress = files.reduce((sum, file) => sum + file.progress, 0);
-    return Math.round(totalProgress / totalFiles);
-  });
-
-  const isComplete = $derived(completedFiles + failedFiles === totalFiles);
-  const hasErrors = $derived(failedFiles > 0);
-
-  function formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  }
-
-  function getStatusIcon(status: string) {
-    switch (status) {
-      case 'success':
-        return CheckCircle;
-      case 'error':
-        return AlertCircle;
-      case 'uploading':
-        return Upload;
-      default:
-        return null;
-    }
-  }
-
-  function getStatusColor(status: string) {
-    switch (status) {
-      case 'success':
-        return 'text-green-600';
-      case 'error':
-        return 'text-red-600';
-      case 'uploading':
-        return 'text-blue-600';
-      default:
-        return 'text-gray-400';
-    }
-  }
+  const total = $derived(tracker.entries.length);
+  const done = $derived(tracker.entries.filter((entry) => entry.status === 'done').length);
+  const failed = $derived(tracker.entries.filter((entry) => entry.status === 'error').length);
+  const finished = $derived(done + failed === total);
+  const needAlt = $derived(
+    tracker.entries.filter((entry) => entry.image && entry.status === 'done').length
+  );
 </script>
 
-<Dialog.Root bind:open>
-  <Dialog.Content class="sm:max-w-xl">
-    <Dialog.Header>
-      <Dialog.Title class="flex items-center gap-2">
-        <Upload class="h-5 w-5" />
-        {m.upload_uploading_files()}
-      </Dialog.Title>
-      <Dialog.Description>
-        {#if isComplete}
-          {#if hasErrors}
-            {m.upload_completed_with_errors({
-              count: failedFiles,
-              errors: failedFiles === 1 ? m.upload_error_singular() : m.upload_error_plural()
-            })}
-          {:else}
-            {m.upload_all_success()}
-          {/if}
-        {:else}
-          {m.upload_in_progress({ current: uploadingFiles, total: totalFiles })}
-        {/if}
-      </Dialog.Description>
-    </Dialog.Header>
-
-    <div class="space-y-4">
-      <!-- Overall Progress -->
-      <div class="space-y-2">
-        <div class="flex justify-between text-sm">
-          <span>{m.upload_overall_progress()}</span>
-          <span>{overallProgress()}%</span>
-        </div>
-        <Progress value={overallProgress()} class="w-full" />
-        <div class="text-muted-foreground flex justify-between text-xs">
-          <span>{m.upload_completed_count({ count: completedFiles })}</span>
-          <span>{m.upload_pending_count({ count: pendingFiles })}</span>
-        </div>
-      </div>
-
-      <!-- File List -->
-      <div class="max-h-60 space-y-2 overflow-y-auto">
-        {#each files as file (file.name)}
-          <div class="flex items-center gap-3 rounded-lg border p-2">
-            <div class="flex-shrink-0">
-              {#if getStatusIcon(file.status)}
-                {@const IconComponent = getStatusIcon(file.status)}
-                <IconComponent class="h-4 w-4 {getStatusColor(file.status)}" />
-              {:else}
-                <div class="h-4 w-4 rounded-full border-2 border-gray-300"></div>
-              {/if}
-            </div>
-
-            <div class="min-w-0 flex-1 overflow-hidden">
-              <div class="max-w-full truncate text-sm font-medium" title={file.name}>
-                {file.name}
-              </div>
-              <div class="text-muted-foreground text-xs">
-                {formatFileSize(file.size)}
-                {#if file.status === 'uploading'}
-                  • {file.progress}%
-                {/if}
-              </div>
-
-              {#if file.status === 'uploading'}
-                <Progress value={file.progress} class="mt-1 w-full" />
-              {/if}
-
-              {#if file.error}
-                <div class="mt-1 text-xs break-words text-red-600">{file.error}</div>
-              {/if}
-            </div>
-          </div>
-        {/each}
-      </div>
+{#if tracker.open && total}
+  <div
+    class="bg-card ring-border fixed bottom-6 left-6 z-[60] flex w-80 max-w-[calc(100vw-3rem)] flex-col gap-3 rounded-xl p-4 shadow-2xl ring-1 md:left-24"
+    role="status"
+    aria-live="polite"
+  >
+    <div class="flex items-center gap-2 font-semibold">
+      {#if !finished}
+        <WakeLoader
+          class="text-primary size-5"
+          label={m.upload_status_uploading({ current: Math.min(done + failed + 1, total), total })}
+        />
+        {m.upload_status_uploading({ current: Math.min(done + failed + 1, total), total })}
+      {:else if failed}
+        <CircleAlert class="text-destructive size-5" />
+        {m.upload_status_done({ count: done, total })}
+      {:else}
+        <CircleCheck class="text-success size-5" />
+        {m.upload_status_done({ count: done, total })}
+      {/if}
+      <span class="ml-auto">
+        <IconAction icon={X} label={m.common_close()} onclick={() => tracker.close()} />
+      </span>
     </div>
-
-    <Dialog.Footer class="flex justify-between">
-      <div class="text-muted-foreground text-sm">
-        {#if isComplete}
-          {m.upload_summary_done({ completed: completedFiles, total: totalFiles })}
-        {:else}
-          {m.upload_summary_progress({ uploading: uploadingFiles, pending: pendingFiles })}
-        {/if}
-      </div>
-
-      <div class="flex gap-2">
-        {#if onCancel && !isComplete}
-          <Button variant="outline" onclick={onCancel}>{m.upload_cancel()}</Button>
-        {/if}
-      </div>
-    </Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
+    <ul class="flex max-h-48 flex-col gap-1.5 overflow-y-auto text-sm">
+      {#each tracker.entries as entry (entry.name)}
+        <li class="flex flex-col">
+          <span class="flex items-center gap-2">
+            <span class="min-w-0 flex-1 truncate">{entry.name}</span>
+            {#if entry.status === 'done'}
+              <Check class="text-success size-3.5" />
+            {:else if entry.status === 'error'}
+              <CircleAlert class="text-destructive size-3.5" />
+            {:else}
+              <span class="text-muted-foreground text-xs">
+                {entry.status === 'uploading' ? m.upload_status_busy() : m.upload_status_waiting()}
+              </span>
+            {/if}
+          </span>
+          {#if entry.error}
+            <span class="text-destructive text-xs break-words">{entry.error}</span>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+    {#if finished && needAlt && altHref}
+      <p class="text-muted-foreground text-sm">
+        {m.upload_needs_alt({ count: needAlt })}
+        <a href={altHref} class="text-primary font-semibold" onclick={() => tracker.close()}>
+          {m.upload_describe()}
+        </a>
+      </p>
+    {/if}
+  </div>
+{/if}

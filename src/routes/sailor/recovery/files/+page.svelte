@@ -1,11 +1,7 @@
 <script lang="ts">
   import { refreshAll } from '$app/navigation';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
-  import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
   import { toast } from 'sailorcms/core/ui/toast';
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { restoreFile } from 'sailorcms/remote/files.remote.js';
   import { purgeFile } from '../data.remote.js';
   import RecoverySection from '../(components)/RecoverySection.svelte';
@@ -101,51 +97,26 @@
   <title>{m.recovery_breadcrumb_title({ label: m.recovery_files_title() })} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
-  <div class="mb-2">
-    <Button variant="ghost" size="sm" href="/sailor/recovery" class="px-2">
-      <ChevronLeft class="mr-1 size-4" />
-      {m.recovery_back_button()}
-    </Button>
-  </div>
+<RecoverySection
+  title={m.recovery_files_title()}
+  description={m.recovery_files_description()}
+  pagination={data.pagination}
+  titleColumnLabel={m.recovery_files_column_name()}
+  labels={{ singular: m.common_file_singular(), plural: m.common_file_plural() }}
+  showPreview={true}
+  items={data.files}
+  canRestore={data.permissions.restoreFiles}
+  canPurge={data.permissions.purgeFiles}
+  onRestore={bulkRestore}
+  onPurge={initiatePurge}
+/>
 
-  <Header
-    title={m.recovery_files_title()}
-    description={m.recovery_files_description()}
-    itemCount={data.pagination.totalItems}
-    showCountBadge={true}
-  />
-
-  <RecoverySection
-    titleColumnLabel={m.recovery_files_column_name()}
-    labels={{ singular: m.common_file_singular(), plural: m.common_file_plural() }}
-    showPreview={true}
-    items={data.files}
-    canRestore={data.permissions.restoreFiles}
-    canPurge={data.permissions.purgeFiles}
-    onRestore={bulkRestore}
-    onPurge={initiatePurge}
-  />
-
-  {#if data.pagination.totalPages > 1}
-    <Pagination
-      page={data.pagination.page}
-      pageSize={data.pagination.pageSize}
-      totalItems={data.pagination.totalItems}
-      totalPages={data.pagination.totalPages}
-      hasNextPage={data.pagination.hasNextPage}
-      hasPreviousPage={data.pagination.hasPreviousPage}
-      useUrlNavigation={true}
-    />
-  {/if}
-
-  <DeleteDialog
-    bind:open={purgeDialogOpen}
-    itemCount={pendingPurge?.items.length ?? 1}
-    labels={{ singular: m.common_file_singular(), plural: m.common_file_plural() }}
-    itemName={pendingPurge?.label || ''}
-    onConfirm={executePurge}
-    isLoading={purgeDialogLoading}
-    permanent={true}
-  />
-</div>
+<DeleteDialog
+  bind:open={purgeDialogOpen}
+  itemCount={pendingPurge?.items.length ?? 1}
+  labels={{ singular: m.common_file_singular(), plural: m.common_file_plural() }}
+  itemName={pendingPurge?.label || ''}
+  onConfirm={executePurge}
+  isLoading={purgeDialogLoading}
+  permanent={true}
+/>

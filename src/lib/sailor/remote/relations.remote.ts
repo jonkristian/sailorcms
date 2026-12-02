@@ -1,65 +1,13 @@
-import { command, query, getRequestEvent } from '$app/server';
+import { command, query } from '$app/server';
 import { db } from 'sailorcms/core/db/index.server';
 import * as schema from '$sailor/generated/schema';
-import { fieldConfigurations } from '$sailor/generated/fields';
-import { getContentSettings } from 'sailorcms/core/settings/i18n';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
-import { and, asc, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
-
-/**
- * The relation being edited, passed straight through from the field
- * definition. Taking the relation rather than a slug keeps the "is this a
- * global or a collection?" branch in one place instead of in every picker.
- */
-export type RelationTarget = { targetGlobal?: string; targetCollection?: string };
-
-const SLUG_PATTERN = /^[a-zA-Z0-9_-]+$/;
-
-/**
- * Both endpoints read arbitrary collection/global rows by slug, so they gate on
- * the same `read`/`content` permission the admin content routes use. The older
- * `getGlobalItems` / `getCollectionItems` never did — worth revisiting, but a
- * searchable, paginated endpoint is a broader surface than a one-shot fetch.
- */
-async function canReadContent(): Promise<boolean> {
-  const { locals } = getRequestEvent();
-  return await locals.security.hasPermission('read', 'content');
-}
-
-/**
- * Resolve a relation target to the tables its options live in.
- *
- * For localized entities `title` and `sort` live on `_locales` (and the main
- * table's copies may have been dropped by `doctor --fix`), so options are read
- * through a join at the default locale.
- */
-function resolveTarget(target: RelationTarget) {
-  const isGlobal = !!target?.targetGlobal;
-  const slug = target?.targetGlobal || target?.targetCollection;
-  if (!slug || !SLUG_PATTERN.test(slug)) return null;
-
-  const prefix = isGlobal ? 'global' : 'collection';
-  const mainTable = (schema as any)[`${prefix}_${slug}`];
-  if (!mainTable) return null;
-
-  const configKey = isGlobal ? 'globals' : 'collections';
-  const isLocalized = (fieldConfigurations as any)[configKey]?.[slug]?.localized === true;
-  const localesTable = isLocalized ? (schema as any)[`${prefix}_${slug}_locales`] : null;
-  const defaultLocale = isLocalized ? getContentSettings().defaultLocale : null;
-  const usesLocales = Boolean(isLocalized && localesTable && defaultLocale);
-
-  return {
-    slug,
-    mainTable,
-    localesTable,
-    usesLocales,
-    titleColumn: usesLocales ? localesTable.title : mainTable.title,
-    sortColumn: usesLocales ? localesTable.sort : mainTable.sort,
-    joinCondition: usesLocales
-      ? and(eq(localesTable[`${slug}_id`], mainTable.id), eq(localesTable.locale, defaultLocale))
-      : null
-  };
-}
+import {
+  canReadContent,
+  resolveTarget,
+  type RelationTarget
+} from 'sailorcms/core/data/content-target.server';
+import { and, asc, count, desc, inArray, ne, sql } from 'drizzle-orm';
 
 /**
  * One page of selectable options for a relation field.

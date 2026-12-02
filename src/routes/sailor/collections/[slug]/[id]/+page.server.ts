@@ -107,17 +107,6 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     });
   }
 
-  // Add save button as last action (right side)
-  headerActions.push({
-    type: 'save-button',
-    props: {
-      text: loaded.isNewItem ? m.common_create() : m.common_save(),
-      submittingText: loaded.isNewItem ? m.common_creating() : m.common_saving(),
-      submitting: false, // Will be updated client-side
-      formId: 'collection-form' // Submit the form instead
-    }
-  });
-
   return {
     // The admin editor loads a dynamically-typed item (raw flat blocks +
     // separate group rows), reshaped client-side by field config — not a

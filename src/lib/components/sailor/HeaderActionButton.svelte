@@ -6,12 +6,15 @@
     icon: IconComponent,
     title,
     onclick = undefined,
-    href = undefined
+    href = undefined,
+    pressed = undefined
   }: {
     icon: Component;
     title: string;
     onclick?: () => void;
     href?: string;
+    /** Makes the button an on/off toggle. */
+    pressed?: boolean;
   } = $props();
 </script>
 
@@ -26,7 +29,15 @@
     <IconComponent class="h-4 w-4"></IconComponent>
   </a>
 {:else}
-  <Button variant="ghost" size="icon" {onclick} {title} class="hover:bg-muted h-8 w-8">
+  <Button
+    variant="ghost"
+    size="icon"
+    {onclick}
+    {title}
+    aria-label={title}
+    aria-pressed={pressed}
+    class={['hover:bg-muted h-8 w-8', pressed && 'bg-secondary text-primary']}
+  >
     <IconComponent class="h-4 w-4"></IconComponent>
   </Button>
 {/if}

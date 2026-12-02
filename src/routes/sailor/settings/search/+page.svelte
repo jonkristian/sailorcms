@@ -1,44 +1,67 @@
 <script lang="ts">
+  import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import type { PageData } from './$types';
   import { refreshAll } from '$app/navigation';
-  import { Search, Database, Loader2, RefreshCw } from '@lucide/svelte';
-  import { toast } from 'svelte-sonner';
-  import * as Card from 'sailorcms/components/ui/card/index.js';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+  import { toast } from 'sailorcms/core/ui/toast';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import * as Table from 'sailorcms/components/ui/table/index.js';
   import Header from 'sailorcms/components/sailor/Header.svelte';
+  import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
+  import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
+  import SettingRow from 'sailorcms/components/sailor/settings/SettingRow.svelte';
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { reindexSearchIndex } from 'sailorcms/remote/search-index.remote.js';
   import { m } from '$sailor/i18n';
-  import { formatTimestamp } from 'sailorcms/core/utils/date';
+  import { formatRelativeTime, formatTimestamp } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
 
   const { data }: { data: PageData } = $props();
 
-  let isReindexing = $state(false);
+  let reindexing = $state(false);
 
-  // `toLocaleString()` with no argument follows the browser's locale, not the
-  // one the CMS is set to, so a Norwegian admin on an en-US browser read US
-  // dates. `formatTimestamp` takes the locale explicitly.
-  function fmtDate(d: Date | string | null): string {
-    return d ? formatTimestamp(d, getUserLocale()) : '—';
-  }
+  type Health = NonNullable<PageData['health']>;
+
+  // DataTable keys its rows by `id`
+  const entityRows = $derived(
+    (data.health?.perEntity ?? []).map((row) => ({
+      ...row,
+      id: `${row.entityType}:${row.entityName}`
+    }))
+  );
+  const localeRows = $derived(
+    (data.health?.perLocale ?? []).map((row) => ({ ...row, id: row.locale ?? '__null__' }))
+  );
+  const hasLocales = $derived(localeRows.some((row) => row.locale !== null));
+
+  const entityColumns = [
+    { key: 'entityName', label: m.settings_search_col_name() },
+    { key: 'entityType', label: m.settings_search_col_type(), width: 120 },
+    { key: 'count', label: m.settings_search_col_rows(), width: 100 },
+    { key: 'lastUpdatedAt', label: m.settings_search_col_last_updated(), width: 150 },
+    { key: 'searchableInTemplate', label: m.settings_search_col_public(), width: 150 }
+  ];
+  const localeColumns = [
+    { key: 'locale', label: m.settings_search_col_locale() },
+    { key: 'count', label: m.settings_search_col_rows(), width: 100 }
+  ];
 
   async function reindex() {
     if (!confirm(m.settings_search_reindex_confirm())) return;
-    isReindexing = true;
-    const result = await reindexSearchIndex({});
-    isReindexing = false;
-    if (result.success) {
-      toast.success(
-        m.settings_search_reindex_complete({
-          indexed: result.indexed,
-          skipped: result.skipped
-        })
-      );
-      await refreshAll();
-    } else {
-      toast.error(result.error || m.settings_search_reindex_failed());
+    reindexing = true;
+    try {
+      const result = await reindexSearchIndex({});
+      if (result.success) {
+        toast.success(
+          m.settings_search_reindex_complete({ indexed: result.indexed, skipped: result.skipped })
+        );
+        await refreshAll();
+      } else {
+        toast.error(result.error || m.settings_search_reindex_failed());
+      }
+    } catch {
+      toast.error(m.settings_search_reindex_failed());
+    } finally {
+      reindexing = false;
     }
   }
 </script>
@@ -47,162 +70,123 @@
   <title>{m.settings_search_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
-  <Header title={m.settings_search_page_title()} description={m.settings_search_description()} />
+<Header title={m.settings_nav_search_label()} description={m.settings_search_description()} />
 
+{#snippet dot(on: boolean, label: string)}
+  <span class="flex items-center gap-1.5 text-sm">
+    <span class={['size-2 shrink-0 rounded-full', on ? 'bg-success' : 'bg-muted-foreground/40']}
+    ></span>
+    {label}
+  </span>
+{/snippet}
+
+{#snippet when(date: Health['lastUpdatedAt'])}
+  {#if date}
+    <span class="text-muted-foreground text-sm" title={formatTimestamp(date, getUserLocale())}>
+      {formatRelativeTime(date, getUserLocale())}
+    </span>
+  {:else}
+    <span class="text-muted-foreground text-sm">-</span>
+  {/if}
+{/snippet}
+
+<div class="flex flex-col gap-8">
   {#if !data.health}
-    <Card.Root>
-      <Card.Content class="text-muted-foreground py-6">
-        {data.error || m.settings_search_unavailable()}
-      </Card.Content>
-    </Card.Root>
+    <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
+      {data.error || m.settings_search_unavailable()}
+    </p>
   {:else}
     {@const health = data.health}
-    <div class="flex flex-col gap-6">
-      <!-- Summary -->
-      <Card.Root>
-        <Card.Header>
-          <Card.Title class="flex items-center gap-2">
-            <Search class="h-5 w-5" />
-            {m.settings_search_summary_title()}
-          </Card.Title>
-          <Card.Description>{m.settings_search_summary_description()}</Card.Description>
-        </Card.Header>
-        <Card.Content>
-          <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div>
-              <div class="text-muted-foreground text-xs font-medium">
-                {m.settings_search_summary_total()}
-              </div>
-              <div class="text-2xl font-semibold">{health.totalRows.toLocaleString()}</div>
-            </div>
-            <div>
-              <div class="text-muted-foreground text-xs font-medium">
-                {m.settings_search_summary_last_updated()}
-              </div>
-              <div class="text-sm">{fmtDate(health.lastUpdatedAt)}</div>
-            </div>
-            <div>
-              <div class="text-muted-foreground text-xs font-medium">
-                {m.settings_search_summary_fts()}
-              </div>
-              <div class="text-sm">
-                {#if health.ftsAvailable}
-                  <Badge variant="default">{m.settings_search_summary_fts_on()}</Badge>
-                {:else}
-                  <Badge variant="secondary">{m.settings_search_summary_fts_off()}</Badge>
-                {/if}
-              </div>
-            </div>
-          </div>
-        </Card.Content>
-      </Card.Root>
-
-      <!-- Per-entity breakdown -->
-      <Card.Root>
-        <Card.Header>
-          <Card.Title class="flex items-center gap-2">
-            <Database class="h-5 w-5" />
-            {m.settings_search_per_entity_title()}
-          </Card.Title>
-          <Card.Description>{m.settings_search_per_entity_description()}</Card.Description>
-        </Card.Header>
-        <Card.Content>
-          {#if health.perEntity.length === 0}
-            <div class="text-muted-foreground text-sm">
-              {m.settings_search_per_entity_empty()}
-            </div>
+    <SettingsCard>
+      <SettingRow
+        label={m.settings_search_summary_total()}
+        hint={m.settings_search_summary_description()}
+      >
+        <span class="text-2xl font-semibold tabular-nums">
+          {health.totalRows.toLocaleString(getUserLocale())}
+        </span>
+      </SettingRow>
+      <SettingRow label={m.settings_search_summary_last_updated()}>
+        {@render when(health.lastUpdatedAt)}
+      </SettingRow>
+      <SettingRow label={m.settings_search_summary_fts()}>
+        {@render dot(
+          health.ftsAvailable,
+          health.ftsAvailable
+            ? m.settings_search_summary_fts_on()
+            : m.settings_search_summary_fts_off()
+        )}
+      </SettingRow>
+      <SettingRow
+        label={m.settings_search_reindex_title()}
+        hint={m.settings_search_reindex_description()}
+      >
+        <Button variant="outline" class="self-start" onclick={reindex} disabled={reindexing}>
+          {#if reindexing}
+            <WakeLoader label={m.settings_search_reindex_running()} />
+            {m.settings_search_reindex_running()}
           {:else}
-            <Table.Root>
-              <Table.Header>
-                <Table.Row>
-                  <Table.Head>{m.settings_search_col_type()}</Table.Head>
-                  <Table.Head>{m.settings_search_col_name()}</Table.Head>
-                  <Table.Head class="text-right">{m.settings_search_col_rows()}</Table.Head>
-                  <Table.Head>{m.settings_search_col_last_updated()}</Table.Head>
-                  <Table.Head>{m.settings_search_col_public()}</Table.Head>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {#each health.perEntity as row (`${row.entityType}:${row.entityName}`)}
-                  <Table.Row>
-                    <Table.Cell class="text-muted-foreground text-xs uppercase">
-                      {row.entityType}
-                    </Table.Cell>
-                    <Table.Cell class="font-medium">{row.entityName}</Table.Cell>
-                    <Table.Cell class="text-right tabular-nums">
-                      {row.count.toLocaleString()}
-                    </Table.Cell>
-                    <Table.Cell class="text-muted-foreground text-sm">
-                      {fmtDate(row.lastUpdatedAt)}
-                    </Table.Cell>
-                    <Table.Cell>
-                      {#if row.searchableInTemplate}
-                        <Badge variant="default">{m.settings_search_public_yes()}</Badge>
-                      {:else}
-                        <Badge variant="secondary">{m.settings_search_public_no()}</Badge>
-                      {/if}
-                    </Table.Cell>
-                  </Table.Row>
-                {/each}
-              </Table.Body>
-            </Table.Root>
+            <RefreshCw />{m.settings_search_reindex_button()}
           {/if}
-        </Card.Content>
-      </Card.Root>
+        </Button>
+      </SettingRow>
+    </SettingsCard>
 
-      <!-- Per-locale breakdown (only when at least one localized row exists) -->
-      {#if health.perLocale.some((r) => r.locale !== null)}
-        <Card.Root>
-          <Card.Header>
-            <Card.Title>{m.settings_search_per_locale_title()}</Card.Title>
-            <Card.Description>{m.settings_search_per_locale_description()}</Card.Description>
-          </Card.Header>
-          <Card.Content>
-            <Table.Root>
-              <Table.Header>
-                <Table.Row>
-                  <Table.Head>{m.settings_search_col_locale()}</Table.Head>
-                  <Table.Head class="text-right">{m.settings_search_col_rows()}</Table.Head>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
-                {#each health.perLocale as row (row.locale ?? '__null__')}
-                  <Table.Row>
-                    <Table.Cell class="font-mono text-sm">
-                      {row.locale ?? m.settings_search_locale_none()}
-                    </Table.Cell>
-                    <Table.Cell class="text-right tabular-nums">
-                      {row.count.toLocaleString()}
-                    </Table.Cell>
-                  </Table.Row>
-                {/each}
-              </Table.Body>
-            </Table.Root>
-          </Card.Content>
-        </Card.Root>
-      {/if}
-
-      <!-- Reindex action -->
-      <Card.Root>
-        <Card.Header>
-          <Card.Title class="flex items-center gap-2">
-            <RefreshCw class="h-5 w-5" />
-            {m.settings_search_reindex_title()}
-          </Card.Title>
-          <Card.Description>{m.settings_search_reindex_description()}</Card.Description>
-        </Card.Header>
-        <Card.Footer>
-          <Button variant="outline" onclick={reindex} disabled={isReindexing}>
-            {#if isReindexing}
-              <Loader2 class="mr-2 h-4 w-4 animate-spin" />
-              {m.settings_search_reindex_running()}
-            {:else}
-              {m.settings_search_reindex_button()}
+    <SettingsSection
+      title={m.settings_search_per_entity_title()}
+      description={m.settings_search_per_entity_description()}
+    >
+      {#if entityRows.length === 0}
+        <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
+          {m.settings_search_per_entity_empty()}
+        </p>
+      {:else}
+        <DataTable items={entityRows} columns={entityColumns}>
+          {#snippet cellRenderer(item: (typeof entityRows)[number], column: { key: string })}
+            {#if column.key === 'entityName'}
+              <span class="block truncate font-medium">{item.entityName}</span>
+            {:else if column.key === 'entityType'}
+              <span class="text-muted-foreground">
+                {item.entityType === 'collection'
+                  ? m.settings_db_badge_collection()
+                  : item.entityType === 'global'
+                    ? m.globals_badge_global()
+                    : item.entityType}
+              </span>
+            {:else if column.key === 'count'}
+              <span class="text-sm tabular-nums">{item.count.toLocaleString(getUserLocale())}</span>
+            {:else if column.key === 'lastUpdatedAt'}
+              {@render when(item.lastUpdatedAt)}
+            {:else if column.key === 'searchableInTemplate'}
+              {@render dot(
+                item.searchableInTemplate,
+                item.searchableInTemplate
+                  ? m.settings_search_public_yes()
+                  : m.settings_search_public_no()
+              )}
             {/if}
-          </Button>
-        </Card.Footer>
-      </Card.Root>
-    </div>
+          {/snippet}
+        </DataTable>
+      {/if}
+    </SettingsSection>
+
+    {#if hasLocales}
+      <SettingsSection
+        title={m.settings_search_per_locale_title()}
+        description={m.settings_search_per_locale_description()}
+      >
+        <DataTable items={localeRows} columns={localeColumns}>
+          {#snippet cellRenderer(item: (typeof localeRows)[number], column: { key: string })}
+            {#if column.key === 'locale'}
+              <span class={['text-sm', item.locale ? 'font-mono' : 'text-muted-foreground']}>
+                {item.locale ?? m.settings_search_locale_none()}
+              </span>
+            {:else if column.key === 'count'}
+              <span class="text-sm tabular-nums">{item.count.toLocaleString(getUserLocale())}</span>
+            {/if}
+          {/snippet}
+        </DataTable>
+      </SettingsSection>
+    {/if}
   {/if}
 </div>

@@ -137,66 +137,6 @@ async function resolveLocaleScope(
 }
 
 /**
- * Reorder array items with drag & drop support
- */
-export const reorderArrayItems = command(
-  'unchecked',
-  async ({
-    globalSlug,
-    fieldName,
-    items
-  }: {
-    globalSlug: string;
-    fieldName: string;
-    items: Array<{ id: string; parent_id?: string | null }>;
-  }) => {
-    const { locals } = getRequestEvent();
-
-    if (!locals.user?.id) {
-      return { success: false, error: 'Unauthorized' };
-    }
-
-    if (!globalSlug || !fieldName || !Array.isArray(items) || items.length === 0) {
-      return { success: false, error: 'Global slug, field name, and items array are required' };
-    }
-
-    // Check if user can update globals
-    const canUpdate = await locals.security.hasPermission('update', 'content');
-
-    if (!canUpdate) {
-      return {
-        success: false,
-        error: 'You do not have permission to update content'
-      };
-    }
-
-    try {
-      // Array tables anchor on `global_<slug>` for both modes. Row ids are
-      // unique to the array table regardless of localization, so the
-      // UPDATE WHERE id = ? works without knowing the parent locale.
-      const snakeCaseFieldName = toSnakeCase(fieldName);
-      const tableName = `global_${globalSlug}_${snakeCaseFieldName}`;
-
-      await db.transaction(async (tx: any) => {
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          await tx.run(
-            sql`UPDATE ${sql.identifier(tableName)}
-                SET sort = ${i}, parent_id = ${item.parent_id || null}, updated_at = ${getCurrentTimestampSeconds()}
-                WHERE id = ${item.id}`
-          );
-        }
-      });
-
-      return { success: true };
-    } catch (error) {
-      log.error('Error reordering array items', {}, error as Error);
-      return { success: false, error: 'Failed to reorder array items' };
-    }
-  }
-);
-
-/**
  * Update tags for a global item
  */
 export const updateGlobalItemTags = command(
@@ -1062,7 +1002,6 @@ export const bulkUpdateGlobalItems = command(
                   ![
                     'name',
                     'id',
-                    'sort',
                     'author',
                     'last_modified_by',
                     'created_at',
@@ -1095,7 +1034,6 @@ export const bulkUpdateGlobalItems = command(
                   ![
                     'name',
                     'id',
-                    'sort',
                     'author',
                     'last_modified_by',
                     'created_at',

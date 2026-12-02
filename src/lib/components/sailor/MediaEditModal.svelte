@@ -2,15 +2,12 @@
   import { onMount, untrack } from 'svelte';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Input } from 'sailorcms/components/ui/input/index.js';
-  import { Label } from 'sailorcms/components/ui/label/index.js';
-  import { Textarea } from 'sailorcms/components/ui/textarea/index.js';
-  import { type FileType } from 'sailorcms/core/files/file';
+  import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
   import { Save, Copy, ExternalLink, CopyPlus } from '@lucide/svelte';
   import ImageEditor from 'sailorcms/components/sailor/files/ImageEditor.svelte';
   import { ImageEditState } from 'sailorcms/components/sailor/files/image-edit-state.svelte';
   import { isEditableImage, parseImageEdits } from 'sailorcms/core/files/image-edits';
-  import TagsInput from 'sailorcms/components/sailor/fields/TagsInput.svelte';
+  import FileMetaFields from 'sailorcms/components/sailor/files/FileMetaFields.svelte';
   import { toast } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
   import { editImage, getFileTags, updateFile } from 'sailorcms/remote/files.remote.js';
@@ -33,9 +30,9 @@
     file && isEditableImage(file.mime_type) ? new ImageEditState(parseImageEdits(file.edits)) : null
   );
 
-  let altText = $derived(file?.alt || '');
-  let title = $derived(file?.title || '');
-  let description = $derived(file?.description || '');
+  let altText = $state(untrack(() => file?.alt || ''));
+  let title = $state(untrack(() => file?.title || ''));
+  let description = $state(untrack(() => file?.description || ''));
 
   let fileTags: { id: string; name: string }[] = $state([]);
   let saving = $state(false);
@@ -141,22 +138,6 @@
     if (saving) return;
     onClose();
   }
-
-  function formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  }
-
-  // Character count for alt text (accessibility recommendation: 125 chars)
-  let altTextLength = $derived(altText.length);
-  let isAltTextLong = $derived(altTextLength > 125);
-
-  function handleTagsChange(tags: { id: string; name: string }[]) {
-    fileTags = tags;
-  }
 </script>
 
 <Dialog.Root bind:open onOpenChange={(newOpen) => !newOpen && handleClose()}>
@@ -257,74 +238,14 @@
           </div>
         {/if}
 
-        <!-- Form Fields -->
-        <div class="grid gap-4">
-          <!-- Alt Text -->
-          <div class="space-y-2">
-            <Label for="alt-text">
-              {m.media_edit_alt_text()}
-              <span class="text-muted-foreground ml-1 text-xs">
-                {m.media_edit_alt_chars({ current: altTextLength, max: 125 })}
-              </span>
-            </Label>
-            <Textarea
-              id="alt-text"
-              bind:value={altText}
-              placeholder={m.media_edit_alt_placeholder()}
-              class="min-h-20 resize-none"
-              disabled={saving}
-            />
-            {#if isAltTextLong}
-              <p class="text-xs text-amber-600">
-                {m.media_edit_alt_long_warning()}
-              </p>
-            {/if}
-          </div>
-
-          <!-- Title -->
-          <div class="space-y-2">
-            <Label for="title">{m.media_edit_title_label()}</Label>
-            <Input
-              id="title"
-              bind:value={title}
-              placeholder={m.media_edit_title_placeholder()}
-              disabled={saving}
-            />
-          </div>
-
-          <!-- Description -->
-          <div class="space-y-2">
-            <Label for="description">{m.media_edit_description_label()}</Label>
-            <Textarea
-              id="description"
-              bind:value={description}
-              placeholder={m.media_edit_description_placeholder()}
-              class="min-h-16 resize-none"
-              disabled={saving}
-            />
-          </div>
-
-          <!-- Tags -->
-          <div class="space-y-2">
-            <Label>{m.media_edit_tags_label()}</Label>
-            {#if loadingTags}
-              <div class="text-muted-foreground flex items-center gap-2 text-sm">
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-                ></div>
-                {m.media_edit_tags_loading()}
-              </div>
-            {:else}
-              <TagsInput
-                value={fileTags}
-                placeholder={m.media_edit_tags_placeholder()}
-                scope="media"
-                disabled={saving}
-                onChange={handleTagsChange}
-              />
-            {/if}
-          </div>
-        </div>
+        <FileMetaFields
+          bind:alt={altText}
+          bind:title
+          bind:description
+          bind:tags={fileTags}
+          image={!!file.mime_type?.startsWith('image/')}
+          disabled={saving || loadingTags}
+        />
       </div>
     {/if}
 

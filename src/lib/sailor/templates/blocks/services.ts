@@ -2,6 +2,8 @@ export const servicesBlock = {
   name: 'Services Section',
   slug: 'services',
   description: 'A grid of services with images, titles, descriptions, and call-to-action buttons',
+  icon: 'BriefcaseBusiness',
+  category: 'Layout',
   options: {
     titleField: 'title'
   },

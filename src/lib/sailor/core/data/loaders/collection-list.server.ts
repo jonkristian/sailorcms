@@ -204,6 +204,12 @@ export interface LoadCollectionListOptions {
   relationValue?: string;
   /** Also match items related to any descendant of `relationValue`. */
   relationRecursive?: boolean;
+  /** Only items with this status. Like a search, it lists them flat, without their tree. */
+  status?: string;
+  /** Only items still missing a content language, listed flat. Localized collections only. */
+  untranslated?: boolean;
+  /** List a nesting collection flat, without its tree. */
+  flat?: boolean;
 }
 
 export interface LoadCollectionListResult {
@@ -219,6 +225,40 @@ export interface LoadCollectionListResult {
   };
   items: any[];
   pagination: Pagination;
+  /** How many items have each status, with the search and filters applied but not the status. */
+  statusCounts: Record<string, number>;
+  /** The content languages, for a localized collection; each item then lists its `locales`. */
+  locales: string[];
+  /** How many items are still missing a content language, with the search and filters applied. */
+  untranslatedCount: number;
+}
+
+/** Count items per status, for the list's status views. */
+async function countByStatus(
+  statusColumn: any,
+  from: () => any,
+  conditions: any[]
+): Promise<Record<string, number>> {
+  if (!statusColumn) return {};
+  const rows = await from()
+    .where(and(...conditions))
+    .groupBy(statusColumn);
+  return Object.fromEntries(
+    rows.map((row: any) => [String(row.status ?? ''), Number(row.total || 0)])
+  );
+}
+
+/**
+ * Items of a localized collection that have fewer language rows than the project has
+ * languages, for its "not translated" view and the dashboard.
+ */
+export function missingLanguageSql(slug: string, idColumn: unknown) {
+  const { locales = [], defaultLocale } = getContentSettings();
+  const total = locales.length || (defaultLocale ? 1 : 0);
+  return sql`(
+    SELECT count(*) FROM ${sql.identifier(`collection_${slug}_locales`)} AS lc
+    WHERE lc.${sql.identifier(`${slug}_id`)} = ${idColumn}
+  ) < ${total}`;
 }
 
 export async function loadCollectionList(
@@ -258,6 +298,9 @@ export async function loadCollectionList(
   const page = Math.max(1, opts.page ?? 1);
   const pageSize = Math.max(1, Math.min(100, opts.pageSize ?? 20));
   const searchQuery = opts.searchQuery?.trim() ?? '';
+  const status = opts.status?.trim() || '';
+  const untranslated = !!opts.untranslated;
+  const nested = !!options.nestable && !opts.flat && !searchQuery && !status && !untranslated;
   const sortBy = opts.sortBy ?? (options.sortable ? 'sort' : 'updated_at');
   const sortOrder = opts.sortOrder ?? (options.sortable && !opts.sortBy ? 'asc' : 'desc');
 
@@ -286,7 +329,10 @@ export async function loadCollectionList(
       pageSize,
       searchQuery,
       sortBy,
-      sortOrder
+      sortOrder,
+      status,
+      untranslated,
+      nested
     });
   }
 
@@ -302,24 +348,32 @@ export async function loadCollectionList(
     );
   }
 
-  // For nestable collections with no search, only paginate top-level items
-  // (parent_id is null, empty string, or invalid values like '[]'). When
-  // searching, we want to find all matching items regardless of hierarchy.
-  if (options.nestable && !searchQuery) {
-    whereConditions.push(
-      or(
-        sql`${(collectionTable as any).parent_id} IS NULL`,
-        sql`${(collectionTable as any).parent_id} = ''`,
-        sql`${(collectionTable as any).parent_id} = '[]'`
-      )
-    );
-  }
-
   if (searchQuery) {
     whereConditions.push(
       or(
         sql`lower(${(collectionTable as any).title}) like lower(${`%${searchQuery}%`})`,
         sql`lower(${(collectionTable as any).slug}) like lower(${`%${searchQuery}%`})`
+      )
+    );
+  }
+
+  const statusColumn = (collectionTable as any).status;
+  const statusCounts = await countByStatus(
+    statusColumn,
+    () => db.select({ status: statusColumn, total: count() }).from(collectionTable),
+    whereConditions
+  );
+  if (status && statusColumn) whereConditions.push(eq(statusColumn, status));
+
+  // For nestable collections, only paginate top-level items (parent_id is
+  // null, empty string, or invalid values like '[]'). When searching or
+  // narrowing by status, we want every match regardless of hierarchy.
+  if (nested) {
+    whereConditions.push(
+      or(
+        sql`${(collectionTable as any).parent_id} IS NULL`,
+        sql`${(collectionTable as any).parent_id} = ''`,
+        sql`${(collectionTable as any).parent_id} = '[]'`
       )
     );
   }
@@ -351,7 +405,7 @@ export async function loadCollectionList(
   let totalPages: number;
   let validPage: number;
 
-  if (options.nestable && !searchQuery) {
+  if (nested) {
     // Paginate top-level items, then fetch all descendants for those items
     // (recursive, breadth-first).
     const [countResult, topLevelResult] = await Promise.all([
@@ -445,6 +499,9 @@ export async function loadCollectionList(
   return {
     collectionType,
     items,
+    statusCounts,
+    locales: [],
+    untranslatedCount: 0,
     pagination: {
       page: validPage,
       pageSize,
@@ -474,7 +531,10 @@ async function loadLocalizedList({
   pageSize,
   searchQuery,
   sortBy,
-  sortOrder
+  sortOrder,
+  status,
+  untranslated,
+  nested
 }: {
   slug: string;
   collectionType: LoadCollectionListResult['collectionType'];
@@ -486,6 +546,9 @@ async function loadLocalizedList({
   searchQuery: string;
   sortBy: string;
   sortOrder: string;
+  status: string;
+  untranslated: boolean;
+  nested: boolean;
 }): Promise<LoadCollectionListResult> {
   const localesTable = schema[`collection_${slug}_locales` as keyof typeof schema] as any;
   if (!localesTable) {
@@ -523,21 +586,42 @@ async function loadLocalizedList({
     );
   }
 
-  if (options.nestable && !searchQuery) {
-    whereConditions.push(
-      or(
-        sql`${localesTable.parent_id} IS NULL`,
-        sql`${localesTable.parent_id} = ''`,
-        sql`${localesTable.parent_id} = '[]'`
-      )
-    );
-  }
-
   if (searchQuery) {
     whereConditions.push(
       or(
         sql`lower(${localesTable.title}) like lower(${`%${searchQuery}%`})`,
         sql`lower(${localesTable.slug}) like lower(${`%${searchQuery}%`})`
+      )
+    );
+  }
+
+  const statusCounts = await countByStatus(
+    localesTable.status,
+    () =>
+      db
+        .select({ status: localesTable.status, total: count() })
+        .from(collectionTable)
+        .innerJoin(localesTable, eq(localesTable[fkField], (collectionTable as any).id)),
+    whereConditions
+  );
+  const locales = getContentSettings().locales ?? [defaultLocale];
+  const missingLanguage = missingLanguageSql(slug, (collectionTable as any).id);
+  const [untranslatedRow] = await db
+    .select({ total: count() })
+    .from(collectionTable)
+    .innerJoin(localesTable, eq(localesTable[fkField], (collectionTable as any).id))
+    .where(and(...whereConditions, missingLanguage));
+  const untranslatedCount = Number(untranslatedRow?.total || 0);
+
+  if (status && localesTable.status) whereConditions.push(eq(localesTable.status, status));
+  if (untranslated) whereConditions.push(missingLanguage);
+
+  if (nested) {
+    whereConditions.push(
+      or(
+        sql`${localesTable.parent_id} IS NULL`,
+        sql`${localesTable.parent_id} = ''`,
+        sql`${localesTable.parent_id} = '[]'`
       )
     );
   }
@@ -594,7 +678,7 @@ async function loadLocalizedList({
   let totalPages: number;
   let validPage: number;
 
-  if (options.nestable && !searchQuery) {
+  if (nested) {
     const [countResult, topLevelResult] = await Promise.all([
       db
         .select({ total: count() })
@@ -661,9 +745,28 @@ async function loadLocalizedList({
   await attachTableRelations(slug, collectionType.fields ?? {}, items, 'locale_id');
   await loadReverseRelationsForOwners(items, collectionType.fields ?? {}, 'all');
 
+  // The languages each item has, for the list's language column
+  if (items.length) {
+    const rows = await db
+      .select({ id: localesTable[fkField], locale: localesTable.locale })
+      .from(localesTable)
+      .where(
+        inArray(
+          localesTable[fkField],
+          items.map((item: any) => item.id)
+        )
+      );
+    const byItem = new Map<string, string[]>();
+    for (const row of rows) byItem.set(row.id, [...(byItem.get(row.id) ?? []), row.locale]);
+    for (const item of items) item.locales = byItem.get(item.id) ?? [];
+  }
+
   return {
     collectionType,
     items,
+    statusCounts,
+    locales,
+    untranslatedCount,
     pagination: {
       page: validPage,
       pageSize,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { languageName } from 'sailorcms/core/ui/language-name';
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
@@ -61,20 +62,6 @@
   let open = $state(false);
   let search = $state('');
 
-  /**
-   * `Intl.DisplayNames` renders the name in the admin's own language, so a
-   * Norwegian admin reads "Nederlandsk" rather than "Dutch". Unknown or
-   * malformed tags throw — fall back to the raw code rather than losing the row.
-   */
-  function displayName(code: string): string {
-    try {
-      const names = new Intl.DisplayNames([m.locale_display_language()], { type: 'language' });
-      return names.of(code) ?? code;
-    } catch {
-      return code;
-    }
-  }
-
   // Configured locales first, then the common set, then whatever is already
   // saved — so an existing value is always visible even if it is in neither.
   const options = $derived([
@@ -85,7 +72,7 @@
     options.filter((code) => {
       const term = search.trim().toLowerCase();
       if (!term) return true;
-      return code.toLowerCase().includes(term) || displayName(code).toLowerCase().includes(term);
+      return code.toLowerCase().includes(term) || languageName(code).toLowerCase().includes(term);
     })
   );
 
@@ -109,7 +96,7 @@
       >
         {#if value}
           <span class="truncate">
-            {displayName(value)}
+            {languageName(value)}
             <span class="text-muted-foreground ml-1 font-mono text-xs">{value}</span>
           </span>
         {:else}
@@ -154,7 +141,7 @@
                      codes up with each other — only within one row. A fixed
                      column does. `min-w-0` lets the name truncate instead of
                      pushing the code out of alignment. -->
-                <span class="min-w-0 flex-1 truncate">{displayName(code)}</span>
+                <span class="min-w-0 flex-1 truncate">{languageName(code)}</span>
                 <span class="text-muted-foreground w-20 shrink-0 text-right font-mono text-xs">
                   {code}
                 </span>

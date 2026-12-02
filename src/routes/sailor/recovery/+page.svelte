@@ -1,6 +1,6 @@
 <script lang="ts">
   import Header from 'sailorcms/components/sailor/Header.svelte';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
+  import CountPill from 'sailorcms/components/sailor/CountPill.svelte';
   import Inbox from '@lucide/svelte/icons/inbox';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { m } from '$sailor/i18n';
@@ -47,7 +47,31 @@
   <title>{m.recovery_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
+{#snippet section(title: string, entries: ListEntry[])}
+  {#if entries.length}
+    <!-- Sized like the other lists: a section heading as in settings, 14px titles in
+         46px rows, the count as the small pill -->
+    <section class="flex flex-col gap-3">
+      <h2 class="font-bold">{title}</h2>
+      <div class="bg-card ring-border divide-border divide-y rounded-xl ring-1">
+        {#each entries as entry (entry.href)}
+          <a
+            href={entry.href}
+            class="hover:bg-muted/40 flex min-h-11.5 items-center justify-between gap-3 px-4 text-sm font-medium transition-colors first:rounded-t-xl last:rounded-b-xl"
+          >
+            {entry.label}
+            <span class="flex items-center gap-2">
+              <CountPill count={entry.count} class="bg-muted text-muted-foreground text-xs" />
+              <ChevronRight class="text-muted-foreground size-4" />
+            </span>
+          </a>
+        {/each}
+      </div>
+    </section>
+  {/if}
+{/snippet}
+
+<div class="container mx-auto flex flex-col gap-4 px-6 pb-10">
   <Header
     title={m.recovery_page_title()}
     description={m.recovery_page_description()}
@@ -56,74 +80,16 @@
   />
 
   {#if data.totalItems === 0}
-    <div class="rounded-lg border p-12 text-center">
-      <Inbox class="text-muted-foreground mx-auto my-2 size-8" />
+    <div class="flex flex-col items-center gap-2 rounded-xl border border-dashed p-12 text-center">
+      <Inbox class="text-muted-foreground size-8" />
       <h3 class="text-lg font-medium">{m.recovery_empty_title()}</h3>
-      <p class="text-muted-foreground mt-1">
-        {m.recovery_empty_text()}
-      </p>
+      <p class="text-muted-foreground">{m.recovery_empty_text()}</p>
     </div>
   {:else}
-    <div class="space-y-8">
-      {#if filesEntry.length > 0}
-        <section>
-          <h2 class="mb-3 text-lg font-semibold">{m.recovery_section_files()}</h2>
-          <div class="divide-border/40 divide-y rounded-lg border">
-            {#each filesEntry as entry}
-              <a
-                href={entry.href}
-                class="hover:bg-muted/40 flex items-center justify-between px-4 py-3 transition-colors"
-              >
-                <span class="font-medium">{entry.label}</span>
-                <div class="flex items-center gap-3">
-                  <Badge variant="secondary">{entry.count}</Badge>
-                  <ChevronRight class="text-muted-foreground size-4" />
-                </div>
-              </a>
-            {/each}
-          </div>
-        </section>
-      {/if}
-
-      {#if collectionEntries.length > 0}
-        <section>
-          <h2 class="mb-3 text-lg font-semibold">{m.recovery_section_collections()}</h2>
-          <div class="divide-border/40 divide-y rounded-lg border">
-            {#each collectionEntries as entry}
-              <a
-                href={entry.href}
-                class="hover:bg-muted/40 flex items-center justify-between px-4 py-3 transition-colors"
-              >
-                <span class="font-medium">{entry.label}</span>
-                <div class="flex items-center gap-3">
-                  <Badge variant="secondary">{entry.count}</Badge>
-                  <ChevronRight class="text-muted-foreground size-4" />
-                </div>
-              </a>
-            {/each}
-          </div>
-        </section>
-      {/if}
-
-      {#if globalEntries.length > 0}
-        <section>
-          <h2 class="mb-3 text-lg font-semibold">{m.recovery_section_globals()}</h2>
-          <div class="divide-border/40 divide-y rounded-lg border">
-            {#each globalEntries as entry}
-              <a
-                href={entry.href}
-                class="hover:bg-muted/40 flex items-center justify-between px-4 py-3 transition-colors"
-              >
-                <span class="font-medium">{entry.label}</span>
-                <div class="flex items-center gap-3">
-                  <Badge variant="secondary">{entry.count}</Badge>
-                  <ChevronRight class="text-muted-foreground size-4" />
-                </div>
-              </a>
-            {/each}
-          </div>
-        </section>
-      {/if}
+    <div class="flex flex-col gap-8">
+      {@render section(m.recovery_section_files(), filesEntry)}
+      {@render section(m.recovery_section_collections(), collectionEntries)}
+      {@render section(m.recovery_section_globals(), globalEntries)}
     </div>
   {/if}
 </div>

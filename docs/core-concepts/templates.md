@@ -170,6 +170,8 @@ export const heroBlock = {
   name: 'Hero Section',
   slug: 'hero',
   description: 'Large banner with title and background image',
+  icon: 'PanelTop', // Optional Lucide icon name, shown in the block picker
+  category: 'Layout', // Optional, groups block types in the block picker
   options: {
     titleField: 'title' // Field to display as title in block view
   },

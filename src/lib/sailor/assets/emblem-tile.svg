@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs><clipPath id="sailor-emblem-tile"><rect width="32" height="32" rx="8"/></clipPath></defs>
+  <rect width="32" height="32" rx="8" fill="#13283d"/>
+  <path d="M15 5.5 C21.5 9.5 24.5 15 25 20.5 L15 20.5 Z" fill="#f4f8fb"/>
+  <path d="M13 9 C10.5 12.5 8.6 16.5 8 20.5 L13 20.5 Z" fill="#4ec4d3"/>
+  <path clip-path="url(#sailor-emblem-tile)" fill="none" stroke="#f4f8fb" stroke-width="2.4" stroke-linecap="round" d="M-16 25 C-12 22.5 -4 27.5 0 25 C4 22.5 12 27.5 16 25 C20 22.5 28 27.5 32 25 C36 22.5 44 27.5 48 25"/>
+</svg>

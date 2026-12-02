@@ -49,6 +49,7 @@ function twAnimateAlias(dirs) {
  * @returns {import('vite').PluginOption[]}
  */
 export function sailor() {
+  let consumer = false;
   return [
     // Admin i18n: compiles src/lib/sailor/i18n/messages into the runtime the
     // admin imports. A consumer's own Paraglide instance (separate project
@@ -68,6 +69,7 @@ export function sailor() {
       config(config) {
         const root = path.resolve(config.root ?? process.cwd());
         const self = isSailorItself(root);
+        consumer = !self;
         const pkg = self ? root : path.join(root, 'node_modules', 'sailorcms');
 
         // `$sailor` is always the app's own src/lib/sailor: generated schema,
@@ -93,6 +95,9 @@ export function sailor() {
           },
           // Sailor ships source, so SSR must transform it (aliases, .svelte.ts).
           ssr: { noExternal: ['sailorcms'] },
+          // Vite skips node_modules when watching. Sailor installed with `file:` or linked
+          // changes under it, so watch it, or edits never reach the dev server.
+          server: { watch: { ignored: ['!**/node_modules/sailorcms/**'] } },
           optimizeDeps: {
             // esbuild prebundling knows neither the aliases nor rune files.
             exclude: ['sailorcms'],
@@ -101,6 +106,23 @@ export function sailor() {
             include: ['highlight.js/lib/core', 'highlight.js/lib/languages/json', 'style-to-object']
           }
         };
+      },
+      /**
+       * Vite serves files under node_modules as fixed dependencies the browser may cache for a
+       * year. Sailor in node_modules is often linked to a checkout that changes, and a stale
+       * cached module then disagrees with the server's render. In dev, make the browser check.
+       * @param {import('vite').ViteDevServer} server
+       */
+      configureServer(server) {
+        if (!consumer) return;
+        server.middlewares.use((req, res, next) => {
+          if (req.url?.includes('/node_modules/sailorcms/')) {
+            const setHeader = res.setHeader.bind(res);
+            res.setHeader = (name, value) =>
+              setHeader(name, name.toLowerCase() === 'cache-control' ? 'no-cache' : value);
+          }
+          next();
+        });
       }
     }
   ];
