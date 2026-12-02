@@ -2,6 +2,28 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.0.1] - 2 December 2026
+
+### Upgrading
+
+- Using localized globals with many-to-many fields? Run `npx sailor doctor --fix` (back up first) to move existing picks onto each translation.
+
+### Security
+
+- About 25 admin remote functions (tags, files, settings, storage, relations) could be called without signing in. Each now checks permissions.
+- `getGlobalItems` and `getCollectionItems`, listed as removed in 0.9.4, are now actually gone.
+
+### Fixed
+
+- Collection and block array fields with camelCase names never saved.
+- Bulk saving a non-localized repeatable global dropped array fields, skipped search and hooks, and lost tags on new rows.
+- Global saves kept only the first file of a multi-file field and turned `false` and `0` into empty in array rows.
+- The global edit page didn't load tags, multiple files or `one-to-many` relations, so saving could clear them.
+- Many-to-many picks on localized globals were shared across languages and invisible to the site. Each translation now owns its picks, as documented.
+- Saving a menu reset the order of relations seen from the other side.
+- Turning on `localized: true` lost existing array rows.
+- `doctor` flagged every relation on localized content as orphaned, and its suggested SQL would have deleted them.
+
 ## [2.0.0] - 2 December 2026
 
 ### Upgrading

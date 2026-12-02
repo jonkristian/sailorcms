@@ -457,7 +457,7 @@ export async function saveCollectionItem(
         for (const arrayFieldName of Object.keys(arrayFields)) {
           const fieldDef = collectionFields[arrayFieldName];
           if (fieldDef?.type === 'array' && fieldDef.items?.type === 'object') {
-            const relationTableName = `${tablePrefix}_${arrayFieldName}`;
+            const relationTableName = childTableName(tablePrefix, arrayFieldName);
             const relationTable = schema[relationTableName as keyof typeof schema];
             if (relationTable) {
               await clearArrayRowFilesByParent(
@@ -478,7 +478,7 @@ export async function saveCollectionItem(
         for (const [arrayFieldName, arrayItems] of Object.entries(arrayFields)) {
           const fieldDef = collectionFields[arrayFieldName];
           if (fieldDef?.type === 'array' && fieldDef.items?.type === 'object') {
-            const relationTableName = `${tablePrefix}_${arrayFieldName}`;
+            const relationTableName = childTableName(tablePrefix, arrayFieldName);
 
             for (let index = 0; index < arrayItems.length; index++) {
               const item = arrayItems[index];

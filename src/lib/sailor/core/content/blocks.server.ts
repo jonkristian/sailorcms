@@ -3,6 +3,7 @@ import { sql, and } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { getCurrentTimestampSeconds } from '../utils/date';
 import { syncArrayRowFiles } from '../data/persisters/array-row-files.server';
+import { childTableName } from '../utils/string';
 
 // Re-export block field loading for admin UI - uses core loaders, not utils
 export { loadBlockFields } from '../data/loaders/blocks';
@@ -26,8 +27,8 @@ export async function saveNestedArrayFields(
     if (!arrayFieldDef?.items?.properties) continue;
 
     const relationTableName = currentTablePath
-      ? `${currentTablePath}_${arrayFieldName}` // For nested arrays, append to current path
-      : `block_${block.blockType}_${arrayFieldName}`; // For first level arrays
+      ? childTableName(currentTablePath, arrayFieldName)
+      : childTableName(`block_${block.blockType}`, arrayFieldName);
 
     const currentParentId = parentId || block.id;
     const clientItemIds = arrayItems.map((item: any) => item.id).filter(Boolean);

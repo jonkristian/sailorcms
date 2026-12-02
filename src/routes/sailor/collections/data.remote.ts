@@ -1,5 +1,6 @@
 // SvelteKit remote functions
 import { command, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { db } from 'sailorcms/core/db/index.server';
 import { log } from 'sailorcms/core/utils/logger';
 import { eq, and, or, sql, asc, ne, inArray } from 'drizzle-orm';
@@ -700,6 +701,7 @@ export const updateCollectionItemTags = command(
     /** For localized collections — defaults to `content.i18n.default`. */
     locale?: string;
   }) => {
+    if (!(await can('update', 'content'))) return { success: false, error: 'Forbidden' };
     if (!collectionSlug || !itemId || !Array.isArray(tags)) {
       return { success: false, error: 'Collection slug, item ID, and tags are required' };
     }

@@ -185,7 +185,9 @@ async function repointChildren(db, m, mapping, def) {
 
   for (const [fieldName, fieldDef] of Object.entries(def.fields || {})) {
     const snake = snakeCase(fieldName);
-    if (fieldDef.type === 'array' || fieldDef.type === 'file') {
+    if (fieldDef.type === 'array') {
+      tasks.push({ table: `${childPrefix}_${snake}`, col: fkColumn });
+    } else if (fieldDef.type === 'file') {
       tasks.push({ table: `${childPrefix}_${snake}`, col: 'parent_id' });
     } else if (fieldDef.type === 'relation' && fieldDef.relation?.type === 'many-to-many') {
       tasks.push({ table: `junction_${m.slug}_${snake}`, col: fkColumn });

@@ -14,10 +14,8 @@ export type JunctionValue = { id: string; title: string };
  * saving rewrites `sort` from the order the picker hands back, so loading
  * unordered would let an untouched save scramble the sequence.
  *
- * `ownerIds` must be the ids the *writer* anchors on. For globals that is the
- * main row id even when the global is localized — `persistGlobalRelations`
- * uses `finalItemId`, not the `_locales` row id, which is the opposite of what
- * array and file child tables do.
+ * `ownerIds` must be the ids the writer anchors on: the `_locales` row id for
+ * localized entities, the main row id otherwise.
  *
  * Two queries regardless of owner count, so list views don't turn into an N+1.
  */

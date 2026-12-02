@@ -10,6 +10,7 @@
 // right `_locales` row on localized globals — see `resolveLocaleScope` below.
 
 import { command, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { db } from 'sailorcms/core/db/index.server';
 import { eq, sql, and } from 'drizzle-orm';
@@ -27,15 +28,14 @@ import {
 } from 'sailorcms/core/data/persisters/array-row-files.server';
 import { saveGlobalItem } from 'sailorcms/core/data/persisters/global-item.server';
 import { persistReverseRelations } from 'sailorcms/core/data/persisters/reverse-relations.server';
+import { replaceOwnerEdges } from 'sailorcms/core/data/persisters/owner-edges.server';
 import { getContentSettings } from 'sailorcms/utils/data/collections';
 
 /**
  * Persist a global's non-scalar relation data inside a transaction: top-level
  * file fields (relation tables, via syncArrayRowFiles) + many-to-many fields
  * (junction tables, FK `global_id`, declared `through` honored). Shared by the
- * relational single-item and repeatable bulk save paths so they can't drift —
- * the bulk path previously persisted files but silently dropped m2m. Tags are
- * handled post-tx by each caller (they run outside the write lock).
+ * relational single-item save path. Tags are handled post-tx by the caller.
  */
 async function persistGlobalRelations(
   tx: any,
@@ -55,21 +55,14 @@ async function persistGlobalRelations(
     if (fd?.type !== 'relation' || fd?.relation?.type !== 'many-to-many') continue;
     const junctionTableName = fd.relation?.through || childTableName(`junction_${globalSlug}`, key);
     if (!(schema as any)[junctionTableName]) continue;
-    await tx.run(sql`DELETE FROM ${sql.identifier(junctionTableName)} WHERE global_id = ${itemId}`);
     const raw = (data as any)[key];
-    const values = Array.isArray(raw) ? raw : [];
-    // Rows are deleted and reinserted on every save, so the picker's array
-    // order is the edge order — persist it as `sort`.
-    let relationSort = 0;
-    for (const v of values) {
-      const targetId = typeof v === 'object' && v ? v.id : v;
-      if (!targetId) continue;
-      await tx.run(sql`
-        INSERT INTO ${sql.identifier(junctionTableName)} (id, global_id, target_id, sort, created_at, updated_at)
-        VALUES (${generateUUID()}, ${itemId}, ${targetId}, ${relationSort}, ${getCurrentTimestampSeconds()}, ${getCurrentTimestampSeconds()})
-      `);
-      relationSort++;
-    }
+    await replaceOwnerEdges(
+      tx,
+      junctionTableName,
+      'global_id',
+      itemId,
+      Array.isArray(raw) ? raw : []
+    );
   }
 }
 
@@ -153,6 +146,7 @@ export const updateGlobalItemTags = command(
     /** For localized globals — defaults to `content.i18n.default`. */
     locale?: string;
   }) => {
+    if (!(await can('update', 'content'))) return { success: false, error: 'Forbidden' };
     if (!globalSlug || !itemId || !Array.isArray(tags)) {
       return { success: false, error: 'Global slug, item ID, and tags are required' };
     }
@@ -195,6 +189,7 @@ export const addGlobalItemTags = command(
     /** For localized globals — defaults to `content.i18n.default`. */
     locale?: string;
   }) => {
+    if (!(await can('update', 'content'))) return { success: false, error: 'Forbidden' };
     if (!globalSlug || !itemId || !Array.isArray(tags) || tags.length === 0) {
       return { success: false, error: 'Global slug, item ID, and tags are required' };
     }
@@ -241,6 +236,7 @@ export const removeGlobalItemTags = command(
     /** For localized globals — defaults to `content.i18n.default`. */
     locale?: string;
   }) => {
+    if (!(await can('update', 'content'))) return { success: false, error: 'Forbidden' };
     if (!globalSlug || !itemId || !Array.isArray(tags) || tags.length === 0) {
       return { success: false, error: 'Global slug, item ID, and tags are required' };
     }
@@ -929,166 +925,25 @@ export const bulkUpdateGlobalItems = command(
         return { success: false, error: 'Invalid global type' };
       }
 
-      // Field schema for this global — lets us keep non-scalar field types out of
-      // the scalar UPDATE/INSERT (file/array/tags/many-to-many have their own
-      // tables, not columns). Mirrors the single-item path.
-      const globalFields = JSON.parse(globalTypeRow.schema);
-      const isNonScalarField = (key: string): boolean => {
-        const fd = globalFields[key];
-        if (!fd) return false;
-        if (fd.type === 'file' || fd.type === 'array' || fd.type === 'tags') return true;
-        if (fd.type === 'reverse') return true;
-        return fd.type === 'relation' && fd.relation?.type === 'many-to-many';
-      };
-
-      // For localized globals, route each item through the persister so the
-      // identity/content split + locale row upserts happen correctly. The
-      // inline SQL below is only used for non-localized globals because that
-      // path was hot-tuned and we don't want to regress its performance.
-      const isLocalized = (fieldConfigurations as any).globals?.[globalSlug]?.localized === true;
-      if (isLocalized) {
-        let errored: string | null = null;
-        for (const rawItem of items) {
-          const { id: rawId, ...rest } = rawItem;
-          const id = !rawId || String(rawId).startsWith('temp-') ? generateUUID() : rawId;
-          const result = await saveGlobalItem({
-            globalSlug,
-            itemId: id,
-            data: rest,
-            user: locals.user,
-            canCreate,
-            canUpdate,
-            locale
-          });
-          if (!result.success && !errored) {
-            errored = result.error ?? 'Failed to update item';
-          }
-        }
-        if (errored) return { success: false, error: errored };
-        return { success: true };
-      }
-
-      const globalTable = schema[`global_${globalSlug}` as keyof typeof schema];
-
-      await db.transaction(async (tx: any) => {
-        for (const item of items) {
-          const { id: rawId, tags, ...regularData } = item;
-          // `temp-…` ids are client-side placeholders for unsaved items —
-          // promote to a real UUID before inserting.
-          const id = !rawId || String(rawId).startsWith('temp-') ? generateUUID() : rawId;
-
-          if (regularData.slug) {
-            regularData.slug = slugify(String(regularData.slug));
-            if (globalTable) {
-              regularData.slug = await ensureUniqueSlug({
-                table: globalTable as any,
-                slug: regularData.slug,
-                excludeId: id,
-                tx
-              });
-            }
-          }
-
-          // Check if item exists
-          const existing = await tx.run(
-            sql`SELECT * FROM ${sql.identifier(`global_${globalSlug}`)} WHERE id = ${id} LIMIT 1`
-          );
-
-          if (existing.rows.length > 0) {
-            // Update existing item
-            const filteredData = Object.fromEntries(
-              Object.entries(regularData).filter(
-                ([key]) =>
-                  ![
-                    'name',
-                    'id',
-                    'author',
-                    'last_modified_by',
-                    'created_at',
-                    'updated_at'
-                  ].includes(key) && !isNonScalarField(key)
-              )
-            );
-            const updateFields = Object.keys(filteredData).filter(
-              (key) => !['created_at', 'updated_at'].includes(key)
-            );
-
-            if (updateFields.length > 0) {
-              const updateSetters = updateFields.map((key) => {
-                return sql`${sql.identifier(key)} = ${filteredData[key]}`;
-              });
-              updateSetters.push(sql`updated_at = ${getCurrentTimestampSeconds()}`);
-              updateSetters.push(sql`last_modified_by = ${locals.user!.id}`);
-
-              await tx.run(
-                sql`UPDATE ${sql.identifier(`global_${globalSlug}`)}
-                    SET ${sql.join(updateSetters, sql`, `)}
-                    WHERE id = ${id}`
-              );
-            }
-          } else {
-            // Create new item
-            const filteredData = Object.fromEntries(
-              Object.entries(regularData).filter(
-                ([key]) =>
-                  ![
-                    'name',
-                    'id',
-                    'author',
-                    'last_modified_by',
-                    'created_at',
-                    'updated_at'
-                  ].includes(key) && !isNonScalarField(key)
-              )
-            );
-            const insertFields = [
-              'id',
-              'author',
-              'last_modified_by',
-              'created_at',
-              'updated_at',
-              ...Object.keys(filteredData)
-            ];
-            const insertValues = [
-              id,
-              locals.user!.id,
-              locals.user!.id,
-              getCurrentTimestampSeconds(),
-              getCurrentTimestampSeconds(),
-              ...Object.values(filteredData)
-            ];
-
-            await tx.run(
-              sql`INSERT INTO ${sql.identifier(`global_${globalSlug}`)} (${sql.join(
-                insertFields.map((f) => sql.identifier(f)),
-                sql`, `
-              )})
-                  VALUES (${sql.join(
-                    insertValues.map((v) => sql`${v}`),
-                    sql`, `
-                  )})`
-            );
-          }
-
-          // Non-scalar relation data (files + many-to-many) — same path as the
-          // single-item save, so bulk no longer drops m2m.
-          await persistGlobalRelations(tx, globalSlug, id, globalFields, item);
-        }
-      });
-
-      // Handle tags outside transaction to avoid locks
-      for (const item of items) {
-        if (item.tags && Array.isArray(item.tags)) {
-          try {
-            const tagNames = TagService.toTagNames(item.tags);
-
-            // Use direct service call to avoid circular dependency
-            await TagService.tagEntity(`global_${globalSlug}`, item.id, tagNames);
-          } catch (error) {
-            log.error(`Failed to save tags for item ${item.id}`, {}, error as Error);
-          }
+      let errored: string | null = null;
+      for (const rawItem of items) {
+        const { id: rawId, ...rest } = rawItem;
+        // `temp-…` ids are client-side placeholders for unsaved items
+        const id = !rawId || String(rawId).startsWith('temp-') ? generateUUID() : rawId;
+        const result = await saveGlobalItem({
+          globalSlug,
+          itemId: id,
+          data: rest,
+          user: locals.user,
+          canCreate,
+          canUpdate,
+          locale
+        });
+        if (!result.success && !errored) {
+          errored = result.error ?? 'Failed to update item';
         }
       }
+      if (errored) return { success: false, error: errored };
 
       return { success: true };
     } catch (error) {

@@ -1,4 +1,5 @@
 import { command, query } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { db } from 'sailorcms/core/db/index.server';
 import * as schema from '$sailor/generated/schema';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
@@ -135,6 +136,7 @@ export const resolveRelationTitles = query(
 export const getRelationItem = command(
   'unchecked',
   async ({ scope, slug, id }: { scope: 'global' | 'collection'; slug: string; id: string }) => {
+    if (!(await can('read', 'content'))) return { success: false, error: 'Forbidden' };
     try {
       if (!id || !slug || (scope !== 'global' && scope !== 'collection')) {
         return { success: false, error: 'Invalid parameters' };

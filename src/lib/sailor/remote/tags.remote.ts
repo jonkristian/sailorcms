@@ -1,5 +1,6 @@
 // Global remote functions for tag management across different contexts
 import { command, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { TagService } from 'sailorcms/core/services/tag.server';
 
 /**
@@ -16,6 +17,7 @@ export const addEntityTags = command(
     entityId: string;
     tags: string[];
   }) => {
+    if (!(await can('update', 'content'))) return { success: false, error: 'Forbidden' };
     if (!entityType || !entityId || !Array.isArray(tags) || tags.length === 0) {
       return { success: false, error: 'Entity type, ID, and tags are required' };
     }
@@ -56,6 +58,7 @@ export const removeEntityTags = command(
     entityId: string;
     tags: string[];
   }) => {
+    if (!(await can('update', 'content'))) return { success: false, error: 'Forbidden' };
     if (!entityType || !entityId || !Array.isArray(tags) || tags.length === 0) {
       return { success: false, error: 'Entity type, ID, and tags are required' };
     }
@@ -96,6 +99,7 @@ export const replaceEntityTags = command(
     entityId: string;
     tags: string[];
   }) => {
+    if (!(await can('update', 'content'))) return { success: false, error: 'Forbidden' };
     if (!entityType || !entityId || !Array.isArray(tags)) {
       return { success: false, error: 'Entity type, ID, and tags are required' };
     }
@@ -123,6 +127,7 @@ export const replaceEntityTags = command(
  * Get all available tags (for autocomplete, etc.)
  */
 export const getAvailableTags = command('unchecked', async () => {
+  if (!(await can('read', 'content'))) return { success: false, error: 'Forbidden' };
   try {
     const tags = await TagService.getAllTags();
     return { success: true, tags };
@@ -160,6 +165,7 @@ export const deleteTag = command('unchecked', async ({ tagId }: { tagId: string 
  * Get all tags with usage count
  */
 export const getAllTagsWithUsage = command('unchecked', async () => {
+  if (!(await can('read', 'content'))) return { success: false, error: 'Forbidden' };
   try {
     const tags = await TagService.getAllTagsWithUsage();
     return { success: true, tags };
@@ -175,6 +181,7 @@ export const getAllTagsWithUsage = command('unchecked', async () => {
 export const searchTags = command(
   'unchecked',
   async ({ query, limit = 10, scope }: { query: string; limit?: number; scope?: string }) => {
+    if (!(await can('read', 'content'))) return { success: false, error: 'Forbidden' };
     try {
       const tags = await TagService.searchTags(query, limit, scope);
       return { success: true, tags };

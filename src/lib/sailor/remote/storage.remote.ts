@@ -1,4 +1,5 @@
 import { command, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { error } from '@sveltejs/kit';
 import { StorageProviderFactory } from 'sailorcms/core/services/storage-provider.server';
 import { ImageProcessor } from 'sailorcms/core/services/image.server';
@@ -8,6 +9,7 @@ import { getSettings } from 'sailorcms/core/settings/index';
  * Test storage connection and get configuration
  */
 export const testStorageConnection = command('unchecked', async () => {
+  if (!(await can('read', 'settings'))) return { success: false, error: 'Forbidden' };
   try {
     const settings = await getSettings();
     const connectionTest = await StorageProviderFactory.testConnection();

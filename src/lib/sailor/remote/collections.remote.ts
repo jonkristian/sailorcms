@@ -1,12 +1,13 @@
 import { command, query, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { resolveHomeTarget, saveHomeItem } from 'sailorcms/core/settings/home.server';
 import { homeCollections } from 'sailorcms/core/settings/home';
 import { db } from 'sailorcms/core/db/index.server';
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { ensureUniqueSlug } from 'sailorcms/core/utils/slug';
-import { getCollections, getContentSettings } from 'sailorcms/utils/data/collections';
+import { getCollections } from 'sailorcms/utils/data/collections';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { canReadContent, resolveTarget } from 'sailorcms/core/data/content-target.server';
 import { resolveRelationTables } from 'sailorcms/utils/data/loaders/relation-filter';
@@ -26,6 +27,7 @@ export const getUniqueSlug = query(
     slug: string;
     excludeId?: string | null;
   }) => {
+    if (!(await can('read', 'content'))) return { success: false, error: 'Forbidden' };
     if (!slug) return { success: true, slug };
     if (!/^[a-zA-Z0-9_-]+$/.test(entityType)) {
       return { success: false, error: 'Invalid entity type' };
@@ -38,85 +40,14 @@ export const getUniqueSlug = query(
   }
 );
 
-export const getCollectionItems = command(
-  'unchecked',
-  async ({ collection }: { collection: string }) => {
-    try {
-      // Validate collection format
-      const collectionPattern = /^[a-zA-Z0-9_-]+$/;
-      if (!collectionPattern.test(collection)) {
-        return { success: false, error: 'Invalid collection format' };
-      }
-
-      // Fetch items from the collection table
-      const collectionTable = schema[`collection_${collection}` as keyof typeof schema];
-      if (!collectionTable) {
-        return { success: false, error: `Collection table for '${collection}' not found` };
-      }
-
-      // For localized collections, title + sort live on `_locales` (and main's
-      // copies may have been dropped by `doctor --fix`). Pull them via JOIN at
-      // the default locale; otherwise use main directly.
-      const isLocalized =
-        (fieldConfigurations as any).collections?.[collection]?.localized === true;
-      const localesTable = isLocalized
-        ? (schema[`collection_${collection}_locales` as keyof typeof schema] as any)
-        : null;
-      const defaultLocale = isLocalized ? getContentSettings().defaultLocale : null;
-
-      const result =
-        isLocalized && localesTable && defaultLocale
-          ? await db
-              .select({
-                id: (collectionTable as any).id,
-                title: localesTable.title
-              })
-              .from(collectionTable)
-              .innerJoin(
-                localesTable,
-                and(
-                  eq(localesTable[`${collection}_id`], (collectionTable as any).id),
-                  eq(localesTable.locale, defaultLocale)
-                )
-              )
-              .orderBy(asc(localesTable.sort), desc((collectionTable as any).created_at))
-          : await db
-              .select({
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                id: (collectionTable as any).id,
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                title: (collectionTable as any).title
-              })
-              .from(collectionTable)
-              .orderBy(
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                asc((collectionTable as any).sort),
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                desc((collectionTable as any).created_at)
-              );
-
-      const items = result.map((row: any) => ({
-        id: row.id,
-        title: row.title
-      }));
-
-      return { success: true, items };
-    } catch (error) {
-      console.error('Failed to fetch collection items:', error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch collection items'
-      };
-    }
-  }
-);
-
 /**
  * Get collection fields/schema for WordPress import and other tools
  */
 export const getCollectionFields = command(
   'unchecked',
   async ({ collection }: { collection: string }) => {
+    if (!(await canReadContent())) return { success: false, error: 'Forbidden' };
+
     try {
       // Validate collection format
       const collectionPattern = /^[a-zA-Z0-9_-]+$/;
@@ -163,6 +94,8 @@ export const getCollectionFields = command(
 export const getCollectionItem = command(
   'unchecked',
   async ({ collection, id }: { collection: string; id: string }) => {
+    if (!(await canReadContent())) return { success: false, error: 'Forbidden' };
+
     try {
       // Validate inputs
       const collectionPattern = /^[a-zA-Z0-9_-]+$/;

@@ -301,7 +301,7 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
           if (!canUpdate) throw new Error('You do not have permission to update this content');
 
           const updateFields = Object.keys(regularFields).filter(
-            (key) => !['id', 'created_at', 'updated_at', 'sort'].includes(key)
+            (key) => !['id', 'created_at', 'updated_at', 'sort', 'last_modified_by'].includes(key)
           );
 
           if (updateFields.length > 0) {
@@ -356,7 +356,11 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
             created_at: now,
             updated_at: now
           };
-          if (!isFlat) insertData.sort = 0;
+          if (!isFlat) {
+            const sort = Number(data.sort);
+            insertData.sort =
+              data.sort !== undefined && data.sort !== '' && !isNaN(sort) ? sort : 0;
+          }
 
           Object.keys(regularFields).forEach((key) => {
             if (['id', 'created_at', 'updated_at'].includes(key)) return;
@@ -415,7 +419,9 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
 
         // Nestable arrays keep their tree in `parent_id`, saved along with the order
         const nesting = (item: any) =>
-          fieldDef.nestable ? { parent_id: item.parent_id ?? null } : {};
+          fieldDef.nestable
+            ? { parent_id: item.parent_id && item.parent_id !== item.id ? item.parent_id : null }
+            : {};
 
         for (let i = 0; i < arrayItems.length; i++) {
           const item = arrayItems[i];
@@ -430,7 +436,7 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
             };
             Object.entries(fieldDef.items.properties).forEach(([propKey, propDef]) => {
               if ((propDef as any).type === 'file') return;
-              updateData[propKey] = (item as any)[propKey] || null;
+              updateData[propKey] = (item as any)[propKey] ?? null;
             });
             await tx
               .update(relationTable)
@@ -447,7 +453,7 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
             };
             Object.entries(fieldDef.items.properties).forEach(([propKey, propDef]) => {
               if ((propDef as any).type === 'file') return;
-              insertData[propKey] = (item as any)[propKey] || null;
+              insertData[propKey] = (item as any)[propKey] ?? null;
             });
             await tx.insert(relationTable).values(insertData);
           }
@@ -463,13 +469,19 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
         }
       }
 
+      // File fields — one row per picked file, in picker order. Only fields
+      // present in the payload are touched.
+      const fileProps = Object.fromEntries(
+        Object.keys(fileFields).map((key) => [key, globalFields[key]])
+      );
+      await syncArrayRowFiles(tx, tablePrefix, entityId, fileProps, fileFields, 'global');
+
       // Reverse fields — edits made from the side that does not own the
       // relation. Reconciled by target rather than deleted wholesale.
       await persistReverseRelations(tx, globalFields, itemId, reverseFields);
 
-      // Many-to-many fields. Anchored on the main row id (`itemId`), not the
-      // `_locales` row — that is what `persistGlobalRelations` uses, and reads
-      // have to find what writes put there. Delete-and-reinsert, so the
+      // Many-to-many fields. Anchored on `entityId` like the other child
+      // tables, so each translation owns its picks. Delete-and-reinsert, so the
       // picker's array order becomes the junction's `sort`.
       for (const [fieldName, relationItems] of Object.entries(manyToManyFields)) {
         const fieldDef = globalFields[fieldName];
@@ -481,7 +493,7 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
           tx,
           junctionTableName,
           'global_id',
-          itemId,
+          entityId,
           relationItems as unknown[]
         );
       }
@@ -497,52 +509,6 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
         await TagService.tagEntity(tagTaggableType, entityId, tagNames);
       } catch (error) {
         log.error(`Failed to save tags for field ${fieldName}`, {}, error as Error);
-      }
-    }
-
-    // Single file fields — write outside the tx to avoid locking the main row.
-    for (const [fieldName, fileValue] of Object.entries(fileFields)) {
-      try {
-        const snake = toSnakeCase(fieldName);
-        const relationTableName = `${tablePrefix}_${snake}`;
-        const relationTable = (schema as any)[relationTableName];
-
-        if (!relationTable) {
-          log.warn(`File relation table not found: ${relationTableName}`, {
-            fieldName,
-            globalSlug
-          });
-          continue;
-        }
-
-        let fileId: any = fileValue;
-        if (Array.isArray(fileId) && fileId.length > 0) {
-          fileId = fileId[0]?.id || fileId[0] || null;
-        } else if (typeof fileId === 'object' && fileId !== null) {
-          fileId = (fileId as any).id || null;
-        }
-
-        await (db as any)
-          .delete(relationTable)
-          .where(
-            and(
-              eq((relationTable as any).parent_id, entityId),
-              eq((relationTable as any).parent_type, 'global')
-            )
-          );
-
-        if (fileId) {
-          await (db as any).insert(relationTable).values({
-            id: generateUUID(),
-            parent_id: entityId,
-            parent_type: 'global',
-            file_id: fileId,
-            sort: 0,
-            created_at: getCurrentTimestamp()
-          });
-        }
-      } catch (error) {
-        log.error(`Failed to save file field ${fieldName}`, { fieldName }, error as Error);
       }
     }
 

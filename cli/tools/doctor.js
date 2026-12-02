@@ -562,7 +562,7 @@ async function loadLocalizedEntities(targetDir) {
           typeof exp.slug === 'string' &&
           exp.localized === true
         ) {
-          out.push({ kind, slug: exp.slug });
+          out.push({ kind, slug: exp.slug, fields: exp.fields ?? {} });
         }
       }
     }
@@ -802,6 +802,126 @@ async function loadFlatGlobals(targetDir) {
   return out;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Localized global many-to-many anchor
+//
+// Each translation owns its relation picks: junction rows for a localized
+// entity point at the `_locales` row. Before 2.0.1 the admin wrote localized
+// globals' many-to-many edges against the main row instead, which the public
+// readers never see. The fix copies each main-anchored edge set onto every
+// translation of that item (replacing what those translations had, since the
+// main-anchored set is what editors last saved) and drops the originals.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function junctionTablesForFields(slug, fields) {
+  const out = [];
+  for (const [name, def] of Object.entries(fields || {})) {
+    if (def?.type !== 'relation' || def?.relation?.type !== 'many-to-many') continue;
+    const snake = name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+    out.push(def.relation.through || `junction_${slug}_${snake}`);
+  }
+  return out;
+}
+
+async function checkLocalizedGlobalJunctionAnchor(targetDir) {
+  const id = 'i18n:global-junction-anchor';
+  const label = 'Localized globals: many-to-many edges on the main row';
+  const globals = (await loadLocalizedEntities(targetDir)).filter((e) => e.kind === 'global');
+  if (globals.length === 0) {
+    return { id, label, ok: true, message: 'no localized globals — skipping', fixable: false };
+  }
+  const db = await openLibsqlClientForDoctor(targetDir);
+  if (!db) {
+    return {
+      id,
+      label,
+      ok: true,
+      message: 'DATABASE_URL unset or Postgres — skipping (sqlite/libsql only)',
+      fixable: false
+    };
+  }
+
+  const offenders = [];
+  for (const g of globals) {
+    const mainTable = `global_${g.slug}`;
+    const localesTable = `${mainTable}_locales`;
+    if (!(await tableExistsForDoctor(db, mainTable))) continue;
+    if (!(await tableExistsForDoctor(db, localesTable))) continue;
+    for (const junction of junctionTablesForFields(g.slug, g.fields)) {
+      if (!(await tableExistsForDoctor(db, junction))) continue;
+      const r = await db.run(
+        sql.raw(
+          `SELECT COUNT(*) AS n FROM "${junction}" WHERE global_id IN (SELECT id FROM "${mainTable}")`
+        )
+      );
+      const n = Number(r.rows?.[0]?.n) || 0;
+      if (n > 0) offenders.push({ slug: g.slug, mainTable, localesTable, junction, count: n });
+    }
+  }
+
+  if (offenders.length === 0) {
+    return {
+      id,
+      label,
+      ok: true,
+      message: 'all localized global edges are per translation',
+      fixable: false
+    };
+  }
+
+  const detail = offenders.map((o) => `    ${o.junction} — ${o.count} row(s)`).join('\n');
+  return {
+    id,
+    label,
+    ok: false,
+    message:
+      `${offenders.length} junction table(s) hold edges on the main row of a localized global, so the site and editor don't see them\n${detail}\n` +
+      `    --fix copies them onto every translation of the item. Back up first (\`npx sailor db:backup\`).`,
+    fixable: true,
+    fix: async () => {
+      for (const o of offenders) {
+        const cols = (await columnsForDoctor(db, o.junction)).filter(
+          (col) => col !== 'id' && col !== 'global_id'
+        );
+        const colList = cols.map((col) => `"${col}"`).join(', ');
+        const mains = await db.run(
+          sql.raw(
+            `SELECT DISTINCT global_id FROM "${o.junction}" WHERE global_id IN (SELECT id FROM "${o.mainTable}")`
+          )
+        );
+        for (const { global_id: mainId } of mains.rows || []) {
+          const locales = await db.run(
+            sql`SELECT id FROM ${sql.identifier(o.localesTable)} WHERE ${sql.identifier(`${o.slug}_id`)} = ${mainId}`
+          );
+          const localeIds = (locales.rows || []).map((row) => row.id);
+          if (localeIds.length === 0) continue;
+          const edges = await db.run(
+            sql`SELECT * FROM ${sql.identifier(o.junction)} WHERE global_id = ${mainId}`
+          );
+          const statements = [];
+          for (const localeId of localeIds) {
+            statements.push(
+              sql`DELETE FROM ${sql.identifier(o.junction)} WHERE global_id = ${localeId}`
+            );
+            for (const edge of edges.rows || []) {
+              statements.push(
+                sql`INSERT INTO ${sql.identifier(o.junction)} (id, global_id, ${sql.raw(colList)}) VALUES (${crypto.randomUUID()}, ${localeId}, ${sql.join(
+                  cols.map((col) => sql`${edge[col]}`),
+                  sql`, `
+                )})`
+              );
+            }
+          }
+          statements.push(
+            sql`DELETE FROM ${sql.identifier(o.junction)} WHERE global_id = ${mainId}`
+          );
+          await db.batch(statements.map((st) => db.run(st)));
+        }
+      }
+    }
+  };
+}
+
 async function checkFlatGlobalIdMismatch(targetDir) {
   const id = 'globals:flat-id-mismatch';
   const label = 'Flat (singleton) global rows whose id ≠ slug';
@@ -943,14 +1063,20 @@ async function checkOrphanedJunctionRows(targetDir) {
     }
     if (!ownerTable) continue;
 
+    // Localized owners anchor their edges on the `_locales` row, so an owner
+    // id found in either table is live.
+    const localesTable = (await tableExistsForDoctor(db, `${ownerTable}_locales`))
+      ? `${ownerTable}_locales`
+      : null;
+    const owners = localesTable
+      ? `SELECT id FROM "${ownerTable}" UNION SELECT id FROM "${localesTable}"`
+      : `SELECT id FROM "${ownerTable}"`;
+
     const r = await db.run(
-      sql.raw(
-        `SELECT COUNT(*) AS n FROM "${junction}" j ` +
-          `LEFT JOIN "${ownerTable}" o ON o.id = j."${ownerKey}" WHERE o.id IS NULL`
-      )
+      sql.raw(`SELECT COUNT(*) AS n FROM "${junction}" WHERE "${ownerKey}" NOT IN (${owners})`)
     );
     const n = Number(r.rows?.[0]?.n) || 0;
-    if (n > 0) offenders.push({ junction, ownerTable, ownerKey, count: n });
+    if (n > 0) offenders.push({ junction, owners, ownerKey, count: n });
   }
 
   if (offenders.length === 0) {
@@ -966,8 +1092,7 @@ async function checkOrphanedJunctionRows(targetDir) {
   const total = offenders.reduce((n, o) => n + o.count, 0);
   const detail = offenders.map((o) => `    ${o.junction} — ${o.count} row(s)`);
   const deletes = offenders.map(
-    (o) =>
-      `      DELETE FROM "${o.junction}" WHERE "${o.ownerKey}" NOT IN (SELECT id FROM "${o.ownerTable}");`
+    (o) => `      DELETE FROM "${o.junction}" WHERE "${o.ownerKey}" NOT IN (${o.owners});`
   );
 
   return {
@@ -1224,6 +1349,7 @@ const CHECKS = [
   checkDbLocked,
   checkI18nVestigialColumns,
   checkI18nOrphanLocales,
+  checkLocalizedGlobalJunctionAnchor,
   checkFlatGlobalIdMismatch,
   checkLegacyContentStatus,
   checkOrphanedJunctionRows,

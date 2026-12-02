@@ -1,5 +1,6 @@
 // SvelteKit remote functions for settings management
 import { command, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { SystemSettingsService } from 'sailorcms/core/services/settings.server';
 
 /**
@@ -140,6 +141,7 @@ export const deleteSetting = command('unchecked', async ({ key }: { key: string 
  * Get a setting by key
  */
 export const getSetting = command('unchecked', async ({ key }: { key: string }) => {
+  if (!(await can('read', 'settings'))) return { success: false, error: 'Forbidden' };
   if (!key) {
     return { success: false, error: 'Setting key is required' };
   }
@@ -170,6 +172,7 @@ export const isRegistrationEnabled = command('unchecked', async () => {
  * Get multiple settings at once
  */
 export const getSettings = command('unchecked', async ({ keys }: { keys: string[] }) => {
+  if (!(await can('read', 'settings'))) return { success: false, error: 'Forbidden' };
   if (!Array.isArray(keys) || keys.length === 0) {
     return { success: false, error: 'Setting keys are required' };
   }

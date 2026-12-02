@@ -422,13 +422,14 @@ export async function loadGlobalsForList(
   // whatever it hands back — so not loading them here is what made the field
   // silently empty, and destructive on the paths that do persist it.
   //
-  // Junctions anchor on the main row id, matching the writer, unlike the array
-  // and file passes above which use `_localeId` when localized.
+  // Junctions anchor on `_localeId` when localized, like the array and file
+  // passes above.
   for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
     if ((fieldDef as any).relation?.type !== 'many-to-many') continue;
 
     const owners = isFlat ? [existingData] : items;
-    const ownerIds = owners.map((owner: any) => owner.id).filter(Boolean);
+    const ownerId = (owner: any) => owner._localeId ?? owner.id;
+    const ownerIds = owners.map(ownerId).filter(Boolean);
     const byOwner = await loadJunctionValuesForOwners(
       slug,
       'global_id',
@@ -437,7 +438,7 @@ export async function loadGlobalsForList(
       fieldDef
     );
     owners.forEach((owner: any) => {
-      owner[fieldName] = byOwner.get(owner.id) ?? [];
+      owner[fieldName] = byOwner.get(ownerId(owner)) ?? [];
     });
   }
 

@@ -20,6 +20,8 @@ import { getContentSettings } from '../../settings/i18n';
 import { reidNestedRows } from '../i18n-prefill.server';
 import { childTableName } from '../../utils/string';
 import { loadJunctionValues } from './junction-values.server';
+import { TagService } from '../../services/tag.server';
+import { log } from '../../utils/logger';
 import { loadReverseRelations } from '../../../utils/data/loaders/reverse-loader';
 
 export interface LoadGlobalItemOptions {
@@ -304,11 +306,27 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
   // back to prefill source row id; fall back to main id.
   const entityIdForChildren = (item as any)._localeId ?? prefillFromLocaleRowId ?? item.id;
 
+  const tagFieldNames = Object.entries(globalDefinition.fields)
+    .filter(([, def]) => (def as any).type === 'tags')
+    .map(([name]) => name);
+  if (tagFieldNames.length > 0) {
+    let tags: unknown[] = [];
+    try {
+      tags = entityIdForChildren
+        ? await TagService.getTagsForEntity(tablePrefix, entityIdForChildren)
+        : [];
+    } catch (error) {
+      log.warn('Failed to load tags for global item', { slug, error });
+    }
+    for (const name of tagFieldNames) item[name] = tags;
+  }
+
   // Load array/file/relation field data from relational tables. Child table
   // names are mode-agnostic (`global_<slug>_<field>`); for localized globals
   // their FK columns store the `_locales` row id.
   for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
     if ((fieldDef as any).type === 'file') {
+      const multiple = !!((fieldDef as any).items || (fieldDef as any).file)?.multiple;
       try {
         const fileTableName = childTableName(tablePrefix, fieldName);
         const fileRelationTable = schema[fileTableName as keyof typeof schema];
@@ -317,14 +335,14 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
             .select()
             .from(fileRelationTable)
             .where(eq((fileRelationTable as any).parent_id, entityIdForChildren))
-            .orderBy(asc((fileRelationTable as any).sort))
-            .limit(1);
-          item[fieldName] = fileResult.length > 0 ? fileResult[0].file_id : '';
+            .orderBy(asc((fileRelationTable as any).sort));
+          const fileIds = fileResult.map((r: any) => r.file_id).filter(Boolean);
+          item[fieldName] = multiple ? fileIds : (fileIds[0] ?? '');
         } else {
-          item[fieldName] = '';
+          item[fieldName] = multiple ? [] : '';
         }
       } catch {
-        item[fieldName] = '';
+        item[fieldName] = multiple ? [] : '';
       }
     } else if ((fieldDef as any).type === 'array') {
       try {
@@ -347,10 +365,14 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
       // Resolve single-FK relations server-side for better UX
       const relType = (fieldDef as any).relation?.type;
       if (relType === 'many-to-many') {
-        // Junctions anchor on the main row id, matching the writer — unlike the
-        // array/file child tables above, which use `entityIdForChildren`.
-        item[fieldName] = await loadJunctionValues(slug, 'global_id', item.id, fieldName, fieldDef);
-      } else if (relType === 'one-to-one' || relType === 'many-to-one') {
+        item[fieldName] = await loadJunctionValues(
+          slug,
+          'global_id',
+          entityIdForChildren,
+          fieldName,
+          fieldDef
+        );
+      } else if (relType === 'one-to-one' || relType === 'one-to-many') {
         const targetId = item[fieldName];
         if (targetId) {
           try {

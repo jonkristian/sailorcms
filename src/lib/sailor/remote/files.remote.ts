@@ -1,5 +1,6 @@
 // SvelteKit remote functions for file management (cross-cutting)
 import { command, query, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { db } from 'sailorcms/core/db/index.server';
 import { files as filesTable, users as usersTable } from '$sailor/generated/schema';
 import { eq, like, desc, inArray, sql, and, count } from 'drizzle-orm';
@@ -527,6 +528,7 @@ export const updateFilesTags = command(
  * Get a single file by ID
  */
 export const getFile = command('unchecked', async ({ fileId }: { fileId: string }) => {
+  if (!(await can('read', 'files'))) return { success: false, error: 'Forbidden' };
   if (!fileId) {
     return { success: false, error: 'File ID is required' };
   }
@@ -574,6 +576,7 @@ export const getFiles = query(
     type?: 'image' | 'document' | 'all';
     ids?: string[];
   }) => {
+    if (!(await can('read', 'files'))) return { success: false, error: 'Forbidden' };
     try {
       // If specific IDs are requested, fetch them directly
       if (ids && ids.length > 0) {
@@ -667,6 +670,7 @@ export const getFiles = query(
  * Get tags for a file
  */
 export const getFileTags = command('unchecked', async ({ fileId }: { fileId: string }) => {
+  if (!(await can('read', 'files'))) return { success: false, error: 'Forbidden' };
   if (!fileId) {
     return { success: false, error: 'File ID is required' };
   }
@@ -691,6 +695,7 @@ export const repairFileUrls = command(
     dryRun?: boolean;
     provider?: 'local' | 's3' | 'auto';
   }) => {
+    if (!(await can('update', 'files'))) return { success: false, error: 'Forbidden' };
     try {
       const stats = await repairFileURLs({
         dryRun,
@@ -715,6 +720,7 @@ export const repairFileUrls = command(
  * Check files in storage (dry run)
  */
 export const checkFiles = command('unchecked', async () => {
+  if (!(await can('read', 'files'))) return { success: false, error: 'Forbidden' };
   try {
     const stats = { scanned: 0, imported: 0, errors: 0, skipped: 0 };
 
@@ -926,6 +932,7 @@ export const editImage = command(
 export const findFilesByTags = command(
   'unchecked',
   async ({ tags, matchAll = false }: { tags: string[]; matchAll?: boolean }) => {
+    if (!(await can('read', 'files'))) return { success: false, error: 'Forbidden' };
     if (!Array.isArray(tags) || tags.length === 0) {
       return { success: false, error: 'Tags are required' };
     }
@@ -943,6 +950,7 @@ export const findFilesByTags = command(
  * Get author name by user ID
  */
 export const getAuthor = query('unchecked', async ({ userId }: { userId: string }) => {
+  if (!(await can('read', 'files'))) return { success: false, error: 'Forbidden' };
   if (!userId) return { success: true, name: null };
 
   try {

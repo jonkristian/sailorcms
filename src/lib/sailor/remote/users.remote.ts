@@ -1,4 +1,5 @@
 import { command, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { db } from 'sailorcms/core/db/index.server';
 import * as schema from '$sailor/generated/schema';
 import { asc, sql, eq } from 'drizzle-orm';
@@ -128,6 +129,7 @@ export const updateMyPreferences = command(
  * Get author name by user ID
  */
 export const getAuthor = command('unchecked', async ({ userId }: { userId: string }) => {
+  if (!(await can('read', 'content'))) return { success: false, error: 'Forbidden' };
   if (!userId) return { success: true, name: null };
 
   try {

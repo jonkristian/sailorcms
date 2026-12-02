@@ -1,4 +1,4 @@
-import { getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
@@ -18,8 +18,7 @@ const SLUG_PATTERN = /^[a-zA-Z0-9_-]+$/;
  * permission the admin content routes use.
  */
 export async function canReadContent(): Promise<boolean> {
-  const { locals } = getRequestEvent();
-  return await locals.security.hasPermission('read', 'content');
+  return can('read', 'content');
 }
 
 /**

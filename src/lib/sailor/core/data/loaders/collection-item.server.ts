@@ -357,7 +357,8 @@ export async function loadCollectionItem(
         }
         // Use the correct junction table naming convention.
         const junctionTableName =
-          (fieldDef as any).relation?.through || `junction_${junctionPrefix}_${fieldName}`;
+          (fieldDef as any).relation?.through ||
+          childTableName(`junction_${junctionPrefix}`, fieldName);
         const targetGlobal = (fieldDef as any).relation?.targetGlobal;
         const targetCollection = (fieldDef as any).relation?.targetCollection;
 
