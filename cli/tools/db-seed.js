@@ -10,7 +10,7 @@ import { createCliDbOrFail } from '../utils.js';
 let db = null;
 let roles, blockTypes, collectionTypes, globalTypes;
 let blockDefinitions, collectionDefinitions, globalDefinitions, settings;
-let CORE_FIELDS, BLOCK_CORE_FIELDS;
+let effectiveFields;
 async function getDb() {
   if (db) return db;
   const targetDir = process.cwd();
@@ -78,72 +78,13 @@ async function getDb() {
       'Sailor core types not found in node_modules/sailorcms. Re-run "bun install" / "npm install" to restore the package.'
     );
   }
-  const coreTypesMod = await import(pathToFileURL(coreTypesPath).href);
-  CORE_FIELDS = coreTypesMod.CORE_FIELDS;
-  BLOCK_CORE_FIELDS = coreTypesMod.BLOCK_CORE_FIELDS;
+
+  ({ effectiveFields } = await import(
+    pathToFileURL(
+      path.join(pkgRoot, 'src', 'lib', 'sailor', 'core', 'content', 'effective-fields.ts')
+    ).href
+  ));
   return db;
-}
-
-// Helper function to merge core fields with template fields
-function mergeWithCoreFields(templateFields, skipCoreFields = false) {
-  if (skipCoreFields) {
-    return templateFields;
-  }
-
-  const mergedFields = { ...CORE_FIELDS };
-
-  // Add template fields, handling override syntax for core fields
-  for (const [key, fieldDef] of Object.entries(templateFields)) {
-    if (key in CORE_FIELDS) {
-      // Handle override syntax for core fields
-      if (fieldDef.override) {
-        const { override, ui, ...otherProps } = fieldDef;
-        mergedFields[key] = {
-          ...CORE_FIELDS[key],
-          ...override,
-          core: true,
-          ...(ui && { ui }),
-          ...otherProps
-        };
-      } else {
-        // No `override` block — shallow-merge the field def onto the core field.
-        mergedFields[key] = { ...CORE_FIELDS[key], ...fieldDef, core: true };
-      }
-    } else {
-      mergedFields[key] = fieldDef;
-    }
-  }
-
-  return mergedFields;
-}
-
-// Helper function to merge block core fields with template fields
-function mergeWithBlockCoreFields(templateFields) {
-  const mergedFields = { ...BLOCK_CORE_FIELDS };
-
-  // Add template fields, handling override syntax for core fields
-  for (const [key, fieldDef] of Object.entries(templateFields)) {
-    if (key in BLOCK_CORE_FIELDS) {
-      // Handle override syntax for core fields
-      if (fieldDef.override) {
-        const { override, ui, ...otherProps } = fieldDef;
-        mergedFields[key] = {
-          ...BLOCK_CORE_FIELDS[key],
-          ...override,
-          core: true,
-          ...(ui && { ui }),
-          ...otherProps
-        };
-      } else {
-        // Fallback: direct override (use override property instead)
-        mergedFields[key] = { ...BLOCK_CORE_FIELDS[key], ...fieldDef, core: true };
-      }
-    } else {
-      mergedFields[key] = fieldDef;
-    }
-  }
-
-  return mergedFields;
 }
 
 // Seed roles first
@@ -206,7 +147,7 @@ export async function seedRegistry() {
 
       // Seed block types
       for (const [slug, definition] of Object.entries(blockDefinitions)) {
-        const mergedFields = mergeWithBlockCoreFields(definition.fields || {});
+        const mergedFields = effectiveFields('block', definition);
         const fields = JSON.stringify(mergedFields);
         const now = new Date();
         await tx
@@ -251,7 +192,7 @@ export async function seedRegistry() {
       // chase `updated_at` and shuffle on every seed.
       let collectionIndex = 0;
       for (const [slug, definition] of Object.entries(collectionDefinitions)) {
-        const mergedFields = mergeWithCoreFields(definition.fields || {});
+        const mergedFields = effectiveFields('collection', definition);
         const fields = JSON.stringify(mergedFields);
         // `access` rides the options blob — a single column already wired
         // through getCollectionType. Reader: JSON.parse(row.options).access.
@@ -306,9 +247,8 @@ export async function seedRegistry() {
       // Seed global types — same `sort` rule as collections (above).
       let globalIndex = 0;
       for (const [slug, definition] of Object.entries(globalDefinitions)) {
-        const skipCoreFields = definition.dataType === 'flat';
         const isFlat = definition.dataType === 'flat';
-        const mergedFields = mergeWithCoreFields(definition.fields || {}, skipCoreFields);
+        const mergedFields = effectiveFields('global', definition);
         const fields = JSON.stringify(mergedFields);
         // `access` rides the options blob — a single column already wired
         // through getGlobalType. Reader: JSON.parse(row.options).access.

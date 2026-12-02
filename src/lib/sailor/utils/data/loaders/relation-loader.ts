@@ -6,6 +6,7 @@ import { log } from 'sailorcms/core/utils/logger';
 import { childTableName } from 'sailorcms/core/utils/string';
 import { loadFileFields } from './file-loader';
 import { loadArrayFields } from './array-loader';
+import { fieldsOf } from 'sailorcms/core/content/definitions';
 
 export type RelationStatus = 'published' | 'draft' | 'all';
 
@@ -165,24 +166,10 @@ export async function loadOneToXRelations(
             try {
               if (relation.targetGlobal) {
                 targetContentType = 'global';
-                // Fetch global schema from database
-                const globalTypeRow = await db.query.globalTypes.findFirst({
-                  where: (globalTypes: any, { eq }: any) =>
-                    eq(globalTypes.slug, relation.targetGlobal)
-                });
-                if (globalTypeRow) {
-                  targetSchema = JSON.parse(globalTypeRow.schema);
-                }
+                targetSchema = fieldsOf('global', relation.targetGlobal);
               } else if (relation.targetCollection) {
                 targetContentType = 'collection';
-                // Fetch collection schema from database
-                const collectionTypeRow = await db.query.collectionTypes.findFirst({
-                  where: (collectionTypes: any, { eq }: any) =>
-                    eq(collectionTypes.slug, relation.targetCollection)
-                });
-                if (collectionTypeRow) {
-                  targetSchema = JSON.parse(collectionTypeRow.schema);
-                }
+                targetSchema = fieldsOf('collection', relation.targetCollection);
               }
 
               // Recursively load nested content data for the related object using the correct loader
@@ -335,24 +322,10 @@ export async function loadManyToManyRelations(
             try {
               if (relation.targetGlobal) {
                 targetContentType = 'global';
-                // Fetch global schema from database
-                const globalTypeRow = await db.query.globalTypes.findFirst({
-                  where: (globalTypes: any, { eq }: any) =>
-                    eq(globalTypes.slug, relation.targetGlobal)
-                });
-                if (globalTypeRow) {
-                  targetSchema = JSON.parse(globalTypeRow.schema);
-                }
+                targetSchema = fieldsOf('global', relation.targetGlobal);
               } else if (relation.targetCollection) {
                 targetContentType = 'collection';
-                // Fetch collection schema from database
-                const collectionTypeRow = await db.query.collectionTypes.findFirst({
-                  where: (collectionTypes: any, { eq }: any) =>
-                    eq(collectionTypes.slug, relation.targetCollection)
-                });
-                if (collectionTypeRow) {
-                  targetSchema = JSON.parse(collectionTypeRow.schema);
-                }
+                targetSchema = fieldsOf('collection', relation.targetCollection);
               }
 
               // Load nested content data for the related object using the correct loader

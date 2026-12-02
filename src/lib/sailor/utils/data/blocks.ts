@@ -24,6 +24,7 @@ import {
   type BlockGroupNode,
   type BlockOrGroup
 } from '../blocks';
+import { fieldsOf } from 'sailorcms/core/content/definitions';
 export { isBlockGroup, type BlockWithRelations, type BlockGroupNode, type BlockOrGroup };
 
 export interface LoadBlocksOptions {
@@ -295,7 +296,7 @@ export async function loadBlocks(options: LoadBlocksOptions = {}): Promise<Block
 
           // Load all fields (files, arrays, relations) if requested
           if (includeFileRelations || includeArrayRelations) {
-            const blockSchema = JSON.parse(blockType.schema);
+            const blockSchema = fieldsOf('block', blockType.slug);
             await loadBlockFields(
               enrichedBlock,
               blockType.slug,
@@ -392,7 +393,7 @@ export async function loadBlockById(
     });
 
     if (blockTypeDef) {
-      const blockSchema = JSON.parse(blockTypeDef.schema);
+      const blockSchema = fieldsOf('block', blockTypeDef.slug);
       await loadBlockFields(
         enrichedBlock,
         blockType,
@@ -565,7 +566,7 @@ async function enrichBlock(
 
   // Load relations if requested
   if (withRelations) {
-    const blockSchema = JSON.parse(blockTypeDef.schema);
+    const blockSchema = fieldsOf('block', blockTypeDef.slug);
     await loadBlockFields(enrichedBlock, blockType, blockSchema, loadFullFileObjects, status);
   }
 

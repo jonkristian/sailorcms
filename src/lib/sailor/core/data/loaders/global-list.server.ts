@@ -18,6 +18,7 @@ import { loadFileFields } from '../../../utils/data/loaders/file-loader';
 import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import type { Pagination } from '../../types';
+import { fieldsOf } from '../../content/definitions';
 
 export interface LoadGlobalsForListOptions {
   slug: string;
@@ -73,7 +74,7 @@ export async function loadGlobalsForList(
     slug: globalTypeRow.slug,
     description: globalTypeRow.description ?? undefined,
     dataType: globalTypeRow.data_type,
-    fields: JSON.parse(globalTypeRow.schema),
+    fields: fieldsOf('global', globalTypeRow.slug),
     options: globalTypeRow.options ? JSON.parse(globalTypeRow.options) : {},
     created_at: globalTypeRow.created_at,
     updated_at: globalTypeRow.updated_at

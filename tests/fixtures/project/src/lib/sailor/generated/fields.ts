@@ -480,6 +480,11 @@ export const fieldConfigurations = {
         },
         "parent_id": {
           "type": "relation",
+          "title": "Parent ID",
+          "required": false,
+          "core": true,
+          "description": "Parent item for nested relationships",
+          "hidden": true,
           "label": "Parent",
           "relation": {
             "type": "one-to-many",
@@ -739,7 +744,17 @@ export const fieldConfigurations = {
       "fields": {
         "title": {
           "type": "string",
+          "title": "Title",
+          "required": false,
+          "core": true,
           "label": "Title"
+        },
+        "sort": {
+          "type": "number",
+          "title": "Sort Order",
+          "required": true,
+          "default": 0,
+          "core": true
         },
         "image": {
           "type": "file",
@@ -771,6 +786,19 @@ export const fieldConfigurations = {
       "name": "Cards",
       "slug": "cards",
       "fields": {
+        "title": {
+          "type": "string",
+          "title": "Title",
+          "required": false,
+          "core": true
+        },
+        "sort": {
+          "type": "number",
+          "title": "Sort Order",
+          "required": true,
+          "default": 0,
+          "core": true
+        },
         "heading": {
           "type": "string",
           "label": "Heading"

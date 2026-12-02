@@ -10,6 +10,7 @@ import { generateSlug } from '../utils/common';
 import { childTableName } from '../utils/string';
 import { ensureUniqueSlug } from '../utils/slug';
 import { replaceOwnerEdges } from '../data/persisters/owner-edges.server';
+import { fieldsOf } from '../content/definitions';
 
 // WordPress REST API Response Interfaces
 export interface WordPressAPIPost {
@@ -482,8 +483,7 @@ export class WordPressImportService {
       return result;
     }
 
-    const collectionSchema = JSON.parse(collectionType.schema);
-    const collectionFields = collectionSchema.properties || collectionSchema;
+    const collectionFields = fieldsOf('collection', options.collectionSlug);
 
     // Use field mappings to determine what to import
     const fieldMappings = options.fieldMappings;

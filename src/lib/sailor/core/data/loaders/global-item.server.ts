@@ -23,6 +23,7 @@ import { loadJunctionValues } from './junction-values.server';
 import { TagService } from '../../services/tag.server';
 import { log } from '../../utils/logger';
 import { loadReverseRelations } from '../../../utils/data/loaders/reverse-loader';
+import { fieldsOf } from '../../content/definitions';
 
 export interface LoadGlobalItemOptions {
   slug: string;
@@ -77,7 +78,7 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
     slug: globalTypeRow.slug,
     description: globalTypeRow.description,
     dataType: globalTypeRow.data_type,
-    fields: JSON.parse(globalTypeRow.schema),
+    fields: fieldsOf('global', globalTypeRow.slug),
     options: globalTypeRow.options ? JSON.parse(globalTypeRow.options) : {},
     created_at: globalTypeRow.created_at,
     updated_at: globalTypeRow.updated_at

@@ -30,6 +30,7 @@ import { saveGlobalItem } from 'sailorcms/core/data/persisters/global-item.serve
 import { persistReverseRelations } from 'sailorcms/core/data/persisters/reverse-relations.server';
 import { replaceOwnerEdges } from 'sailorcms/core/data/persisters/owner-edges.server';
 import { getContentSettings } from 'sailorcms/utils/data/collections';
+import { fieldsOf } from 'sailorcms/core/content/definitions';
 
 /**
  * Persist a global's non-scalar relation data inside a transaction: top-level
@@ -604,7 +605,7 @@ export const updateRelationalGlobal = command(
         return { success: false, error: 'Invalid global type' };
       }
 
-      const globalFields = JSON.parse(globalTypeRow.schema);
+      const globalFields = fieldsOf('global', globalSlug);
 
       // Separate array fields from regular fields
       const arrayFields: Record<string, any[]> = {};

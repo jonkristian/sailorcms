@@ -37,6 +37,9 @@ export function registerDbGenerate(program) {
     });
 }
 
+/** Loaded from the package in generateSchema; used by the field and type emitters. */
+let effectiveFields;
+
 async function generateSchema() {
   const targetDir = process.cwd();
 
@@ -85,6 +88,9 @@ async function generateSchema() {
   const storage = await import(
     pathToFileURL(path.join(pkgRoot, 'src/lib/sailor/core/content/storage.ts')).href
   );
+  ({ effectiveFields } = await import(
+    pathToFileURL(path.join(pkgRoot, 'src/lib/sailor/core/content/effective-fields.ts')).href
+  ));
 
   // Extract the exports
   const { blockDefinitions } = blockDefinitionsModule;
@@ -441,13 +447,7 @@ function generateFieldConfigs(
 
   // Process collections
   for (const [slug, definition] of Object.entries(collectionDefinitions)) {
-    const mergedFields = mergeWithCoreFields(
-      definition.fields || {},
-      definition.skipCoreFields || false,
-      definition.options || {},
-      false,
-      { CORE_FIELDS, SEO_FIELDS }
-    );
+    const mergedFields = effectiveFields('collection', definition);
 
     fieldConfigs.collections[slug] = {
       name: definition.name,
@@ -462,14 +462,7 @@ function generateFieldConfigs(
 
   // Process globals
   for (const [slug, definition] of Object.entries(globalDefinitions)) {
-    const isFlat = definition.dataType === 'flat';
-    const mergedFields = mergeWithCoreFields(
-      definition.fields || {},
-      definition.skipCoreFields || false,
-      {}, // globals never get SEO fields
-      isFlat,
-      { CORE_FIELDS, SEO_FIELDS }
-    );
+    const mergedFields = effectiveFields('global', definition);
 
     fieldConfigs.globals[slug] = {
       name: definition.name,
@@ -485,13 +478,7 @@ function generateFieldConfigs(
 
   // Process blocks
   for (const [slug, definition] of Object.entries(blockDefinitions)) {
-    const mergedFields = mergeWithCoreFields(
-      definition.fields || {},
-      true, // blocks skip core fields by default
-      definition.options || {},
-      false,
-      { CORE_FIELDS, SEO_FIELDS }
-    );
+    const mergedFields = effectiveFields('block', definition);
 
     fieldConfigs.blocks[slug] = {
       name: definition.name,
@@ -521,90 +508,6 @@ function generateFieldConfigs(
   fs.writeFileSync(fieldsPath, settingsContent);
 }
 
-function mergeWithCoreFields(
-  templateFields,
-  skipCoreFields = false,
-  options = {},
-  isFlat = false,
-  { CORE_FIELDS, SEO_FIELDS }
-) {
-  if (skipCoreFields && !isFlat) {
-    return templateFields;
-  }
-
-  // For flat globals, only include audit fields, not content-related fields
-  if (isFlat) {
-    const auditFields = {
-      last_modified_by: CORE_FIELDS.last_modified_by
-    };
-
-    // Add template fields, handling override syntax for audit fields
-    const mergedFields = { ...auditFields };
-    for (const [key, fieldDef] of Object.entries(templateFields)) {
-      const isInAuditFields = key in auditFields;
-
-      if (isInAuditFields) {
-        // Handle override syntax for audit fields
-        if (fieldDef.override) {
-          const { override, ...otherProps } = fieldDef;
-          const baseField = auditFields[key];
-          mergedFields[key] = { ...baseField, ...otherProps };
-        } else {
-          mergedFields[key] = fieldDef;
-        }
-      } else {
-        mergedFields[key] = fieldDef;
-      }
-    }
-
-    return mergedFields;
-  }
-
-  // Start with all core fields
-  const mergedFields = { ...CORE_FIELDS };
-
-  // SEO fields, matching the schema generator: collections with `options.seo`
-  if (options.seo === true) {
-    Object.assign(mergedFields, SEO_FIELDS);
-  }
-
-  // Add template fields, handling override syntax
-  for (const [key, fieldDef] of Object.entries(templateFields)) {
-    const isInCoreFields = key in CORE_FIELDS;
-    const isInSeoFields = key in SEO_FIELDS;
-
-    if (isInCoreFields || isInSeoFields) {
-      // Handle override syntax for core/SEO fields
-      if (fieldDef.override) {
-        const { override, ...otherProps } = fieldDef;
-        const baseField = isInCoreFields ? CORE_FIELDS[key] : SEO_FIELDS[key];
-        mergedFields[key] = { ...baseField, ...otherProps };
-      } else {
-        mergedFields[key] = fieldDef;
-      }
-    } else {
-      mergedFields[key] = fieldDef;
-    }
-  }
-
-  return mergedFields;
-}
-
-/**
- * Convert a human-readable name to a valid TypeScript identifier.
- *
- * Splits on common separators (whitespace, em dash, en dash, hyphen,
- * underscore, period) and PascalCases the parts. Preserves Unicode letters
- * (`å`, `ø`, `æ`, etc. are valid TS identifier chars) but strips anything
- * that isn't a letter, digit, `$`, or `_`. Ensures the result starts with
- * a letter or underscore so it parses cleanly.
- *
- * Examples:
- *   'Hero Section'         → 'HeroSection'
- *   'Partnere—logobånd'    → 'PartnereLogobånd'    (em dash split, å kept)
- *   'Forespørselsskjema'   → 'Forespørselsskjema'  (ø kept as-is)
- *   '1st Block'            → 'Block'                (leading digit stripped)
- */
 function toValidIdentifier(name) {
   const parts = String(name || '')
     .split(/[\s\-—–_.]+/)
@@ -638,13 +541,7 @@ function generateTypes(
 
   // Process collections
   for (const [slug, definition] of Object.entries(collectionDefinitions)) {
-    const mergedFields = mergeWithCoreFields(
-      definition.fields || {},
-      definition.skipCoreFields || false,
-      definition.options || {},
-      false,
-      { CORE_FIELDS, SEO_FIELDS }
-    );
+    const mergedFields = effectiveFields('collection', definition);
 
     fieldConfigs.collections[slug] = {
       name: definition.name,
@@ -659,14 +556,7 @@ function generateTypes(
 
   // Process globals
   for (const [slug, definition] of Object.entries(globalDefinitions)) {
-    const isFlat = definition.dataType === 'flat';
-    const mergedFields = mergeWithCoreFields(
-      definition.fields || {},
-      definition.skipCoreFields || false,
-      {}, // globals never get SEO fields
-      isFlat,
-      { CORE_FIELDS, SEO_FIELDS }
-    );
+    const mergedFields = effectiveFields('global', definition);
 
     fieldConfigs.globals[slug] = {
       name: definition.name,
@@ -682,13 +572,7 @@ function generateTypes(
 
   // Process blocks
   for (const [slug, definition] of Object.entries(blockDefinitions)) {
-    const mergedFields = mergeWithCoreFields(
-      definition.fields || {},
-      true, // blocks skip core fields by default
-      definition.options || {},
-      false,
-      { CORE_FIELDS, SEO_FIELDS }
-    );
+    const mergedFields = effectiveFields('block', definition);
 
     fieldConfigs.blocks[slug] = {
       name: definition.name,

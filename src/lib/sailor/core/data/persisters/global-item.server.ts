@@ -29,6 +29,7 @@ import { syncArrayRowFiles, clearArrayRowFiles } from './array-row-files.server'
 import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import { runTemplateHook, type TemplateHookUser } from '../../hooks/template-hooks';
+import { fieldsOf } from '../../content/definitions';
 
 export interface SaveGlobalItemOptions {
   globalSlug: string;
@@ -102,7 +103,7 @@ export async function saveGlobalItem(opts: SaveGlobalItemOptions): Promise<SaveG
     }
     const isFlat = dataType === 'flat';
 
-    const globalFields = JSON.parse(globalTypeRow.schema);
+    const globalFields = fieldsOf('global', globalSlug);
 
     // For flat globals, the id is the slug (singleton convention). For
     // repeatable, use the provided id or generate a fresh one (create path).

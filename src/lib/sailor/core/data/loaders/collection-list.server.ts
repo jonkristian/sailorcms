@@ -23,6 +23,7 @@ import {
   resolveRelationTables
 } from '../../../utils/data/loaders/relation-filter';
 import { getAllDescendantItems } from '../../../utils/data/collections';
+import { fieldsOf } from '../../content/definitions';
 
 /**
  * Attach many-to-many values for any field the template marks `showInTable`.
@@ -288,7 +289,7 @@ export async function loadCollectionList(
     // Convert null → undefined to match the optional shape consumed by Svelte
     // components (Header expects `string | undefined`, not `string | null`).
     description: collectionTypeRow.description ?? undefined,
-    fields: JSON.parse(collectionTypeRow.schema),
+    fields: fieldsOf('collection', collectionTypeRow.slug),
     options,
     created_at: collectionTypeRow.created_at,
     updated_at: collectionTypeRow.updated_at

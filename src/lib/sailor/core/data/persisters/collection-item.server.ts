@@ -29,6 +29,7 @@ import { blockGroupsEnabled } from '$sailor/generated/block-groups';
 import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import { runTemplateHook, type TemplateHookUser } from '../../hooks/template-hooks';
+import { fieldsOf } from '../../content/definitions';
 
 export interface SaveCollectionItemOptions {
   collectionSlug: string;
@@ -98,18 +99,8 @@ export async function saveCollectionItem(
       return { success: false, error: 'Collection not found' };
     }
 
-    const collectionSchema = JSON.parse(collectionType.schema);
     const collectionOptions = collectionType.options ? JSON.parse(collectionType.options) : {};
-    let collectionFields = collectionSchema.properties || collectionSchema;
-
-    // Add SEO fields if SEO is enabled
-    if (collectionOptions.seo) {
-      const { SEO_FIELDS } = await import('../../types');
-      collectionFields = {
-        ...collectionFields,
-        ...SEO_FIELDS
-      };
-    }
+    const collectionFields = fieldsOf('collection', collectionSlug);
 
     // Get all block types for block processing
     const allBlockTypes = await db.query.blockTypes.findMany();
@@ -119,7 +110,7 @@ export async function saveCollectionItem(
         name: blockType.name,
         slug: blockType.slug,
         description: blockType.description,
-        fields: JSON.parse(blockType.schema)
+        fields: fieldsOf('block', blockType.slug)
       };
     }
 

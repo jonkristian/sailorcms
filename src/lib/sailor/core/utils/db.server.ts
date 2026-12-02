@@ -1,6 +1,7 @@
 import { db } from '../db/index.server';
 import { eq } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
+import { fieldsOf } from '../content/definitions';
 
 /**
  * Type and options rows, memoised for a few seconds.
@@ -146,7 +147,7 @@ export async function getCollectionType(collectionSlug: string) {
         slug: collectionType.slug,
         description: collectionType.description,
         icon: collectionType.icon,
-        fields: JSON.parse(collectionType.schema),
+        fields: fieldsOf('collection', collectionType.slug),
         options: JSON.parse(collectionType.options || '{}'),
         created_at: collectionType.created_at,
         updated_at: collectionType.updated_at
@@ -183,7 +184,7 @@ export async function getGlobalType(globalSlug: string) {
         description: globalType.description,
         icon: globalType.icon,
         dataType: globalType.data_type,
-        fields: JSON.parse(globalType.schema),
+        fields: fieldsOf('global', globalType.slug),
         options: JSON.parse(globalType.options || '{}'),
         created_at: globalType.created_at,
         updated_at: globalType.updated_at
@@ -215,7 +216,7 @@ export async function getBlockType(blockSlug: string) {
         name: blockType.name,
         slug: blockType.slug,
         description: blockType.description,
-        fields: JSON.parse(blockType.schema),
+        fields: fieldsOf('block', blockType.slug),
         created_at: blockType.created_at,
         updated_at: blockType.updated_at
       };

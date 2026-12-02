@@ -123,6 +123,7 @@ export interface HeroBlock {
   created_at: Date;
   updated_at: Date;
   title?: string;
+  sort: number;
   image?: string;
   ctaButtons?: { text?: string; url?: string }[];
 }
@@ -132,6 +133,8 @@ export interface CardsBlock {
   id: string;
   created_at: Date;
   updated_at: Date;
+  title?: string;
+  sort: number;
   heading?: string;
   picks?: Article[];
   cards?: { title?: string; image?: string; links?: { label?: string; url?: string }[] }[];

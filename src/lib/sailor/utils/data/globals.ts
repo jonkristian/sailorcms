@@ -23,6 +23,7 @@ import { assertAccess, AccessDeniedError } from './access';
 import { parseDate, groupItemsByField } from './internal';
 import { getContentSettings, buildLocaleHref, getAllDescendantItems } from './collections';
 import { buildRelationshipSubquery } from './loaders/relation-filter';
+import { fieldsOf } from 'sailorcms/core/content/definitions';
 
 /**
  * True if the consumer marked this global `localized: true` in its template.
@@ -1227,7 +1228,7 @@ async function enrichGlobalItem<T extends GlobalTypes = GlobalTypes>(
       const taggableType = `global_${globalSlug}`;
       const taggableId = (enrichedItem as any)._localeId ?? enrichedItem.id;
       const tags = await TagService.getTagsForEntity(taggableType, taggableId);
-      const globalFields = JSON.parse(globalType.schema);
+      const globalFields = fieldsOf('global', globalSlug);
       Object.entries(globalFields).forEach(([fieldName, fieldDef]) => {
         if ((fieldDef as any).type === 'tags') {
           enrichedItem[fieldName] = tags;
@@ -1263,7 +1264,7 @@ async function enrichGlobalItem<T extends GlobalTypes = GlobalTypes>(
   // Load global data (arrays, files, many-to-many relations)
   if (withRelations) {
     try {
-      const globalFields = JSON.parse(globalType.schema);
+      const globalFields = fieldsOf('global', globalSlug);
       const preservedItems = enrichedItem.items;
 
       await loadGlobalFields(enrichedItem, globalSlug, globalFields, loadFullFileObjects, status);

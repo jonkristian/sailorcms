@@ -19,6 +19,13 @@ export type EntityKind = 'collection' | 'global' | 'block';
  */
 export type StorageKind = 'column' | 'array' | 'file' | 'junction' | 'tags' | 'reverse';
 
+/**
+ * A field as a template declares it and `generated/fields.ts` holds it. Loose
+ * on purpose: field types carry their own keys (options, items, relation, …).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type FieldConfig = Record<string, any>;
+
 /** The parts of a field definition storage cares about. */
 export interface StoredField {
   type?: string;
@@ -183,6 +190,6 @@ function toId(value: unknown): string | null {
   return null;
 }
 
-function isRecord(value: unknown): value is Record<string, any> {
+function isRecord(value: unknown): value is FieldConfig {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }

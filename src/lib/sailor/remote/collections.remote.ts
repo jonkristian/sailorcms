@@ -11,6 +11,7 @@ import { getCollections } from 'sailorcms/utils/data/collections';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { canReadContent, resolveTarget } from 'sailorcms/core/data/content-target.server';
 import { resolveRelationTables } from 'sailorcms/utils/data/loaders/relation-filter';
+import { fieldsOf } from 'sailorcms/core/content/definitions';
 
 /**
  * Find a non-colliding slug for a given collection/global table.
@@ -64,9 +65,7 @@ export const getCollectionFields = command(
         return { success: false, error: 'Collection not found' };
       }
 
-      // Parse schema to get fields
-      const schema = JSON.parse(collectionType.schema);
-      const fieldsData = schema.properties || schema;
+      const fieldsData = fieldsOf('collection', collection);
 
       // Transform fields into a usable format
       const fields = Object.entries(fieldsData).map(([key, field]: [string, any]) => ({

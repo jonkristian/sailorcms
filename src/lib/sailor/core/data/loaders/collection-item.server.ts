@@ -27,6 +27,7 @@ import { randomUUID } from 'crypto';
 
 import { reidNestedRows, reidRows } from '../i18n-prefill.server';
 import { loadReverseRelations } from '../../../utils/data/loaders/reverse-loader';
+import { fieldsOf } from '../../content/definitions';
 
 export interface LoadCollectionItemOptions {
   slug: string;
@@ -113,7 +114,7 @@ export async function loadCollectionItem(
     throw err;
   }
 
-  const effectiveFields = JSON.parse(collectionTypeRow.schema);
+  const effectiveFields = fieldsOf('collection', collectionTypeRow.slug);
 
   const collectionDefinition = {
     id: collectionTypeRow.id,
@@ -144,7 +145,7 @@ export async function loadCollectionItem(
       icon: template.icon ?? null,
       category: template.category ?? null,
       options: template.options ?? {},
-      fields: JSON.parse(blockType.schema)
+      fields: fieldsOf('block', blockType.slug)
     };
   }
 
