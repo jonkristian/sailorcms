@@ -14,6 +14,7 @@ export default ts.config(
     ignores: [
       'src/lib/components/ui/**/*', // Ignore shadcn-svelte UI components
       'src/lib/sailor/generated/**/*', // Ignore generated schema files
+      'tests/fixtures/project/src/lib/sailor/generated/**/*',
       'cli/**/*', // CLI tools are separate Node.js utilities
       'docs/**/*', // Documentation files
       'drizzle/**/*' // Database migration files

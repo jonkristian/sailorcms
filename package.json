@@ -98,7 +98,9 @@
     "check:watch": "paraglide-js compile --project ./src/lib/sailor/project.inlang --outdir ./src/lib/sailor/i18n/paraglide && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "format": "prettier --write .",
     "lint": "prettier --check . && eslint .",
-    "sailor": "bun cli/index.js"
+    "sailor": "bun cli/index.js",
+    "test": "vitest run",
+    "test:fixtures": "cd tests/fixtures/project && DATABASE_URL=file::memory: bun ../../../cli/index.js db:generate"
   },
   "devDependencies": {
     "@eslint/compat": "^2.1.1",
@@ -124,7 +126,8 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1170.0",

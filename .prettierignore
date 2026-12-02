@@ -7,3 +7,6 @@ bun.lockb
 
 # Third-party UI components (shadcn-svelte)
 src/lib/components/ui/
+
+# Generated from the fixture templates by `npm run test:fixtures`
+tests/fixtures/project/src/lib/sailor/generated/
