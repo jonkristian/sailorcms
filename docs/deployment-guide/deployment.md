@@ -30,14 +30,14 @@ Deploy to Coolify with these settings:
 - **Install Command**: `npm install`
 - **Build Command**: `npm run build`
 - **Start Command**: `node build`
-- **After deployment**: Run `bun sailor db:restore --force` in terminal to restore from S3
+- **After deployment**: Run `npx sailor db:restore --force` in terminal to restore from S3
 
 **Fresh Deployment (new projects only):**
 
 - **Install Command**: `npm install`
 - **Build Command**: `npm run build`
 - **Start Command**: `node build`
-- **After deployment**: Run `bun sailor db:update` in terminal to initialize database
+- **After deployment**: Run `npx sailor db:update` in terminal to initialize database
 
 ### SQLite with Persistent Storage
 
@@ -92,7 +92,7 @@ Set up automated database backups using Coolify's cron jobs:
 
 - Add a cron job service in Coolify
 - **Schedule**: `0 2 * * *` (daily at 2 AM)
-- **Command**: `bun sailor db:backup`
+- **Command**: `npx sailor db:backup`
 - Configure S3/R2 environment variables for cloud backup storage
 
 ### Deployment Process
@@ -103,8 +103,8 @@ Set up automated database backups using Coolify's cron jobs:
 4. **Add Persistent Storage**: Configure `/app/data` volume mount
 5. **Deploy**: Trigger the initial deployment
 6. **Initialize Database**:
-   - For fresh projects: Run `bun sailor db:update` in terminal
-   - For existing projects: Run `bun sailor db:restore --force` in terminal
+   - For fresh projects: Run `npx sailor db:update` in terminal
+   - For existing projects: Run `npx sailor db:restore --force` in terminal
 
 ### Post-Deployment Setup
 
@@ -112,7 +112,7 @@ After successful deployment:
 
 1. **Access Admin Panel**: Visit `https://your-domain.com/sailor`
 2. **Create Admin User**: Register your first admin account
-3. **Set User Role**: Run `bun sailor users:role your-email@domain.com admin` in terminal
+3. **Set User Role**: Run `npx sailor users:role your-email@domain.com admin` in terminal
 4. **Test Backup/Restore**: Verify your backup system works
 5. **Configure Content**: Start creating your content structure
 
@@ -133,9 +133,9 @@ After successful deployment:
 **Schema drift after deployment / `db:update` refuses with "Schema drift detected":**
 
 - This means migration tracking thinks migrations are applied but the DB doesn't match (most often seen after upgrading pre-0.4.0 push-mode DBs)
-- Run `bun sailor db:repair --dry-run` in terminal to preview missing columns
-- Run `bun sailor db:repair` to apply them — purely additive (`ALTER TABLE ADD COLUMN` only)
-- Take a backup first if production-adjacent: `bun sailor db:backup`
+- Run `npx sailor db:repair --dry-run` in terminal to preview missing columns
+- Run `npx sailor db:repair` to apply them — purely additive (`ALTER TABLE ADD COLUMN` only)
+- Take a backup first if production-adjacent: `npx sailor db:backup`
 
 **File Upload Issues:**
 

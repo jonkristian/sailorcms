@@ -11,14 +11,16 @@ A **smooth Sailin'** template-driven CMS that installs into your existing Svelte
 - **Install into Existing Projects** - Add Sailor to any SvelteKit project with one command
 - **Template-Driven** - Define collections, blocks, and globals as templates to build your own CMS
 - **Auto-Generated Schema** - Database tables and migrations created from your templates
-- **Modern Admin UI** - Beautiful, responsive interface built with shadcn/ui components
+- **Modern Admin UI** - Responsive interface built with shadcn-svelte, in English and Norwegian
 - **Revision History** - Opt-in per-collection snapshots with inline diff and one-click restore
-- **File Management** - Image transformation, S3/cloud storage, and URL repair tools
+- **File Management** - Image editing with focal points, S3/cloud storage, and usage tracking
 - **Full TypeScript** - Type safety with generated types
 
 ## Quick Start
 
 **Install Sailor CMS into an existing SvelteKit project:**
+
+> Requires SvelteKit 3 and Node.js 22.17+. Upgrading from a SvelteKit 2 project? `npx sailor core:update` migrates most of it; see [Getting Started](https://jonkristian.github.io/sailorcms/getting-started).
 
 ```bash
 npm install github:jonkristian/sailorcms
@@ -59,7 +61,9 @@ Sailor CMS uses a **template-driven approach**:
 - **Flexible Blocks** - Reusable content components with drag & drop
 - **Rich Text Editor** - TipTap-powered WYSIWYG with syntax highlighting
 - **Revision History** - Opt in per template; browse past saves with inline diff and restore in one click
-- **File Management** - Upload, organize, and transform images with S3 support
+- **File Management** - Upload, organize, crop, rotate and set focal points, with S3 support; see where each file is used
+- **Home Page Switch** - Editors pick which item is served at `/`, right from the editor
+- **Dashboard** - Your drafts, recent changes by everyone, and images missing alt text
 - **Relations & Tags** - Connect content with tagging and relations
 
 ### Outbound Mail
@@ -73,7 +77,8 @@ Sailor CMS uses a **template-driven approach**:
 - **Template System** - Define content structure in TypeScript
 - **Utility Functions** - Load collections, globals, and files with complete objects
 - **Image Processing** - Transform, resize, and optimize images with caching
-- **Locale-Aware Admin** - Per-user date format preference (BCP-47), with central helpers ready for i18n
+- **Translated Admin** - English and Norwegian, picked per user, with per-user date formats
+- **Content Translation** - Localized collections and globals, hreflang, sitemap and language switcher helpers
 
 ## Documentation
 
@@ -85,6 +90,8 @@ Key sections:
 - **[Deployment](https://jonkristian.github.io/sailorcms/deployment-guide)** - Production deployment with Coolify
 - **[Templates](https://jonkristian.github.io/sailorcms/core-concepts/templates)** - Creating collections, blocks, and globals
 - **[Field Types](https://jonkristian.github.io/sailorcms/core-concepts/field-types)** - Complete field reference
+- **[Content Translation](https://jonkristian.github.io/sailorcms/core-concepts/content-translation)** - Localized content and routing
+- **[Environment Variables](https://jonkristian.github.io/sailorcms/environment-variables)** - Declaring env vars in `src/env.ts`
 - **[Utilities](https://jonkristian.github.io/sailorcms/reference/utilities)** - Frontend helpers and API reference
 - **[ACL](https://jonkristian.github.io/sailorcms/rbac/acl)** - User roles and permissions
 
@@ -106,6 +113,10 @@ npx sailor db:backup             # Backup database to S3/local
 npx sailor db:restore            # Restore database from backup
 npx sailor db:repair             # Apply missing columns to a drifted DB (--dry-run supported)
 npx sailor db:repair-timestamps  # Fix ms-leaked timestamps to seconds (--dry-run supported)
+npx sailor db:repair-accounts    # Repair auth account rows (--dry-run supported)
+
+# Content
+npx sailor content:purge-locale <code>  # Delete a removed locale's translations
 
 # Search
 npx sailor search:reindex  # Rebuild the search_index table

@@ -16,7 +16,7 @@ Status: 0.8.x, experimental/beta. Uses experimental SvelteKit remote functions a
 - `npm run format` — prettier write
 - `npm run build` — production build (adapter-node)
 - `npx sailor db:update` — regenerate schema + types + apply migrations from `templates/`. **Run after any template change.**
-- `npx sailor <cmd>` or `bun cli/index.js <cmd>` — full CLI (`db:*`, `users:*`, `files:*`, `core:*`).
+- `npx sailor <cmd>` or `bun cli/index.js <cmd>` — full CLI (`core:*`, `db:*`, `users:*`, `content:purge-locale`, `search:reindex`, `doctor`, `dev:sync-ui`).
 
 For UI-facing changes, run the dev server and exercise the feature — there's no test suite.
 
@@ -45,7 +45,7 @@ For UI-facing changes, run the dev server and exercise the feature — there's n
 
 ### CLI
 
-`bin/sailor.js` → `cli/index.js` (commander). Each command registers from `cli/tools/` (`cms-init`, `cms-update`, `db-update`, `db-generate`, `db-backup`, `db-restore`, `db-seed`, `users-manage`).
+`bin/sailor.js` → `cli/index.js` (commander). Each command registers from a module in `cli/tools/` (e.g. `cms-init`, `cms-update`, `db-update`, `db-repair`, `doctor`, `users-manage`); `cli/index.js` is the full list.
 
 ## Conventions and gotchas
 

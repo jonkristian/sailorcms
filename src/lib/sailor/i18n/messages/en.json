@@ -439,7 +439,7 @@
   "dashboard_logbook_created": "created",
   "dashboard_logbook_edited": "edited",
   "dashboard_content_title": "Content",
-  "dashboard_content_drafts": "{count} drafts",
+  "dashboard_content_drafts": "{count} in draft",
   "dashboard_files_count": "{count} files",
   "dashboard_uploads_title": "Latest uploads",
   "dashboard_media_library": "Media library",
