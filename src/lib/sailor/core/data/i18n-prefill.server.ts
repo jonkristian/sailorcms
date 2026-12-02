@@ -13,25 +13,35 @@
 import { randomUUID } from 'crypto';
 
 /**
- * Recursively assign fresh UUIDs to any nested array-of-row values on an
- * object. Walks plain objects + arrays; primitives / dates / null are
- * left alone. Caller is responsible for assigning the top-level object's
- * id (`obj.id = randomUUID()`).
- *
- * Use on each top-level row returned from the prefill — the function
- * walks INSIDE that row, reassigning ids on every nested array's
- * elements. For a block with a `highlights: [{ id, title }, ...]`
- * nested array, after this call each highlight has a fresh id.
+ * Give a list of sibling rows fresh UUIDs, then recurse into each row's
+ * nested arrays. A nestable array keeps its tree in `parent_id`, which points
+ * at a sibling's id, so those are remapped to the new ids too.
+ */
+export function reidRows(rows: unknown[]): void {
+  const remap = new Map<string, string>();
+  const objects = rows.filter(
+    (row): row is Record<string, any> => !!row && typeof row === 'object' && !Array.isArray(row)
+  );
+  for (const row of objects) {
+    const newId = randomUUID();
+    if (row.id) remap.set(String(row.id), newId);
+    row.id = newId;
+  }
+  for (const row of objects) {
+    if (row.parent_id && remap.has(String(row.parent_id))) {
+      row.parent_id = remap.get(String(row.parent_id));
+    }
+    reidNestedRows(row);
+  }
+}
+
+/**
+ * Re-id every nested array of rows inside `obj` (see `reidRows`). The
+ * caller assigns the top-level object's own id.
  */
 export function reidNestedRows(obj: any): void {
   if (!obj || typeof obj !== 'object') return;
   for (const value of Object.values(obj)) {
-    if (!Array.isArray(value)) continue;
-    for (const row of value) {
-      if (row && typeof row === 'object' && !Array.isArray(row)) {
-        (row as any).id = randomUUID();
-        reidNestedRows(row);
-      }
-    }
+    if (Array.isArray(value)) reidRows(value);
   }
 }

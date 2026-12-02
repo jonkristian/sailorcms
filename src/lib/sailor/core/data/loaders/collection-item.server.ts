@@ -25,7 +25,7 @@ import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import { randomUUID } from 'crypto';
 
-import { reidNestedRows } from '../i18n-prefill.server';
+import { reidNestedRows, reidRows } from '../i18n-prefill.server';
 import { loadReverseRelations } from '../../../utils/data/loaders/reverse-loader';
 
 export interface LoadCollectionItemOptions {
@@ -556,12 +556,7 @@ export async function loadCollectionItem(
     for (const fieldName of Object.keys(collectionDefinition.fields || {})) {
       const fieldDef: any = (collectionDefinition.fields as any)[fieldName];
       if (fieldDef?.type === 'array' && Array.isArray((page as any)[fieldName])) {
-        for (const row of (page as any)[fieldName]) {
-          if (row && typeof row === 'object') {
-            row.id = randomUUID();
-            reidNestedRows(row);
-          }
-        }
+        reidRows((page as any)[fieldName]);
       }
     }
   }

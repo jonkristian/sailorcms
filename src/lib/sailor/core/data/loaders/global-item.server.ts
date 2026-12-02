@@ -17,7 +17,7 @@ import { eq, and, asc } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { getCurrentTimestamp } from '../../utils/date';
 import { getContentSettings } from '../../settings/i18n';
-import { reidNestedRows } from '../i18n-prefill.server';
+import { reidRows } from '../i18n-prefill.server';
 import { childTableName } from '../../utils/string';
 import { loadJunctionValues } from './junction-values.server';
 import { TagService } from '../../services/tag.server';
@@ -410,12 +410,7 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
     for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
       const fd: any = fieldDef;
       if (fd?.type === 'array' && Array.isArray((item as any)[fieldName])) {
-        for (const row of (item as any)[fieldName]) {
-          if (row && typeof row === 'object') {
-            row.id = randomUUID();
-            reidNestedRows(row);
-          }
-        }
+        reidRows((item as any)[fieldName]);
       }
     }
   }
