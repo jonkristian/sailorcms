@@ -2,6 +2,39 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.0.0] - 2 December 2026
+
+### Upgrading
+
+- **Requires SvelteKit 3 and Node.js 22.17+.** Run `npx sailor core:update`, then `npx sailor db:update`, then `npx sailor doctor`.
+- `core:update` moves `svelte.config.js` into `sveltekit({...})` in `vite.config.ts` (keeping a `.bak`), adds the `sailor()` plugin from `sailorcms/vite`, points `tsconfig.json` at `$app/tsconfig`, and rewrites `$app/environment` and `$env/*` in your code. What it can't rewrite safely (`$app/stores`, `$lib`, undeclared env vars) is listed at the end of the run and by `doctor`.
+- Env vars must be declared in `src/env.ts`. Sailor's come from `sailorEnvVars` in `sailorcms/utils/env`, spread in by `core:init` and `core:update`.
+- `db:update` adds four columns to `files` for image editing.
+- Coolify and similar: `railpack.json` replaces `nixpacks.toml`; pick Railpack as the build pack.
+
+### Added
+
+- **Harbour admin redesign.** New theme, sail logo and loader, icon rail navigation, and new dashboard, editor, list, media and settings screens.
+- **Admin in English and Norwegian**, picked per user.
+- **Image editing.** Crop, rotate, flip and set a focal point from the media library. The original is kept, and `getImage()` keeps the focal point in view on cover crops.
+- **Home page switch** in the editor, stored by id so renaming a slug can't break it. Collections opt in with `options.homepage`. `getHomeItem()` and the sitemap read it first; new `getHomeSlug()`.
+- **Power editing**, a denser editor layout as a user setting, toggled with Ctrl+. anywhere.
+- **File usage.** Each file shows where it's used, with views for missing alt text and unused files.
+- Block templates take `icon` and `category` for the block picker.
+- List screens: status views with counts, missing-language view, bulk publish and unpublish, Shift-click ranges, remembered folds.
+
+### Changed
+
+- The `compact` editor layout is now Power editing; saved preferences carry over.
+- An item set with the home page switch wins over `content.home`. Nothing changes until someone uses the switch.
+
+### Fixed
+
+- Deleted items showed in dashboard activity.
+- Repeatable global links from the dashboard went to the wrong page.
+- Type errors in projects with block groups turned off.
+- Node 26 warned about `localStorage` being read on the server in the editor.
+
 ## [1.0.1] - 17 November 2026
 
 ### Fixed
