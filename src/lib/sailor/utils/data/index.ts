@@ -43,7 +43,7 @@ export {
 export { loadBlocksForCollection, type BlockWithRelations } from './blocks';
 
 // Home page
-export { getHomeItem, getHomeItemFor } from './home';
+export { getHomeItem, getHomeItemFor, getHomeSlug } from './home';
 export { getHomeConfig } from '../../core/settings/home';
 
 // Access control — exported so consumers can `instanceof`-check the error

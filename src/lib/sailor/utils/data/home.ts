@@ -1,18 +1,18 @@
-// `content.home` resolver — bridges the static declaration (collectionSlug
-// + itemSlug) into a fetched item. Server-only (calls `getCollections`,
-// which hits the DB). Consumers wanting just the declaration should reach
-// for `getHomeConfig()` from `sailorcms/utils/i18n` (client-safe).
+// Home page resolver: the item set as home page in the admin, else the static
+// `content.home` declaration, fetched as a real item. Server-only (hits the DB).
+// Consumers wanting just the declaration should reach for `getHomeConfig()` from
+// `sailorcms/utils/i18n` (client-safe).
 
-import { getHomeConfig } from '../../core/settings/home';
+import { resolveHomeTarget } from '../../core/settings/home.server';
 import { getCollections } from './collections';
 import type { CollectionsOptions, CollectionsSingleResult } from './collections';
 import type { CollectionTypes } from '$sailor/generated/types';
 
 /**
- * Resolve the configured home item to a real row. Returns `null` when
- * `content.home` isn't declared, when the configured collection / slug
- * doesn't exist, or (for localized collections under `fallback: 'strict'`)
- * when the requested locale has no row.
+ * Resolve the home page to a real row: the item set as home page in the admin, else
+ * the `content.home` declaration. Returns `null` when neither is set, when the item
+ * doesn't exist, or (for localized collections under `fallback: 'strict'`) when the
+ * requested locale has no row.
  *
  * Pass `includeTranslations: true` on the home route's loader so
  * `<HreflangLinks>` and the language switcher get sibling translations
@@ -33,12 +33,25 @@ import type { CollectionTypes } from '$sailor/generated/types';
 export async function getHomeItem<T extends CollectionTypes = CollectionTypes>(
   options: Omit<CollectionsOptions, 'itemSlug' | 'itemId'> = {}
 ): Promise<CollectionsSingleResult<T>> {
-  const config = getHomeConfig();
-  if (!config) return null;
-  return getCollections<T>(config.collectionSlug, {
-    ...options,
-    itemSlug: config.itemSlug
-  });
+  const target = await resolveHomeTarget();
+  if (!target) return null;
+  return target.itemSlug !== undefined
+    ? getCollections<T>(target.collectionSlug, { ...options, itemSlug: target.itemSlug })
+    : getCollections<T>(target.collectionSlug, { ...options, itemId: target.itemId });
+}
+
+/**
+ * The home page as a collection and default-language slug, the way the sitemap matches
+ * items. `null` when no home page is set or declared.
+ */
+export async function getHomeSlug(): Promise<{ collectionSlug: string; itemSlug: string } | null> {
+  const target = await resolveHomeTarget();
+  if (!target) return null;
+  if (target.itemSlug) return { collectionSlug: target.collectionSlug, itemSlug: target.itemSlug };
+  const item = (await getCollections(target.collectionSlug, { itemId: target.itemId })) as {
+    slug?: string;
+  } | null;
+  return item?.slug ? { collectionSlug: target.collectionSlug, itemSlug: item.slug } : null;
 }
 
 /**

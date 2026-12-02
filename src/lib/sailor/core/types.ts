@@ -445,6 +445,7 @@ export type CollectionDefinition = {
     nestable?: boolean; // Enable/disable hierarchical parent-child relationships
     searchable?: boolean; // Include in frontend search() utility
     revisions?: boolean | { keep: number }; // Snapshot a revision on each save; default cap 50
+    homepage?: boolean; // Offer a "Home page" switch in the editor (see content.home)
   };
 };
 

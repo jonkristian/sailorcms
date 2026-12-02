@@ -67,6 +67,8 @@
     isTyping
   } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import PropertySheet from 'sailorcms/components/sailor/editor/PropertySheet.svelte';
+  import HomeSwitch from 'sailorcms/components/sailor/editor/HomeSwitch.svelte';
+  import { homeCollections } from 'sailorcms/core/settings/home';
   import ItemHistory from 'sailorcms/components/sailor/editor/ItemHistory.svelte';
   import ShortcutsDialog from 'sailorcms/components/sailor/editor/ShortcutsDialog.svelte';
 
@@ -402,6 +404,11 @@
   function canAcceptChild(dragged: FlatItem, target: FlatItem): boolean {
     return (dragged as any).kind === 'block' && (target as any).kind === 'group';
   }
+
+  // A saved item of a collection that can hold the home page offers to become it
+  const canBeHome = $derived(
+    !data.isNewItem && !!data.page?.id && homeCollections().includes(data.slug)
+  );
 
   // Fields by where they show: the main column or the sidebar
   const mainFields = $derived(
@@ -858,6 +865,7 @@
       entityType="collection_{data.slug}"
       titleValue={formData.title}
     />
+    {#if canBeHome}<HomeSwitch collectionSlug={data.slug} itemId={data.page.id} />{/if}
     {#if data.collectionType?.options?.seo}
       <button
         type="button"
@@ -1159,6 +1167,7 @@
       >
         <div class="flex flex-col gap-6 overflow-y-auto p-4 md:h-full">
           <div class="flex flex-col gap-4">{@render fieldList(sidebarFields, 'sidebar')}</div>
+          {#if canBeHome}<HomeSwitch collectionSlug={data.slug} itemId={data.page.id} />{/if}
           <Separator />
           <ItemHistory item={data.page} />
         </div>

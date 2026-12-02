@@ -144,6 +144,7 @@ export const postsCollection: CollectionDefinition = {
 | `sortable`   | `boolean`                     | Enable drag-and-drop sorting on the collection table                                                                                                                                                            |
 | `nestable`   | `boolean`                     | Enable parent-child hierarchical relationships                                                                                                                                                                  |
 | `revisions`  | `boolean \| { keep: number }` | Snapshot a revision on every save. `true` keeps the last 50; pass `{ keep: N }` to override. See [Revisions](#revisions) below.                                                                                 |
+| `homepage`   | `boolean`                     | Offer a **Home page** switch in the editor, so any item here can be the page at `/`. Without it, the switch shows in the collection named in `content.home`, or failing that one with the slug `pages`.         |
 
 ### Localization
 

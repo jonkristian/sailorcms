@@ -7,6 +7,7 @@
 // `utils/data/home.ts` and resolves this declaration into a real item.
 
 import * as generatedSettings from '$sailor/generated/settings';
+import { fieldConfigurations } from '$sailor/generated/fields';
 import type { ContentHomeSettings } from './types';
 
 /**
@@ -24,4 +25,22 @@ export function getHomeConfig(): ContentHomeSettings | null {
   if (typeof collectionSlug !== 'string' || !collectionSlug) return null;
   if (typeof itemSlug !== 'string' || !itemSlug) return null;
   return { collectionSlug, itemSlug };
+}
+
+/**
+ * Collections whose items can be set as the home page in the admin: those whose template
+ * says `options.homepage: true`, plus the one named in `content.home`; failing both, a
+ * collection with the slug `pages`. Empty means the admin offers no home page switch.
+ */
+export function homeCollections(): string[] {
+  const collections = ((fieldConfigurations as any).collections ?? {}) as Record<string, any>;
+  const chosen = new Set(
+    Object.entries(collections)
+      .filter(([, config]) => config?.options?.homepage === true)
+      .map(([slug]) => slug)
+  );
+  const declared = getHomeConfig()?.collectionSlug;
+  if (declared && collections[declared]) chosen.add(declared);
+  if (!chosen.size && collections.pages) chosen.add('pages');
+  return [...chosen];
 }

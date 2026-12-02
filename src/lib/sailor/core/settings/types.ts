@@ -204,9 +204,8 @@ export interface ContentI18nSettings {
  * `itemSlug` is the slug of the item in the chosen collection (per-locale
  * for localized collections — the slug resolves against the default locale's
  * `_locales` row; sibling translations are picked up via the usual locale
- * resolution). Slug renames break this — the queued DB-backed "Set as
- * homepage" admin toggle stores `itemId` instead and supersedes this static
- * declaration when set.
+ * resolution). Slug renames break this. The home page switch in the admin
+ * stores the item's id instead, and wins over this declaration while set.
  */
 export interface ContentHomeSettings {
   /** Slug of the collection that holds the home item (e.g. `'pages'`). */

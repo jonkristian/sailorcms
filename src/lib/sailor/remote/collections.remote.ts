@@ -1,10 +1,12 @@
-import { command, query } from '$app/server';
+import { command, query, getRequestEvent } from '$app/server';
+import { resolveHomeTarget, saveHomeItem } from 'sailorcms/core/settings/home.server';
+import { homeCollections } from 'sailorcms/core/settings/home';
 import { db } from 'sailorcms/core/db/index.server';
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { ensureUniqueSlug } from 'sailorcms/core/utils/slug';
-import { getContentSettings } from 'sailorcms/utils/data/collections';
+import { getCollections, getContentSettings } from 'sailorcms/utils/data/collections';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { canReadContent, resolveTarget } from 'sailorcms/core/data/content-target.server';
 import { resolveRelationTables } from 'sailorcms/utils/data/loaders/relation-filter';
@@ -395,5 +397,37 @@ export const listRelatedItems = query(
       .map(({ score: _score, ...entry }) => entry);
 
     return { success: true, items };
+  }
+);
+
+/**
+ * The home page, for the editor's switch and the lists' badge: its collection and item
+ * id, whether set in the admin or declared by slug in templates/settings.ts.
+ */
+export const getHomePage = query(async () => {
+  if (!(await canReadContent())) return null;
+  const target = await resolveHomeTarget();
+  if (!target) return null;
+  if (target.itemId) return { collectionSlug: target.collectionSlug, itemId: target.itemId };
+  const item = (await getCollections(target.collectionSlug, { itemSlug: target.itemSlug })) as {
+    id?: string;
+  } | null;
+  return item?.id ? { collectionSlug: target.collectionSlug, itemId: item.id } : null;
+});
+
+/** Make an item the home page, or with `itemId: null` go back to the declared one. */
+export const setHomePage = command(
+  'unchecked',
+  async ({ collectionSlug, itemId }: { collectionSlug: string; itemId: string | null }) => {
+    const { locals } = getRequestEvent();
+    if (!(await locals.security.hasPermission('update', 'content'))) {
+      return { success: false, error: 'Permission denied' };
+    }
+    if (!homeCollections().includes(collectionSlug)) {
+      return { success: false, error: 'This collection has no home page' };
+    }
+    await saveHomeItem(itemId ? { collectionSlug, itemId } : null);
+    getHomePage().refresh();
+    return { success: true };
   }
 );

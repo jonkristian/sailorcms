@@ -475,7 +475,7 @@ export const load = async (event) => {
 
 The pure config reader `getHomeConfig()` (client-safe, from `sailorcms/utils/i18n`) returns the `{ collectionSlug, itemSlug } | null` declaration without hitting the DB. Use it when you only need to branch on "is a home item configured?" (sitemap auto-detection, hreflang home shortcuts).
 
-Slug renames break the declaration silently — bookkeeping the editor needs to know about. The queued DB-backed "Set as homepage" admin toggle (writes itemId, not slug) will supersede this static declaration when set.
+Editors can also pick the home page in the admin: a **Home page** switch in the editor's sidebar, on collections whose template sets `options.homepage: true`, the collection named in `content.home`, or failing both a collection with the slug `pages`. It stores the item's id, so renaming the slug can't break it, and while set it wins over `content.home`. `getHomeItem`, `getHomeItemFor` and the sitemap read it first; `getHomeSlug()` gives its collection and default-language slug. Switching it off falls back to `content.home`.
 
 ### Sitemap — `generateLocalizedSitemap`
 

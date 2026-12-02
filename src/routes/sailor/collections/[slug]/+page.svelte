@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Badge } from 'sailorcms/components/ui/badge/index.js';
+  import { getHomePage } from 'sailorcms/remote/collections.remote.js';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button } from 'sailorcms/components/ui/button/index.js';
@@ -122,6 +124,12 @@
     return untrack(() => new FoldState({ key, startOpen: false, ids: () => parentIds(items) }));
   });
   const tree = $derived(nestable && !flat);
+
+  // The home page's row gets a badge, in collections that can hold it
+  const home = getHomePage();
+  const homeId = $derived(
+    home.current?.collectionSlug === data.collectionType.slug ? home.current.itemId : null
+  );
   const layoutHref = (list: boolean) => withParams(page.url, { layout: list ? 'list' : null });
 
   // Languages column, for collections in more than one language
@@ -537,13 +545,18 @@
       >
         {#snippet cellRenderer(item: any, column: any)}
           {#if column.key === 'title'}
-            <a
-              href="/sailor/collections/{data.collectionType.slug}/{item.id}"
-              class="hover:text-primary block truncate font-medium"
-              title={item.title || item.name || item.id}
-            >
-              {item.title || item.name || item.id}
-            </a>
+            <span class="flex min-w-0 items-center gap-2">
+              <a
+                href="/sailor/collections/{data.collectionType.slug}/{item.id}"
+                class="hover:text-primary block truncate font-medium"
+                title={item.title || item.name || item.id}
+              >
+                {item.title || item.name || item.id}
+              </a>
+              {#if homeId === item.id}
+                <Badge variant="secondary" class="shrink-0">{m.editor_home_label()}</Badge>
+              {/if}
+            </span>
             {#if !dense && item.slug}
               <span class="text-muted-foreground block truncate text-xs">/{item.slug}</span>
             {/if}

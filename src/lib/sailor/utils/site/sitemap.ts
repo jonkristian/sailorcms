@@ -10,7 +10,7 @@
 
 import { getCollections } from '../data/collections';
 import { getContentSettings, buildLocaleHref, buildLocalePath } from '../../core/settings/i18n';
-import { getHomeConfig } from '../../core/settings/home';
+import { getHomeSlug } from '../data/home';
 
 export type ChangeFreq = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
 
@@ -137,7 +137,7 @@ export async function generateLocalizedSitemap(
   const { origin, collections = [], extraUrls = [], strictTranslations = false } = options;
   const { locales = [], defaultLocale, urlAliases = {}, urlStrategy } = getContentSettings();
   const hasI18n = Boolean(defaultLocale && locales.length > 0);
-  const homeConfig = getHomeConfig();
+  const homeConfig = await getHomeSlug();
 
   const entries: SitemapUrlEntry[] = [];
 
