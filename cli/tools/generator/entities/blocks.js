@@ -4,6 +4,7 @@ export class BlockGenerator {
   constructor(tableGenerator, stringUtils) {
     this.tableGen = tableGenerator;
     this.toSnakeCase = stringUtils.toSnakeCase;
+    this.storage = stringUtils.storage;
   }
 
   /**
@@ -36,7 +37,7 @@ export class BlockGenerator {
    * Create the main block table
    */
   createMainBlockTable(blockSlug, definition, coreFields, entityInfo) {
-    const tableName = `block_${blockSlug}`;
+    const tableName = this.storage.mainTable('block', blockSlug);
 
     // Merge core block fields with template fields
     const allFields = this.mergeFields(definition, coreFields);
@@ -70,7 +71,7 @@ export class BlockGenerator {
    */
   createArrayTables(parentTable, fieldName, fieldDef, entityInfo, depth = 0) {
     const tables = [];
-    const arrayTableName = `${parentTable}_${this.toSnakeCase(fieldName)}`;
+    const arrayTableName = this.storage.childTable(parentTable, fieldName);
 
     // Create the main array table, passing depth to determine correct foreign key field
     const arrayTable = this.tableGen.createArrayTable(
@@ -117,7 +118,7 @@ export class BlockGenerator {
    * Create a file relation table
    */
   createFileTable(parentTable, fieldName, fieldDef, entityInfo) {
-    const fileTableName = `${parentTable}_${this.toSnakeCase(fieldName)}`;
+    const fileTableName = this.storage.childTable(parentTable, fieldName);
     return this.tableGen.createFileTable(
       fileTableName,
       parentTable,
@@ -141,7 +142,10 @@ export class BlockGenerator {
       if (relation.type === 'many-to-many') {
         // Create junction table for many-to-many relations
         const targetTable = this.resolveTargetTable(relation);
-        const junctionTableName = `junction_${mainTableName.replace('block_', '')}_${this.toSnakeCase(fieldName)}`;
+        const junctionTableName = this.storage.defaultJunctionTable(
+          mainTableName.replace('block_', ''),
+          fieldName
+        );
 
         const junctionTable = this.tableGen.createJunctionTable(
           junctionTableName,

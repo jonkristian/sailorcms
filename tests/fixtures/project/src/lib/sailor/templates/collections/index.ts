@@ -5,7 +5,7 @@ export const collectionDefinitions = {
   articles: {
     name: { singular: 'Article', plural: 'Articles' },
     slug: 'articles',
-    options: { blocks: true, nestable: true, sortable: true, revisions: true },
+    options: { blocks: true, nestable: true, sortable: true, revisions: true, seo: true },
     fields: {
       summary: { type: 'textarea', label: 'Summary' },
       featured: { type: 'boolean', label: 'Featured', default: false },

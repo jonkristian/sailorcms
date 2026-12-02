@@ -4,6 +4,7 @@ export class GlobalGenerator {
   constructor(tableGenerator, stringUtils, opts = {}) {
     this.tableGen = tableGenerator;
     this.toSnakeCase = stringUtils.toSnakeCase;
+    this.storage = stringUtils.storage;
     // Slugs currently in the transitional (mid-flip) state: emit relaxed full
     // main + _locales for these. Others get steady-state (identity-only main).
     this.transitionalLocalized = opts.transitionalLocalized ?? new Set();
@@ -112,8 +113,8 @@ export class GlobalGenerator {
    * row per configured locale.
    */
   createLocalizedLocalesTable(globalSlug, definition, coreFields, entityInfo, mainTableName) {
-    const tableName = `${mainTableName}_locales`;
-    const fkField = `${globalSlug}_id`;
+    const tableName = this.storage.localesTable('global', globalSlug);
+    const fkField = this.storage.localesForeignKey(globalSlug);
 
     const fields = {
       id: this.tableGen.getPrimaryKeyField(),
@@ -130,7 +131,7 @@ export class GlobalGenerator {
     // _locales. For flat globals, `mergeFields` only injects `last_modified_by`
     // from core (already added above), so the iteration below is just template
     // fields. For repeatable, the full CORE_FIELDS set is included.
-    const MAIN_ONLY = new Set(['id', 'created_at', 'deleted_at', 'deleted_by']);
+    const MAIN_ONLY = this.storage.mainOnlyColumns('global');
     const allFields = this.mergeFields(definition, coreFields);
 
     for (const [fieldName, fieldDef] of Object.entries(allFields)) {
@@ -201,7 +202,7 @@ export class GlobalGenerator {
    * `ALTER TABLE ADD COLUMN` on populated rows during the localized flip.
    */
   createMainGlobalTable(globalSlug, definition, coreFields, entityInfo, opts = {}) {
-    const tableName = `global_${globalSlug}`;
+    const tableName = this.storage.mainTable('global', globalSlug);
 
     // Merge core fields with template fields based on dataType
     const allFields = this.mergeFields(definition, coreFields);
@@ -219,7 +220,7 @@ export class GlobalGenerator {
    * main shape. Editable content lives entirely on `_locales`.
    */
   createIdentityOnlyMainTable(globalSlug, entityInfo) {
-    const tableName = `global_${globalSlug}`;
+    const tableName = this.storage.mainTable('global', globalSlug);
     const fields = {
       id: this.tableGen.getPrimaryKeyField(),
       created_at: this.tableGen.getTimestampField(),
@@ -252,7 +253,7 @@ export class GlobalGenerator {
    */
   createArrayTables(parentTable, fieldName, fieldDef, entityInfo, depth = 0) {
     const tables = [];
-    const arrayTableName = `${parentTable}_${this.toSnakeCase(fieldName)}`;
+    const arrayTableName = this.storage.childTable(parentTable, fieldName);
 
     // Create the main array table, passing depth to determine correct foreign key field
     const arrayTable = this.tableGen.createArrayTable(
@@ -299,7 +300,7 @@ export class GlobalGenerator {
    * Create a file relation table
    */
   createFileTable(parentTable, fieldName, fieldDef, entityInfo) {
-    const fileTableName = `${parentTable}_${this.toSnakeCase(fieldName)}`;
+    const fileTableName = this.storage.childTable(parentTable, fieldName);
     return this.tableGen.createFileTable(
       fileTableName,
       parentTable,
@@ -323,7 +324,10 @@ export class GlobalGenerator {
       if (relation.type === 'many-to-many') {
         // Create junction table for many-to-many relations
         const targetTable = this.resolveTargetTable(relation);
-        const junctionTableName = `junction_${mainTableName.replace('global_', '')}_${this.toSnakeCase(fieldName)}`;
+        const junctionTableName = this.storage.defaultJunctionTable(
+          mainTableName.replace('global_', ''),
+          fieldName
+        );
 
         const junctionTable = this.tableGen.createJunctionTable(
           junctionTableName,

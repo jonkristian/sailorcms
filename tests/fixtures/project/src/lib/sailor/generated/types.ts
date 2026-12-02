@@ -49,13 +49,6 @@ export interface Guide {
   sort?: number;
   parent_id?: string;
   last_modified_by?: string;
-  meta_title?: string;
-  meta_description?: string;
-  og_title?: string;
-  og_description?: string;
-  og_image?: string;
-  canonical_url?: string;
-  noindex?: boolean;
   body?: string;
   cover?: string;
   tags?: Tag[];
@@ -86,13 +79,6 @@ export interface TopicGlobal {
   sort?: number;
   parent_id?: TopicGlobal;
   last_modified_by?: string;
-  meta_title?: string;
-  meta_description?: string;
-  og_title?: string;
-  og_description?: string;
-  og_image?: string;
-  canonical_url?: string;
-  noindex?: boolean;
   description?: string;
   image?: string;
   articles?: Article[];
@@ -109,13 +95,6 @@ export interface FaqGlobal {
   sort?: number;
   parent_id?: string;
   last_modified_by?: string;
-  meta_title?: string;
-  meta_description?: string;
-  og_title?: string;
-  og_description?: string;
-  og_image?: string;
-  canonical_url?: string;
-  noindex?: boolean;
   answer?: string;
   featured?: boolean;
   tags?: Tag[];
@@ -134,13 +113,6 @@ export interface NavGlobal {
   sort?: number;
   parent_id?: string;
   last_modified_by?: string;
-  meta_title?: string;
-  meta_description?: string;
-  og_title?: string;
-  og_description?: string;
-  og_image?: string;
-  canonical_url?: string;
-  noindex?: boolean;
   items?: { label?: string; url?: string; parent_id?: string }[];
 }
 

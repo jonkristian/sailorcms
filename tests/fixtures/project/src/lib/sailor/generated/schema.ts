@@ -487,6 +487,12 @@ export const collection_articles = sqliteTable('collection_articles', {
   sort: integer('sort').notNull().default(0),
   parent_id: text('parent_id'),
   last_modified_by: text('last_modified_by'),
+  meta_title: text('meta_title'),
+  meta_description: text('meta_description'),
+  og_title: text('og_title'),
+  og_description: text('og_description'),
+  canonical_url: text('canonical_url'),
+  noindex: integer('noindex', { mode: 'boolean' }).default(false),
   summary: text('summary'),
   featured: integer('featured', { mode: 'boolean' }).default(false),
   readingTime: integer('readingTime'),
@@ -537,6 +543,15 @@ export const collection_articles_link_groups_links = sqliteTable('collection_art
   updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
   title: text('title'),
   href: text('href')
+});
+export const collection_articles_og_image = sqliteTable('collection_articles_og_image', {
+  id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+  parent_id: text('parent_id'),
+  parent_type: text('parent_type').notNull(),
+  file_id: text('file_id').notNull(),
+  sort: integer('sort').notNull().default(0),
+  alt_override: text('alt_override'),
+  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const junction_articles_categories = sqliteTable('junction_articles_categories', {
   id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
@@ -810,6 +825,16 @@ export const collection_articles_link_groups_iconRelations = relations(collectio
   }),
   file: one(files, {
     fields: [collection_articles_link_groups_icon.file_id],
+    references: [files.id]
+  })
+}));
+export const collection_articles_og_imageRelations = relations(collection_articles_og_image, ({ one }) => ({
+  parent: one(collection_articles, {
+    fields: [collection_articles_og_image.parent_id],
+    references: [collection_articles.id]
+  }),
+  file: one(files, {
+    fields: [collection_articles_og_image.file_id],
     references: [files.id]
   })
 }));

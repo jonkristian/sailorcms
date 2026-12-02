@@ -11,14 +11,15 @@ Status: 0.8.x, experimental/beta. Uses experimental SvelteKit remote functions a
 ## Commands
 
 - `bun dev` — dev server on :5173, admin at `/sailor`
-- `npm run check` — svelte-check typecheck (use this to validate TS changes; there is no test runner wired up)
+- `npm run check` — svelte-check typecheck
+- `npm test` — vitest (`npm run test:fixtures` regenerates the fixture project first when the generator changes)
 - `npm run lint` — prettier check + eslint
 - `npm run format` — prettier write
 - `npm run build` — production build (adapter-node)
 - `npx sailor db:update` — regenerate schema + types + apply migrations from `templates/`. **Run after any template change.**
 - `npx sailor <cmd>` or `bun cli/index.js <cmd>` — full CLI (`core:*`, `db:*`, `users:*`, `content:purge-locale`, `search:reindex`, `doctor`, `dev:sync-ui`).
 
-For UI-facing changes, run the dev server and exercise the feature — there's no test suite.
+For UI-facing changes, run the dev server and exercise the feature; `npm test` covers the content storage and save modules only.
 
 ## Path alias
 
@@ -49,7 +50,9 @@ For UI-facing changes, run the dev server and exercise the feature — there's n
 
 ## Conventions and gotchas
 
-- **Schema workflow:** edit `templates/` → run `npx sailor db:update` → commit both the template change and the regenerated `generated/` files plus any new migration under `drizzle/`. Do **not** write Drizzle schema or migrations by hand.
+- **Schema workflow:** edit `templates/` → run `npx sailor db:update`. `generated/` and `drizzle/` are gitignored (each install generates its own), so only the template change is committed. Do **not** write Drizzle schema or migrations by hand.
+- **Table naming** lives in `core/content/storage.ts`, shared by the generator and the runtime. Change names there, never inline.
+- **Tests:** `npm test` (vitest) runs against the fixture project in `tests/fixtures/project`. After changing the generator or the fixture templates, run `npm run test:fixtures` and commit the regenerated fixture files.
 - **Remote functions** have non-trivial call-context rules (`.run()` vs awaiting directly differs between server load, universal load, components, and event handlers). Check `src/lib/sailor/remote/*.remote.ts` for established patterns before adding one.
 - **Experimental features are intentionally on** (`sveltekit({...})` in `vite.config.ts`): `experimental.remoteFunctions` and `compilerOptions.experimental.async` (the latter is required because SvelteKit remote functions use `hydratable()` internally — turning it off makes `query()` / `command()` throw `experimental_async_required` at runtime). Don't "fix" them off.
 - **Env vars:** SvelteKit 3 only exposes variables declared in `src/env.ts`. Sailor's live in `sailorEnvVars` (`src/lib/sailor/utils/env.ts`), which consumers spread into their own `src/env.ts` (the CLI patches this). Add any new variable there (`public: true` for client-side ones) and read it via `import * as env from '$app/env/private'` or `'$app/env/public'`. `$env/*` is deprecated and no longer typed.

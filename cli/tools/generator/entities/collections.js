@@ -4,6 +4,7 @@ export class CollectionGenerator {
   constructor(tableGenerator, stringUtils, opts = {}) {
     this.tableGen = tableGenerator;
     this.toSnakeCase = stringUtils.toSnakeCase;
+    this.storage = stringUtils.storage;
     // Slugs currently in the transitional (mid-flip) state: emit relaxed full
     // main + _locales for these. Others get steady-state (identity-only main).
     this.transitionalLocalized = opts.transitionalLocalized ?? new Set();
@@ -45,6 +46,9 @@ export class CollectionGenerator {
         // Always create relation table for file fields (allows changing multiple flag without migration)
         tables.push(this.createFileTable(mainTable.name, fieldName, fieldDef, entityInfo));
       }
+    }
+    for (const [fieldName, fieldDef] of this.seoFileFields(definition, coreFields)) {
+      tables.push(this.createFileTable(mainTable.name, fieldName, fieldDef, entityInfo));
     }
 
     // Handle relation fields (foreign keys, junction tables)
@@ -116,6 +120,9 @@ export class CollectionGenerator {
         tables.push(this.createFileTable(childParent, fieldName, fieldDef, entityInfo));
       }
     }
+    for (const [fieldName, fieldDef] of this.seoFileFields(definition, coreFields)) {
+      tables.push(this.createFileTable(childParent, fieldName, fieldDef, entityInfo));
+    }
 
     const allFields = this.mergeFields(definition, coreFields);
     tables.push(...this.createRelationTables(childParent, allFields, entityInfo));
@@ -130,8 +137,8 @@ export class CollectionGenerator {
    * that FK to this row's id (handled by the parent caller).
    */
   createLocalizedLocalesTable(collectionSlug, definition, coreFields, entityInfo, mainTableName) {
-    const tableName = `${mainTableName}_locales`;
-    const fkField = `${collectionSlug}_id`;
+    const tableName = this.storage.localesTable('collection', collectionSlug);
+    const fkField = this.storage.localesForeignKey(collectionSlug);
 
     const fields = {
       id: this.tableGen.getPrimaryKeyField(),
@@ -146,7 +153,7 @@ export class CollectionGenerator {
 
     // Core+template fields, minus identity (stays on main) and minus the
     // last_modified_by we already added explicitly above.
-    const MAIN_ONLY = new Set(['id', 'created_at', 'deleted_at', 'deleted_by', 'author']);
+    const MAIN_ONLY = this.storage.mainOnlyColumns('collection');
     const allFields = this.mergeFields(definition, coreFields);
 
     for (const [fieldName, fieldDef] of Object.entries(allFields)) {
@@ -208,7 +215,7 @@ export class CollectionGenerator {
    * `ALTER TABLE ADD COLUMN` on populated rows during the localized flip.
    */
   createMainCollectionTable(collectionSlug, definition, coreFields, entityInfo, opts = {}) {
-    const tableName = `collection_${collectionSlug}`;
+    const tableName = this.storage.mainTable('collection', collectionSlug);
 
     // Merge core fields with template fields
     const allFields = this.mergeFields(definition, coreFields);
@@ -227,7 +234,7 @@ export class CollectionGenerator {
    * the initial flip migrator has finished moving data.
    */
   createIdentityOnlyMainTable(collectionSlug, entityInfo) {
-    const tableName = `collection_${collectionSlug}`;
+    const tableName = this.storage.mainTable('collection', collectionSlug);
     const fields = {
       id: this.tableGen.getPrimaryKeyField(),
       created_at: this.tableGen.getTimestampField(),
@@ -247,7 +254,7 @@ export class CollectionGenerator {
    */
   createArrayTables(parentTable, fieldName, fieldDef, entityInfo, depth = 0) {
     const tables = [];
-    const arrayTableName = `${parentTable}_${this.toSnakeCase(fieldName)}`;
+    const arrayTableName = this.storage.childTable(parentTable, fieldName);
 
     // Create the main array table, passing depth to determine correct foreign key field
     const arrayTable = this.tableGen.createArrayTable(
@@ -291,10 +298,22 @@ export class CollectionGenerator {
   }
 
   /**
+   * SEO file fields (og_image) a collection with `options.seo` stores in its
+   * own file table, unless the template declares the field itself.
+   */
+  seoFileFields(definition, coreFields) {
+    if (!definition.options?.seo) return [];
+    const templateFields = definition.fields || {};
+    return Object.entries(coreFields.SEO_FIELDS || {}).filter(
+      ([fieldName, fieldDef]) => fieldDef.type === 'file' && !(fieldName in templateFields)
+    );
+  }
+
+  /**
    * Create a file relation table
    */
   createFileTable(parentTable, fieldName, fieldDef, entityInfo) {
-    const fileTableName = `${parentTable}_${this.toSnakeCase(fieldName)}`;
+    const fileTableName = this.storage.childTable(parentTable, fieldName);
     return this.tableGen.createFileTable(
       fileTableName,
       parentTable,
@@ -318,7 +337,10 @@ export class CollectionGenerator {
       if (relation.type === 'many-to-many') {
         // Create junction table for many-to-many relations
         const targetTable = this.resolveTargetTable(relation);
-        const junctionTableName = `junction_${mainTableName.replace('collection_', '')}_${this.toSnakeCase(fieldName)}`;
+        const junctionTableName = this.storage.defaultJunctionTable(
+          mainTableName.replace('collection_', ''),
+          fieldName
+        );
 
         const junctionTable = this.tableGen.createJunctionTable(
           junctionTableName,

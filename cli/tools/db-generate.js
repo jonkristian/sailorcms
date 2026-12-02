@@ -82,6 +82,9 @@ async function generateSchema() {
   const stringUtilsModule = await import(
     pathToFileURL(path.join(pkgRoot, 'src/lib/sailor/core/utils/string.ts')).href
   );
+  const storage = await import(
+    pathToFileURL(path.join(pkgRoot, 'src/lib/sailor/core/content/storage.ts')).href
+  );
 
   // Extract the exports
   const { blockDefinitions } = blockDefinitionsModule;
@@ -126,7 +129,7 @@ async function generateSchema() {
     adapter,
     { globalDefinitions, collectionDefinitions, blockDefinitions, groupFields, groupsEnabled },
     { CORE_FIELDS, BLOCK_CORE_FIELDS, SEO_FIELDS },
-    { toSnakeCase },
+    { toSnakeCase, storage },
     { transitionalLocalized }
   );
 
@@ -463,7 +466,7 @@ function generateFieldConfigs(
     const mergedFields = mergeWithCoreFields(
       definition.fields || {},
       definition.skipCoreFields || false,
-      definition.options || {},
+      {}, // globals never get SEO fields
       isFlat,
       { CORE_FIELDS, SEO_FIELDS }
     );
@@ -560,8 +563,8 @@ function mergeWithCoreFields(
   // Start with all core fields
   const mergedFields = { ...CORE_FIELDS };
 
-  // Add SEO fields if collection supports them
-  if (options.enableSEO !== false) {
+  // SEO fields, matching the schema generator: collections with `options.seo`
+  if (options.seo === true) {
     Object.assign(mergedFields, SEO_FIELDS);
   }
 
@@ -660,7 +663,7 @@ function generateTypes(
     const mergedFields = mergeWithCoreFields(
       definition.fields || {},
       definition.skipCoreFields || false,
-      definition.options || {},
+      {}, // globals never get SEO fields
       isFlat,
       { CORE_FIELDS, SEO_FIELDS }
     );
