@@ -2,6 +2,52 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.2.0] - 3 December 2026
+
+### Upgrading
+
+- Run `npx sailor core:update`, then `npx sailor db:update`. If a template redeclares `title` or `status`, they become NOT NULL again; `db:update` lists any rows that would break that and stops before changing anything.
+- Restart the dev server once: admin translations are now Paraglide virtual modules. The old `src/lib/sailor/i18n/paraglide/messages/` folder can be deleted.
+- Turning registration off now really closes sign-up, including through the API. Check the setting if you rely on open sign-up.
+- The default site's new look lives in `app.css`, which `core:init` only writes when missing. Copy it over, or keep your own.
+
+### Added
+
+- `S3_PREFIX` keeps everything Sailor stores in one folder of an S3 or R2 bucket, so a shared bucket's other files are never listed or purged.
+- `getCollections` takes `loadFullFileObjects`, for the item's and its blocks' file fields.
+- Tree lists: rows move up, down, in and out from their menu or with Alt+arrow keys; dropping inside names the target.
+- Page route: drag blocks and groups to reorder; hide the route, remembered per user.
+- Admin error page, in the admin's layout.
+- A styled error page and a fresh-install front page on the default site.
+
+### Changed
+
+- Default site restyled in the Harbour colours, with a footer from Site Details and dates in the site's language.
+- Tree lists: one card, even indent, shorter rows, and labelled count columns that show zero.
+- Confirmations use the admin's dialog instead of the browser's, including leaving unsaved changes.
+- Shared pieces across the admin: empty states, search boxes, segmented controls, file tiles, read-only fields, the sign-in card and one editor layout.
+- Field labels are tied to their inputs, and template descriptions show under them.
+- Theme colours replace leftover reds, ambers and per-role colours; missing alt text warns instead of erroring.
+- Sail loader: only the water moves.
+- File sizes follow the interface language.
+
+### Fixed
+
+- The first account on an empty install didn't become admin.
+- Nested global lists flattened, and moving a row failed to save.
+- New array rows ignored template defaults.
+- Number fields lost a stored 0.
+- `toast.info` crashed.
+- Bulk user delete offered only the current page of users to take over content.
+- Read-only site settings could be edited, then failed to save.
+- Editing translations in development broke hot reload and flashed 500 errors.
+- Page block images on the default site had no alt text.
+
+### Security
+
+- Turning registration off didn't stop sign-ups through the API.
+- The sign-in page showed any text passed in `?message=`.
+
 ## [2.1.0] - 3 December 2026
 
 ### Upgrading
