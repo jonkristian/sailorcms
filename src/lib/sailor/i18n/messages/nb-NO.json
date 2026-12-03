@@ -818,8 +818,6 @@
   "file_picker_deselect_file": "Fjern valg av fil",
   "file_picker_click_to_select": "Klikk på en rad for å velge bilder.",
   "file_picker_preview": "Forhåndsvisning",
-  "file_picker_size_label": "Størrelse: {size}",
-  "file_picker_date_label": "Dato: {date}",
   "tags_input_placeholder": "Skriv inn et tagg-navn og trykk Enter",
   "tags_remove_tag": "Fjern tagg",
   "link_dialog_title": "Legg til lenke",

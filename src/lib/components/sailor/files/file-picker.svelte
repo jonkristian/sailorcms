@@ -4,24 +4,29 @@
   import { browser } from '$app/env';
   import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Search, ChevronLeft, ChevronRight, X, Upload } from '@lucide/svelte';
-  import { cn } from 'sailorcms/utils/shadcn.js';
   import * as Table from 'sailorcms/components/ui/table/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
-  import * as Pagination from 'sailorcms/components/ui/pagination/index.js';
+  import { Upload, X } from '@lucide/svelte';
   import { formatDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { formatFileSize } from 'sailorcms/core/files/file';
-  import type { FileType } from 'sailorcms/core/files/file';
+  import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
   import { debounce } from 'sailorcms/core/utils/debounce';
-  import { Label } from 'sailorcms/components/ui/label/index.js';
-  import * as Select from 'sailorcms/components/ui/select/index.js';
+  import { toast } from 'sailorcms/core/ui/toast';
   import { getFiles } from 'sailorcms/remote/files.remote.js';
   import { UploadTracker } from 'sailorcms/components/sailor/files/upload-tracker.svelte';
   import FileUploadProgress from 'sailorcms/components/sailor/FileUploadProgress.svelte';
   import VerticalList from 'sailorcms/components/sailor/dnd/VerticalList.svelte';
+  import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
+  import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { m } from '$sailor/i18n';
 
+  /**
+   * Picks files from the library in a bottom sheet: the picked ones on the left (drag to
+   * order them), the library in the middle, the one in focus previewed on the right.
+   * Uploading here adds to the library, and picks the file when only one can be.
+   */
   let {
     value = $bindable(''),
     fileType = 'document',
@@ -40,52 +45,29 @@
     onOpenChange?: (open: boolean) => void;
   } = $props();
 
-  let searchInput = $state('');
-  let searchQuery = $state('');
-  let currentPage = $state(1);
+  let search = $state('');
+  let query = $state('');
+  let page = $state(1);
+  let pageSize = $state(20);
   let previewFile: FileType | null = $state(null);
-  let focusedIndex: number | null = $state(null);
   const uploads = new UploadTracker();
 
-  let files: FileType[] = $state([]);
-  let loading = $state(false);
-  let totalCount = $state(0);
-  let totalPages = $state(1);
-
-  let itemsPerPage = $state(20);
-
-  async function loadFiles() {
-    loading = true;
-    focusedIndex = null;
-    previewFile = null;
-    try {
-      const result = await getFiles({
-        limit: itemsPerPage,
-        offset: (currentPage - 1) * itemsPerPage,
-        type: fileType,
-        search: searchQuery || undefined
-      });
-      if (result.success) {
-        files = (result.files || []) as FileType[];
-        totalCount = result.total || 0;
-        totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage));
-      } else {
-        files = [];
-        totalCount = 0;
-        totalPages = 1;
-      }
-    } catch (error) {
-      console.error('Failed to load files:', error);
-      files = [];
-      totalCount = 0;
-      totalPages = 1;
-    } finally {
-      loading = false;
-    }
-  }
+  // The library page on show, fetched while the sheet is open
+  const listing = $derived(
+    open
+      ? getFiles({
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+          type: fileType,
+          search: query || undefined
+        })
+      : null
+  );
+  const files = $derived((listing?.current?.success ? listing.current.files : []) as FileType[]);
+  const total = $derived(listing?.current?.success ? (listing.current.total ?? 0) : 0);
+  const totalPages = $derived(Math.max(1, Math.ceil(total / pageSize)));
 
   const selectedValues = $derived(Array.isArray(value) ? value : value ? [value] : []);
-
   const selectedFiles: any[] = $derived.by(() => {
     if (selectedValues.length === 0) return [];
     const result = getFiles({ ids: selectedValues }).current;
@@ -93,438 +75,249 @@
     return selectedValues.map((id) => result.files?.find((f: any) => f.id === id)).filter(Boolean);
   });
 
-  function handleSelect(selectedValue: string | string[]) {
+  function handleSelect(id: string) {
     if (!onSelect) return;
-
     if (multiple) {
-      if (Array.isArray(selectedValue)) {
-        onSelect(selectedValue);
-      } else {
-        const currentValues = Array.isArray(value) ? value : [];
-        const newValues = currentValues.includes(selectedValue)
-          ? currentValues.filter((v) => v !== selectedValue)
-          : [...currentValues, selectedValue];
-        onSelect(newValues);
-      }
+      onSelect(
+        selectedValues.includes(id)
+          ? selectedValues.filter((v) => v !== id)
+          : [...selectedValues, id]
+      );
     } else {
-      const newValue = selectedValue === value ? '' : selectedValue;
-      onSelect(newValue);
-
-      // Don't auto-close picker for single file selection to allow users to change their selection
-      // Users can manually close the picker when they're done
-      // Note: Auto-close behavior removed for better UX
+      // Stays open, so the pick can still be changed
+      onSelect(id === value ? '' : id);
     }
   }
 
-  function isSelected(fileValue: string) {
-    const selected = Array.isArray(value) ? value.includes(fileValue) : value === fileValue;
-    return selected;
+  const isSelected = (id: string) => selectedValues.includes(id);
+
+  function goTo(next: number) {
+    page = next;
+    previewFile = null;
   }
 
-  function handleSearch(e: Event) {
-    const target = e.target as HTMLInputElement;
-    searchInput = target.value;
-    debouncedSearch(target.value);
-  }
+  const runSearch = debounce((term: string) => {
+    query = term.trim();
+    goTo(1);
+  }, 400);
 
-  const debouncedSearch = debounce((value: string) => {
-    searchQuery = value.trim();
-    currentPage = 1;
-    loadFiles();
-  }, 500);
-
-  function handlePageChange(page: number) {
-    if (page >= 1 && page <= totalPages && page !== currentPage) {
-      currentPage = page;
-      loadFiles();
-    }
-  }
-
-  function getVisiblePages(current: number, total: number) {
-    if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
-
-    if (current <= 3) return [1, 2, 3, '...', total];
-    if (current >= total - 2) return [1, '...', total - 2, total - 1, total];
-
-    return [1, '...', current - 1, current, current + 1, '...', total];
-  }
-
-  function handleSheetOpenChange(isOpen: boolean) {
-    onOpenChange(isOpen);
-  }
-
-  $effect(() => {
-    if (browser && open) loadFiles();
-  });
-
-  async function copyFilename(label: string) {
+  async function copyFilename(name: string) {
     try {
-      await navigator.clipboard.writeText(label);
-      // Could add toast notification here if needed
-    } catch (err) {
-      console.error('Failed to copy filename:', err);
+      await navigator.clipboard.writeText(name);
+      toast.success(m.toast_filename_copied());
+    } catch {
+      toast.error(m.toast_filename_copy_failed());
     }
   }
 
-  async function handleFileUpload(fileList: FileList) {
+  async function upload(fileList: FileList) {
     const uploaded = await uploads.upload(fileList);
     if (!uploaded.length) return;
-    const existingIds = new Set(files.map((f) => f.id));
-    const newOnly = uploaded.filter((f) => !existingIds.has(f.id));
-    files = [...newOnly, ...files];
-    totalCount += newOnly.length;
-    totalPages = Math.max(1, Math.ceil(totalCount / itemsPerPage));
+    await listing?.refresh();
     if (!multiple && uploaded.length === 1) handleSelect(uploaded[0].id);
   }
 
-  // Update the file input handler
-  function handleFileInput() {
+  function pickToUpload() {
     const input = document.createElement('input');
     input.type = 'file';
-    input.multiple = true; // Always allow multiple file uploads
+    input.multiple = true;
     input.accept =
       fileType === 'image' ? 'image/*' : fileType === 'document' ? '.pdf,.doc,.docx,.txt' : '*/*';
-    input.onchange = (e) => {
-      const files = (e.target as HTMLInputElement).files;
-      if (files && files.length > 0) {
-        handleFileUpload(files);
-      }
+    input.onchange = () => {
+      if (input.files?.length) upload(input.files);
     };
     input.click();
+  }
+
+  function onRowKey(e: KeyboardEvent, file: FileType, index: number) {
+    const row = e.currentTarget as HTMLElement;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleSelect(file.id);
+    } else if (e.key === 'ArrowDown' && index < files.length - 1) {
+      e.preventDefault();
+      previewFile = files[index + 1];
+      (row.nextElementSibling as HTMLElement)?.focus();
+    } else if (e.key === 'ArrowUp' && index > 0) {
+      e.preventDefault();
+      previewFile = files[index - 1];
+      (row.previousElementSibling as HTMLElement)?.focus();
+    } else if (e.key === 'Escape') {
+      previewFile = null;
+    }
   }
 </script>
 
 {#if browser}
-  <Sheet.Root {open} onOpenChange={handleSheetOpenChange}>
+  <Sheet.Root {open} {onOpenChange}>
     <Sheet.Content
       side="bottom"
       class="flex flex-col gap-0 p-0 data-[side=bottom]:h-[65vh] data-[side=bottom]:max-h-[65vh] data-[side=bottom]:min-h-[65vh]"
     >
-      <Sheet.Header class="flex-shrink-0 border-b px-4 py-4">
-        <div class="flex items-center justify-between">
-          <!-- Left side: Search and Upload -->
-          <div class="flex items-center gap-4">
-            <div class="relative w-[300px]">
-              <Search
-                class="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
-              />
-              <input
-                type="text"
-                placeholder={m.file_picker_search_placeholder()}
-                value={searchInput}
-                oninput={handleSearch}
-                class="bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring border-input h-9 w-full rounded-md border pr-4 pl-9 text-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-              />
-            </div>
-
-            <Button
-              variant="outline"
-              class="flex h-9 items-center gap-2"
-              disabled={uploads.busy}
-              onclick={handleFileInput}
-            >
-              {#if uploads.busy}
-                <WakeLoader label={m.overlay_loading()} />
-              {:else}
-                <Upload />
-              {/if}
-              <span>{multiple ? m.file_picker_upload_many() : m.file_picker_upload_one()}</span>
-            </Button>
-          </div>
-
-          <!-- Right side: Pagination -->
-          <div class="flex items-center gap-4">
-            <div class="flex items-center gap-2">
-              <Label for="file-rows-per-page" class="text-sm font-medium"
-                >{m.pagination_rows_per_page()}</Label
-              >
-              <Select.Root
-                type="single"
-                value={itemsPerPage.toString()}
-                onValueChange={(value) => {
-                  itemsPerPage = Number(value);
-                  currentPage = 1;
-                  loadFiles();
-                }}
-              >
-                <Select.Trigger size="sm" class="w-16" id="file-rows-per-page">
-                  {itemsPerPage}
-                </Select.Trigger>
-                <Select.Content side="top">
-                  {#each [20, 50, 100] as size (size)}
-                    <Select.Item value={size.toString()}>
-                      {size}
-                    </Select.Item>
-                  {/each}
-                </Select.Content>
-              </Select.Root>
-            </div>
-            <div class="flex items-center">
-              <Pagination.Root
-                count={totalCount}
-                perPage={itemsPerPage}
-                page={currentPage}
-                onPageChange={handlePageChange}
-              >
-                <Pagination.Content class="!justify-start">
-                  <Pagination.Item>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      class="h-9 w-9"
-                      disabled={currentPage === 1 || totalPages <= 1}
-                      onclick={() => handlePageChange(currentPage - 1)}
-                    >
-                      <ChevronLeft class="h-4 w-4" />
-                    </Button>
-                  </Pagination.Item>
-
-                  {#each getVisiblePages(currentPage, totalPages) as page, index (index)}
-                    {#if page === '...'}
-                      <Pagination.Item>
-                        <span class="px-2">...</span>
-                      </Pagination.Item>
-                    {:else}
-                      <Pagination.Item>
-                        <Button
-                          variant={currentPage === page ? 'default' : 'outline'}
-                          size="sm"
-                          class="h-9 w-9"
-                          onclick={() => typeof page === 'number' && handlePageChange(page)}
-                        >
-                          {page}
-                        </Button>
-                      </Pagination.Item>
-                    {/if}
-                  {/each}
-
-                  <Pagination.Item>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      class="h-9 w-9"
-                      disabled={currentPage === totalPages || totalPages <= 1}
-                      onclick={() => handlePageChange(currentPage + 1)}
-                    >
-                      <ChevronRight class="h-4 w-4" />
-                    </Button>
-                  </Pagination.Item>
-                </Pagination.Content>
-              </Pagination.Root>
-            </div>
-          </div>
-        </div>
+      <Sheet.Header class="flex-row flex-wrap items-center gap-3 border-b p-4">
+        <SearchField
+          bind:value={search}
+          oninput={() => runSearch(search)}
+          placeholder={m.file_picker_search_placeholder()}
+          class="w-full sm:w-72"
+        />
+        <Button variant="outline" disabled={uploads.busy} onclick={pickToUpload}>
+          {#if uploads.busy}<WakeLoader label={m.overlay_loading()} />{:else}<Upload />{/if}
+          {multiple ? m.file_picker_upload_many() : m.file_picker_upload_one()}
+        </Button>
       </Sheet.Header>
 
-      <div class="flex flex-1 overflow-hidden">
-        <!-- Selected Files Sidebar -->
-        <div class="bg-muted/30 flex w-[180px] flex-col border-r">
-          <div class="flex h-[49px] items-center border-b px-4 py-3">
-            <h4 class="text-sm font-medium">{m.file_picker_selected_files()}</h4>
-          </div>
-          <div class="flex-1 overflow-auto">
-            <div class="p-4">
-              {#if selectedFiles.length > 0}
-                <VerticalList
-                  items={selectedFiles}
-                  onItemsChange={(newItems) => {
-                    const newValues = newItems.map((item) => item.id);
-                    onSelect?.(newValues);
-                  }}
-                >
-                  {#snippet children({
-                    item: selectedFile,
-                    dragHandleAttributes,
-                    isDragging
-                  }: {
-                    item: any;
-                    dragHandleAttributes: any;
-                    isDragging: boolean;
-                  })}
-                    <div class={['aspect-square', isDragging && 'opacity-70']}>
-                      <FileTile
-                        file={selectedFile}
-                        width={240}
-                        controls={['drag', 'copy', 'remove']}
-                        onCopy={copyFilename}
-                        onRemove={() => handleSelect(selectedFile.id)}
-                        {dragHandleAttributes}
-                      />
-                    </div>
-                  {/snippet}
-                </VerticalList>
-              {:else}
-                <div
-                  class="text-muted-foreground flex h-full items-center justify-center p-4 pl-0 text-center text-sm"
-                >
-                  {m.file_picker_click_to_select()}
+      <div class="flex min-h-0 flex-1">
+        <!-- What's picked, in order -->
+        <aside class="bg-muted/30 flex w-44 shrink-0 flex-col gap-3 overflow-auto border-r p-4">
+          <h4 class="text-sm font-semibold">{m.file_picker_selected_files()}</h4>
+          {#if selectedFiles.length > 0}
+            <VerticalList
+              items={selectedFiles}
+              onItemsChange={(next) => onSelect?.(next.map((item) => item.id))}
+            >
+              {#snippet children({
+                item: selectedFile,
+                dragHandleAttributes,
+                isDragging
+              }: {
+                item: any;
+                dragHandleAttributes: any;
+                isDragging: boolean;
+              })}
+                <div class={['aspect-square', isDragging && 'opacity-70']}>
+                  <FileTile
+                    file={selectedFile}
+                    width={240}
+                    controls={['drag', 'copy', 'remove']}
+                    onCopy={copyFilename}
+                    onRemove={() => handleSelect(selectedFile.id)}
+                    {dragHandleAttributes}
+                  />
                 </div>
-              {/if}
-            </div>
-          </div>
-        </div>
+              {/snippet}
+            </VerticalList>
+          {:else}
+            <p class="text-muted-foreground text-sm">{m.file_picker_click_to_select()}</p>
+          {/if}
+        </aside>
 
-        <!-- Main Table Area -->
+        <!-- The library -->
         <div class="flex min-w-0 flex-1 flex-col">
-          {#if loading}
+          {#if !listing?.current}
             <div class="flex flex-1 items-center justify-center">
               <WakeLoader class="text-muted-foreground size-6" />
             </div>
           {:else if files.length === 0}
-            <div class="text-muted-foreground flex flex-1 items-center justify-center text-sm">
-              {m.file_picker_no_files_found()}
+            <div class="flex flex-1 items-center justify-center p-4">
+              <EmptyState text={m.file_picker_no_files_found()} />
             </div>
           {:else}
-            <div class="flex-1 overflow-hidden border-r">
-              <div class="h-full overflow-auto">
-                <Table.Root>
-                  <Table.Header class="bg-background sticky top-0 z-10 border-b">
-                    <Table.Row class="h-[48px]">
-                      <Table.Head class="w-10 px-4"></Table.Head>
-                      <Table.Head class="w-12 px-4"></Table.Head>
-                      <Table.Head class="px-4">{m.file_picker_filename()}</Table.Head>
-                      <Table.Head class="px-4 text-right">{m.file_picker_size()}</Table.Head>
-                      <Table.Head class="px-4 text-right">{m.file_picker_date()}</Table.Head>
-                      <Table.Head class="w-12 px-4"></Table.Head>
-                    </Table.Row>
-                  </Table.Header>
-                  <Table.Body>
-                    {#each files as file, fileIndex (file?.id || fileIndex)}
-                      {#if file && file.id}
-                        {@const selected = isSelected(file.id)}
-                        {@const focused = focusedIndex === fileIndex}
-                        <Table.Row
-                          class={cn(
-                            'group h-[52px] cursor-pointer border-b transition-colors',
-                            selected
-                              ? 'bg-primary/10 hover:bg-primary/15'
-                              : focused
-                                ? 'bg-muted/70 hover:bg-muted/80'
-                                : 'hover:bg-muted/50'
-                          )}
-                          onclick={() => {
-                            focusedIndex = fileIndex;
-                            previewFile = file;
-                            if (selectOnRowClick) {
-                              handleSelect(file.id);
-                            }
-                          }}
-                          onkeydown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              handleSelect(file.id);
-                            } else if (e.key === 'ArrowDown') {
-                              e.preventDefault();
-                              if (fileIndex < files.length - 1) {
-                                focusedIndex = fileIndex + 1;
-                                previewFile = files[fileIndex + 1];
-                                (e.currentTarget.nextElementSibling as HTMLElement)?.focus();
-                              }
-                            } else if (e.key === 'ArrowUp') {
-                              e.preventDefault();
-                              if (fileIndex > 0) {
-                                focusedIndex = fileIndex - 1;
-                                previewFile = files[fileIndex - 1];
-                                (e.currentTarget.previousElementSibling as HTMLElement)?.focus();
-                              }
-                            } else if (e.key === 'Escape') {
-                              previewFile = null;
-                              focusedIndex = null;
-                            }
-                          }}
-                          role="button"
-                          tabindex={0}
+            <div class={['min-h-0 flex-1 overflow-auto', listing.loading && 'opacity-60']}>
+              <Table.Root>
+                <Table.Header class="bg-background sticky top-0 z-10">
+                  <Table.Row>
+                    <Table.Head class="w-10 px-4"
+                      ><span class="sr-only">{m.file_picker_select_file()}</span></Table.Head
+                    >
+                    <Table.Head class="w-14"></Table.Head>
+                    <Table.Head>{m.file_picker_filename()}</Table.Head>
+                    <Table.Head class="text-right">{m.file_picker_size()}</Table.Head>
+                    <Table.Head class="px-4 text-right">{m.file_picker_date()}</Table.Head>
+                  </Table.Row>
+                </Table.Header>
+                <Table.Body>
+                  {#each files as file, index (file.id)}
+                    {@const selected = isSelected(file.id)}
+                    <Table.Row
+                      class={[
+                        'cursor-pointer',
+                        selected
+                          ? 'bg-primary/10 hover:bg-primary/15'
+                          : previewFile?.id === file.id && 'bg-muted/70'
+                      ]}
+                      onclick={() => {
+                        previewFile = file;
+                        if (selectOnRowClick) handleSelect(file.id);
+                      }}
+                      onkeydown={(e) => onRowKey(e, file, index)}
+                      tabindex={0}
+                      aria-selected={selected}
+                    >
+                      <Table.Cell class="px-4">
+                        <Checkbox
+                          checked={selected}
+                          onCheckedChange={() => handleSelect(file.id)}
+                          onclick={(e) => e.stopPropagation()}
+                          aria-label={selected
+                            ? m.file_picker_deselect_file()
+                            : m.file_picker_select_file()}
+                        />
+                      </Table.Cell>
+                      <Table.Cell class="py-1.5">
+                        <div
+                          class={[
+                            'size-10 overflow-hidden rounded-md border',
+                            selected && 'border-primary'
+                          ]}
                         >
-                          <Table.Cell class="w-10 px-4">
-                            <Checkbox
-                              checked={selected}
-                              onCheckedChange={() => handleSelect(file.id)}
-                              onclick={(e) => e.stopPropagation()}
-                              aria-label={selected
-                                ? m.file_picker_deselect_file()
-                                : m.file_picker_select_file()}
-                            />
-                          </Table.Cell>
-                          <Table.Cell class="w-12 px-4 py-1.5">
-                            <div
-                              class={cn(
-                                'relative h-10 w-10 overflow-hidden rounded-md border transition-colors',
-                                selected ? 'border-primary shadow-sm' : 'border-muted-foreground/20'
-                              )}
-                            >
-                              <FileTile {file} width={80} label={false} class="rounded-none" />
-                            </div>
-                          </Table.Cell>
-                          <Table.Cell class="px-4">
-                            <div class="flex flex-col">
-                              <span class="max-w-xs truncate font-medium" title={file.name}
-                                >{file.name}</span
-                              >
-                              <span class="text-muted-foreground text-sm">
-                                {formatFileSize(file.size ?? 0)}
-                              </span>
-                            </div>
-                          </Table.Cell>
-                          <Table.Cell class="text-muted-foreground px-4 text-right">
-                            {formatFileSize(file.size ?? 0)}
-                          </Table.Cell>
-                          <Table.Cell class="text-muted-foreground px-4 text-right">
-                            {file.created_at ? formatDate(file.created_at, getUserLocale()) : '—'}
-                          </Table.Cell>
-                          <Table.Cell class="w-12 px-4"></Table.Cell>
-                        </Table.Row>
-                      {/if}
-                    {/each}
-                  </Table.Body>
-                </Table.Root>
-              </div>
+                          <FileTile {file} width={80} label={false} class="rounded-none" />
+                        </div>
+                      </Table.Cell>
+                      <Table.Cell class="max-w-xs truncate font-medium" title={file.name}>
+                        {file.name}
+                      </Table.Cell>
+                      <Table.Cell class="text-muted-foreground text-right tabular-nums">
+                        {formatFileSize(file.size ?? 0)}
+                      </Table.Cell>
+                      <Table.Cell class="text-muted-foreground px-4 text-right">
+                        {file.created_at ? formatDate(file.created_at, getUserLocale()) : '—'}
+                      </Table.Cell>
+                    </Table.Row>
+                  {/each}
+                </Table.Body>
+              </Table.Root>
             </div>
           {/if}
+          <Pagination
+            class="border-t px-4 py-2"
+            page={Math.min(page, totalPages)}
+            {pageSize}
+            totalItems={total}
+            {totalPages}
+            hasNextPage={page < totalPages}
+            hasPreviousPage={page > 1}
+            onPageChange={async (next) => goTo(next)}
+            onPageSizeChange={async (size) => {
+              pageSize = size;
+              goTo(1);
+            }}
+          />
         </div>
 
-        <!-- Preview Sidebar -->
+        <!-- The file in focus -->
         {#if previewFile}
-          <div class="bg-muted/30 flex w-[280px] flex-col">
-            <div class="flex h-[49px] items-center border-b px-4 py-3">
-              <div class="flex w-full items-center justify-between">
-                <h4 class="text-sm font-medium">{m.file_picker_preview()}</h4>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-8 w-8"
-                  onclick={() => (previewFile = null)}
-                >
-                  <X class="h-4 w-4" />
-                </Button>
-              </div>
+          <aside class="bg-muted/30 flex w-72 shrink-0 flex-col gap-4 overflow-auto border-l p-4">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-semibold">{m.file_picker_preview()}</h4>
+              <IconAction icon={X} label={m.common_close()} onclick={() => (previewFile = null)} />
             </div>
-            <div class="flex-1 p-4">
-              <div class="flex flex-col gap-4">
-                <div class="aspect-square overflow-hidden rounded-md border">
-                  <FileTile file={previewFile} width={640} fit="contain" class="rounded-none" />
-                </div>
-                <div class="flex flex-col gap-2 text-sm">
-                  <p class="font-medium break-words">{previewFile.name}</p>
-                  <p class="text-muted-foreground">
-                    {m.file_picker_size_label({ size: formatFileSize(previewFile.size ?? 0) })}
-                  </p>
-                  <p class="text-muted-foreground">
-                    {m.file_picker_date_label({
-                      date: previewFile.created_at
-                        ? formatDate(previewFile.created_at, getUserLocale())
-                        : '—'
-                    })}
-                  </p>
-                </div>
-              </div>
+            <div class="aspect-square overflow-hidden rounded-md border">
+              <FileTile file={previewFile} width={640} fit="contain" class="rounded-none" />
             </div>
-          </div>
+            <div class="flex flex-col gap-1 text-sm">
+              <p class="font-medium break-words">{previewFile.name}</p>
+              <p class="text-muted-foreground">
+                {formatFileSize(previewFile.size ?? 0)}{previewFile.created_at
+                  ? ` · ${formatDate(previewFile.created_at, getUserLocale())}`
+                  : ''}
+              </p>
+            </div>
+          </aside>
         {/if}
       </div>
     </Sheet.Content>
   </Sheet.Root>
-{/if}
 
-{#if browser}
   <FileUploadProgress tracker={uploads} />
 {/if}

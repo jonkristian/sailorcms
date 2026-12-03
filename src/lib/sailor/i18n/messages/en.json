@@ -818,8 +818,6 @@
   "file_picker_deselect_file": "Deselect file",
   "file_picker_click_to_select": "Click on a row to select images.",
   "file_picker_preview": "Preview",
-  "file_picker_size_label": "Size: {size}",
-  "file_picker_date_label": "Date: {date}",
   "tags_input_placeholder": "Type tag name and press Enter",
   "tags_remove_tag": "Remove tag",
   "link_dialog_title": "Add Link",
