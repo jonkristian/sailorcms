@@ -13,17 +13,12 @@
 import { db } from '../../db/index.server';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
-import { eq, asc } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { getCurrentTimestamp } from '../../utils/date';
 import { getContentSettings } from '../../settings/i18n';
 import { reidRows } from '../i18n-prefill.server';
-import { childTableName } from '../../utils/string';
-import { loadJunctionValues } from './junction-values.server';
-import { TagService } from '../../services/tag.server';
-import { log } from '../../utils/logger';
-import { loadReverseRelations } from '../../../utils/data/loaders/reverse-loader';
 import { fieldsOf } from '../../content/definitions';
+import { loadChildren } from '../../content/children.server';
 import { resolveItem, translationsOf } from '../../content/rows.server';
 
 export interface LoadGlobalItemOptions {
@@ -100,9 +95,6 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
 
   const currentLocale: string | null = isLocalized ? locale || defaultLocale || null : null;
   const availableLocales = isLocalized ? (contentLocales as string[]) : [];
-  // Child tables (files, arrays, junctions) anchor on `global_<slug>` for
-  // both modes; FK columns reference the `_locales` row id when localized.
-  const tablePrefix = `global_${slug}`;
 
   let item: Record<string, any>;
   let isNewItem = false;
@@ -175,96 +167,13 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
   // default locale's when pre-filling)
   const entityIdForChildren = resolved?.ownerId ?? item.id;
 
-  const tagFieldNames = Object.entries(globalDefinition.fields)
-    .filter(([, def]) => (def as any).type === 'tags')
-    .map(([name]) => name);
-  if (tagFieldNames.length > 0) {
-    let tags: unknown[] = [];
-    try {
-      tags = entityIdForChildren
-        ? await TagService.getTagsForEntity(tablePrefix, entityIdForChildren)
-        : [];
-    } catch (error) {
-      log.warn('Failed to load tags for global item', { slug, error });
-    }
-    for (const name of tagFieldNames) item[name] = tags;
-  }
-
-  // Load array/file/relation field data from relational tables. Child table
-  // names are mode-agnostic (`global_<slug>_<field>`); for localized globals
-  // their FK columns store the `_locales` row id.
-  for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
-    if ((fieldDef as any).type === 'file') {
-      const multiple = !!((fieldDef as any).items || (fieldDef as any).file)?.multiple;
-      try {
-        const fileTableName = childTableName(tablePrefix, fieldName);
-        const fileRelationTable = schema[fileTableName as keyof typeof schema];
-        if (fileRelationTable && entityIdForChildren) {
-          const fileResult = await db
-            .select()
-            .from(fileRelationTable)
-            .where(eq((fileRelationTable as any).parent_id, entityIdForChildren))
-            .orderBy(asc((fileRelationTable as any).sort));
-          const fileIds = fileResult.map((r: any) => r.file_id).filter(Boolean);
-          item[fieldName] = multiple ? fileIds : (fileIds[0] ?? '');
-        } else {
-          item[fieldName] = multiple ? [] : '';
-        }
-      } catch {
-        item[fieldName] = multiple ? [] : '';
-      }
-    } else if ((fieldDef as any).type === 'array') {
-      try {
-        const relTableName = childTableName(tablePrefix, fieldName);
-        const relationTable = schema[relTableName as keyof typeof schema];
-        if (relationTable && entityIdForChildren) {
-          const arrayResult = await db
-            .select()
-            .from(relationTable)
-            .where(eq((relationTable as any).global_id, entityIdForChildren))
-            .orderBy(asc((relationTable as any).sort));
-          item[fieldName] = arrayResult;
-        } else {
-          item[fieldName] = [];
-        }
-      } catch {
-        item[fieldName] = [];
-      }
-    } else if ((fieldDef as any).type === 'relation') {
-      // Resolve single-FK relations server-side for better UX
-      const relType = (fieldDef as any).relation?.type;
-      if (relType === 'many-to-many') {
-        item[fieldName] = await loadJunctionValues(
-          slug,
-          'global_id',
-          entityIdForChildren,
-          fieldName,
-          fieldDef
-        );
-      } else if (relType === 'one-to-one' || relType === 'one-to-many') {
-        const targetId = item[fieldName];
-        if (targetId) {
-          try {
-            const { getRelationItem } = await import('../../../remote/relations.remote');
-            const scope = (fieldDef as any).relation?.targetGlobal ? 'global' : 'collection';
-            const slugArg =
-              (fieldDef as any).relation?.targetGlobal ||
-              (fieldDef as any).relation?.targetCollection;
-            const res = await getRelationItem({ scope, slug: slugArg, id: String(targetId) });
-            if (res.success && res.item) {
-              item[fieldName] = JSON.stringify(res.item);
-            }
-          } catch {
-            // Leave as id on failure
-          }
-        }
-      }
-    }
-  }
-
-  // Reverse fields — read from the other side of a relation this global does
-  // not own. Status 'all' so the editor shows drafts too.
-  await loadReverseRelations(item, globalDefinition.fields ?? {}, 'all');
+  // Tags, relations, arrays (with their nested rows and files), files and
+  // reverse fields, as the editor forms edit them
+  await loadChildren('global', slug, item, {
+    ownerId: entityIdForChildren,
+    mode: 'editor',
+    fields: globalDefinition.fields
+  });
 
   // Localized-prefill path: array rows just loaded belong to the source
   // translation. Fresh ids make the save insert copies for the new

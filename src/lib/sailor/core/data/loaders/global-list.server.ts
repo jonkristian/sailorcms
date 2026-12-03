@@ -9,15 +9,12 @@ import { db } from '../../db/index.server';
 import { eq, asc, desc, and, count } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
-import { TagService } from '../../services/tag.server';
-import { toSnakeCase } from '../../utils/string';
-import { loadJunctionValuesForOwners } from './junction-values.server';
 import { loadReverseRelationsForOwners } from '../../../utils/data/loaders/reverse-loader';
-import { loadFileFields } from '../../../utils/data/loaders/file-loader';
 import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import type { Pagination } from '../../types';
 import { fieldsOf } from '../../content/definitions';
+import { loadChildren } from '../../content/children.server';
 import { hydrate, listSource, resolveItem } from '../../content/rows.server';
 
 export interface LoadGlobalsForListOptions {
@@ -101,9 +98,6 @@ export async function loadGlobalsForList(
   }
   const currentLocale: string | null = isLocalized ? locale || defaultLocale || null : null;
   const availableLocales = isLocalized ? (contentLocales as string[]) : [];
-  // Child tables (files, arrays, junctions) anchor on `global_<slug>` for
-  // both modes; FK columns reference the `_locales` row id when localized.
-  const tablePrefix = `global_${slug}`;
 
   // Nestable / inline repeatable views render the entire set (tree expansion
   // / inline editing) so they bypass pagination. Regular repeatable + relational
@@ -131,37 +125,6 @@ export async function loadGlobalsForList(
 
       if (result.length > 0) {
         existingData = result[0];
-
-        const entityIdForChildren = flatOwner ?? existingData.id;
-
-        // Load array field data from relational tables. Tables live under
-        // `<prefix>_<field>`; for localized globals the `global_id` FK
-        // references the `_locales` row id.
-        const arrayFieldQueries = Object.entries(globalDefinition.fields)
-          .filter(([_, fieldDef]) => (fieldDef as Record<string, unknown>).type === 'array')
-          .map(async ([fieldName, _fieldDef]) => {
-            try {
-              const snakeCaseFieldName = toSnakeCase(fieldName);
-              const relTableName = `${tablePrefix}_${snakeCaseFieldName}`;
-              const relationTable = schema[relTableName as keyof typeof schema];
-              if (relationTable && entityIdForChildren) {
-                const relResult = await db
-                  .select()
-                  .from(relationTable)
-                  .where(eq((relationTable as any).global_id, entityIdForChildren))
-                  .orderBy(asc((relationTable as any).sort));
-                existingData[fieldName] = relResult || [];
-              } else {
-                if (!relationTable) log.warn(`Relation table ${relTableName} not found in schema`);
-                existingData[fieldName] = [];
-              }
-            } catch (err) {
-              log.warn(`Could not load array field ${fieldName}:`, { fieldName, error: err });
-              existingData[fieldName] = [];
-            }
-          });
-
-        await Promise.all(arrayFieldQueries);
       } else {
         // Default values for new flat global
         const defaultItem: any = {
@@ -238,209 +201,20 @@ export async function loadGlobalsForList(
     }
   }
 
-  // Load array field data from relational tables (for both singleton and
-  // repeatable globals). Child tables live under `<prefix>_<field>`; for
-  // localized globals `global_id` references the `_locales` row id
-  // (surfaced as `_localeId` on the item).
-  for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
-    if ((fieldDef as any).type === 'array') {
-      try {
-        const snakeCaseFieldName = toSnakeCase(fieldName);
-        const relTableName = `${tablePrefix}_${snakeCaseFieldName}`;
-        const relationTable = schema[relTableName as keyof typeof schema];
-
-        if (relationTable) {
-          const relResult = await db
-            .select()
-            .from(relationTable)
-            .orderBy(asc((relationTable as any).global_id), asc((relationTable as any).sort));
-
-          if (isFlat) {
-            const matchId = flatOwner ?? existingData.id;
-            existingData[fieldName] = relResult.filter((row: any) => row.global_id === matchId);
-          } else {
-            const relData = relResult || [];
-            items.forEach((item: any) => {
-              const matchId = (item as any)._localeId ?? item.id;
-              item[fieldName] = relData.filter((row: any) => row.global_id === matchId);
-            });
-          }
-        } else {
-          if (isFlat) {
-            existingData[fieldName] = [];
-          } else {
-            items.forEach((item: any) => {
-              item[fieldName] = [];
-            });
-          }
-        }
-      } catch (err) {
-        log.warn(`Could not load array field ${fieldName}`, { fieldName, error: err });
-        if (isFlat) {
-          existingData[fieldName] = [];
-        } else {
-          items.forEach((item) => {
-            item[fieldName] = [];
-          });
-        }
-      }
-    }
-  }
-
-  // Files nested inside array items: separate pass per row. Form expects IDs,
-  // so loadFullFileObjects=false. Stale column values are cleared so the
-  // loader always re-fetches from the file-relation table.
-  for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
-    if ((fieldDef as any).type !== 'array') continue;
-    const itemsProperties = (fieldDef as any).items?.properties;
-    if (!itemsProperties) continue;
-
-    const snakeCaseFieldName = toSnakeCase(fieldName);
-    const arrayTableName = `${tablePrefix}_${snakeCaseFieldName}`;
-
-    const fileKeys: Array<[string, string]> = Object.entries(itemsProperties)
-      .filter(([, def]) => (def as any).type === 'file')
-      .map(([key]) => [key, toSnakeCase(key)]);
-
-    if (fileKeys.length === 0) continue;
-
-    const rowSets: any[][] = isFlat
-      ? [(existingData[fieldName] as any[]) || []]
-      : items.map((it: any) => (it[fieldName] as any[]) || []);
-
-    for (const rows of rowSets) {
-      for (const row of rows) {
-        for (const [k, snakeK] of fileKeys) {
-          delete row[k];
-          if (snakeK !== k) delete row[snakeK];
-        }
-        await loadFileFields(row, itemsProperties, arrayTableName, false);
-      }
-    }
-  }
-
-  // Load many-to-many values. The inline edit dialog reads its initial value
-  // from these rows, and its save deletes-and-reinserts the junction from
-  // whatever it hands back — so not loading them here is what made the field
-  // silently empty, and destructive on the paths that do persist it.
-  //
-  // Junctions anchor on `_localeId` when localized, like the array and file
-  // passes above.
-  for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
-    if ((fieldDef as any).relation?.type !== 'many-to-many') continue;
-
-    const owners = isFlat ? [existingData] : items;
-    const ownerId = (owner: any) =>
-      isFlat ? (flatOwner ?? owner.id) : (owner._localeId ?? owner.id);
-    const ownerIds = owners.map(ownerId).filter(Boolean);
-    const byOwner = await loadJunctionValuesForOwners(
-      slug,
-      'global_id',
-      ownerIds,
-      fieldName,
-      fieldDef
-    );
-    owners.forEach((owner: any) => {
-      owner[fieldName] = byOwner.get(ownerId(owner)) ?? [];
+  // Each item's child data, as the list's inline editors edit it: the flat
+  // global's Owner is its translation (the default locale's when
+  // pre-filling), a listed item's is the row it shows
+  const owners = isFlat ? [existingData] : items;
+  for (const owner of owners) {
+    await loadChildren('global', slug, owner, {
+      ownerId: isFlat ? (flatOwner ?? owner.id) : (owner._localeId ?? owner.id),
+      mode: 'editor',
+      fields: globalDefinition.fields,
+      reverse: false
     });
   }
-
-  // Reverse fields — read from the other side of a relation this global does
-  // not own. Bulk-loaded, so a list costs one query per field rather than one
-  // per row.
-  await loadReverseRelationsForOwners(
-    isFlat ? [existingData] : items,
-    globalDefinition.fields ?? {},
-    'all'
-  );
-
-  // Load file field data from file relation tables.
-  for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
-    if ((fieldDef as any).type === 'file') {
-      try {
-        const snakeCaseFieldName = toSnakeCase(fieldName);
-        const fileTableName = `${tablePrefix}_${snakeCaseFieldName}`;
-        const fileTable = schema[fileTableName as keyof typeof schema];
-
-        if (fileTable) {
-          const fileResult = await db
-            .select({
-              id: (fileTable as any).id,
-              parent_id: (fileTable as any).parent_id,
-              file_id: (fileTable as any).file_id,
-              sort: (fileTable as any).sort,
-              alt_override: (fileTable as any).alt_override,
-              filename: schema.files.name,
-              path: schema.files.path,
-              url: schema.files.url,
-              file_size: schema.files.size,
-              mime_type: schema.files.mime_type
-            })
-            .from(fileTable)
-            .innerJoin(schema.files, eq(schema.files.id, (fileTable as any).file_id))
-            .where(eq((fileTable as any).parent_type, 'global'))
-            .orderBy(asc((fileTable as any).parent_id), asc((fileTable as any).sort));
-
-          if (isFlat) {
-            const matchId = flatOwner ?? existingData.id;
-            const filteredFiles = fileResult.filter((row: any) => row.parent_id === matchId);
-            const fileId = filteredFiles.length > 0 ? filteredFiles[0].file_id : '';
-            existingData[fieldName] = fileId;
-          } else {
-            const allFileData = fileResult || [];
-            items.forEach((item: any) => {
-              const matchId = (item as any)._localeId ?? item.id;
-              const itemFiles = allFileData.filter((row: any) => row.parent_id === matchId);
-              const fileId = itemFiles.length > 0 ? itemFiles[0].file_id : '';
-              item[fieldName] = fileId;
-            });
-          }
-        } else {
-          log.warn(`File relation table ${fileTableName} not found in schema`);
-          if (isFlat) {
-            existingData[fieldName] = [];
-          } else {
-            items.forEach((item: any) => {
-              item[fieldName] = [];
-            });
-          }
-        }
-      } catch (err) {
-        log.warn(`Could not load file field ${fieldName}:`, { fieldName, error: err });
-        if (isFlat) {
-          existingData[fieldName] = [];
-        } else {
-          items.forEach((item: any) => {
-            item[fieldName] = [];
-          });
-        }
-      }
-    }
-  }
-
-  // Load tags. `taggable_type = 'global_<slug>'` for both modes; for
-  // localized globals the `taggable_id` is the `_locales` row id (callers
-  // pass it as `_localeId`).
-  const taggableType = tablePrefix;
-  if (isFlat && existingData) {
-    const matchId = flatOwner ?? existingData.id;
-    const tags = matchId ? await TagService.getTagsForEntity(taggableType, matchId) : [];
-    Object.entries(globalDefinition.fields).forEach(([fieldName, fieldDef]) => {
-      if ((fieldDef as any).type === 'tags') {
-        existingData[fieldName] = tags;
-      }
-    });
-  } else {
-    for (const item of items) {
-      const matchId = (item as any)._localeId ?? item.id;
-      const tags = matchId ? await TagService.getTagsForEntity(taggableType, matchId) : [];
-      Object.entries(globalDefinition.fields).forEach(([fieldName, fieldDef]) => {
-        if ((fieldDef as any).type === 'tags') {
-          item[fieldName] = tags;
-        }
-      });
-    }
-  }
+  // Bulk-loaded: one query per reverse field rather than one per row
+  await loadReverseRelationsForOwners(owners, globalDefinition.fields ?? {}, 'all');
 
   // Locale switcher inputs.
   let translatedLocales: string[] = [];

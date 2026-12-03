@@ -1,6 +1,7 @@
 import { db } from 'sailorcms/core/db/index.server';
 import { sql, ne, eq, and, asc, desc, count, inArray, type SQL } from 'drizzle-orm';
 import { hydrate, listSource, resolveItem } from 'sailorcms/core/content/rows.server';
+import { loadChildren } from 'sailorcms/core/content/children.server';
 import {
   loadBlocksForCollection,
   loadGroupedBlocksForCollection,
@@ -14,18 +15,10 @@ import { getCollectionType } from 'sailorcms/core/utils/db.server';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { getGlobals } from './globals';
-import { loadFileFields } from './loaders/file-loader';
-import { loadArrayFields } from './loaders/array-loader';
-import {
-  loadOneToXRelations,
-  loadManyToManyRelations,
-  type RelationStatus
-} from './loaders/relation-loader';
+import { type RelationStatus } from './loaders/relation-loader';
 import { resolveRelationFilter } from './loaders/relation-filter';
-import { loadReverseRelations } from './loaders/reverse-loader';
 import { assertAccess, AccessDeniedError } from './access';
 import { parseDate, groupItemsByField } from './internal';
-import { TagService } from 'sailorcms/core/services/tag.server';
 // Internal use of the pure i18n config helper. Re-export below makes it part
 // of this module's public surface for back-compat with existing server-side
 // imports (`sailorcms/utils/data/collections`); client-bundled callers
@@ -66,8 +59,8 @@ export {
 } from 'sailorcms/core/settings/i18n';
 
 /**
- * Load all fields (files, arrays, relations) for a collection
- * Collection-specific implementation that knows about collection table naming conventions
+ * A collection item's child data: files, arrays, relations, reverse fields
+ * and tags, keyed on its translation when localized.
  */
 async function loadCollectionFields(
   collection: any,
@@ -76,60 +69,13 @@ async function loadCollectionFields(
   loadFullFileObjects: boolean = false,
   status: RelationStatus = 'published'
 ): Promise<void> {
-  // Child tables (files, arrays, junctions) anchor on `collection_<slug>`
-  // regardless of `localized` — the generator keeps the same names for both
-  // modes so a non-localized → localized flip doesn't rename tables. For
-  // localized rows the FK columns (`parent_id`, `collection_id`) point at
-  // the `_locales` row id, which loaders pass in as `_localeId`.
-  const tablePrefix = `collection_${collectionSlug}`;
-  const junctionPrefix = collectionSlug;
-
-  // Load file fields
-  await loadFileFields(collection, collectionSchema, tablePrefix, loadFullFileObjects);
-
-  // Load array fields
-  await loadArrayFields(
-    collection,
-    collectionSchema,
-    tablePrefix,
-    'collection_id',
-    loadFullFileObjects,
+  await loadChildren('collection', collectionSlug, collection, {
+    ownerId: collection._localeId ?? collection.id,
+    mode: 'site',
+    fields: collectionSchema,
+    fullFiles: loadFullFileObjects,
     status
-  );
-
-  // Load one-to-one and one-to-many relations
-  await loadOneToXRelations(collection, collectionSchema, loadFullFileObjects, status);
-
-  // Load many-to-many relations
-  await loadReverseRelations(collection, collectionSchema, status);
-
-  await loadManyToManyRelations(
-    collection,
-    collectionSchema,
-    junctionPrefix,
-    'collection_id',
-    loadFullFileObjects,
-    status
-  );
-
-  // Tags live in `taggables` under `taggable_type = 'collection_<slug>'`
-  // for both localized and non-localized. The `taggable_id` references the
-  // `_locales` row id for localized (each translation owns its tags) or
-  // main.id otherwise — both come from `randomUUID()`, so the (type,id)
-  // pair stays unique without a per-mode type discriminator.
-  const tagFieldNames = Object.entries(collectionSchema)
-    .filter(([, fieldDef]) => (fieldDef as any)?.type === 'tags')
-    .map(([name]) => name);
-  if (tagFieldNames.length > 0) {
-    try {
-      const taggableType = tablePrefix;
-      const taggableId = (collection as any)._localeId ?? collection.id;
-      const tags = await TagService.getTagsForEntity(taggableType, taggableId);
-      for (const fieldName of tagFieldNames) collection[fieldName] = tags;
-    } catch {
-      for (const fieldName of tagFieldNames) collection[fieldName] = [];
-    }
-  }
+  });
 }
 
 type User = {

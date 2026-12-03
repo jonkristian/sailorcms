@@ -14,21 +14,17 @@ import { sql, eq, and, desc, inArray } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { getCurrentTimestamp } from '../../utils/date';
-import { TagService } from '../../services/tag.server';
-import { loadBlockFields } from './blocks';
 import { blockGroupsEnabled } from '$sailor/generated/block-groups';
-import { loadFileFields } from './file-loader';
-import { loadFileFields as loadNestedFileFields } from '../../../utils/data/loaders/file-loader';
-import { toSnakeCase, childTableName } from '../../utils/string';
+import { childTableName } from '../../utils/string';
 import { resolveRevisionsKeep } from '../../services/revisions.server';
 import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import { randomUUID } from 'crypto';
 
 import { reidNestedRows, reidRows } from '../i18n-prefill.server';
-import { loadReverseRelations } from '../../../utils/data/loaders/reverse-loader';
 import { fieldsOf } from '../../content/definitions';
-import { labelsOf, resolveItem, translationsOf } from '../../content/rows.server';
+import { loadChildren } from '../../content/children.server';
+import { resolveItem, translationsOf } from '../../content/rows.server';
 
 export interface LoadCollectionItemOptions {
   slug: string;
@@ -251,137 +247,17 @@ export async function loadCollectionItem(
   } else {
     page = resolved.row as Record<string, any>;
 
-    // Child tables anchor on `collection_<slug>`, keyed on the Owner: the
-    // translation when localized (the default locale's when pre-filling).
-    const tablePrefix = `collection_${slug}`;
-    const junctionPrefix = slug;
+    // Child data is keyed on the Owner: the translation when localized (the
+    // default locale's when pre-filling)
     const entityId = resolved.ownerId ?? itemId;
 
-    // Load tags
-    try {
-      const entityTags = entityId ? await TagService.getTagsForEntity(tablePrefix, entityId) : [];
-      for (const [fieldName, fieldDef] of Object.entries(collectionDefinition.fields)) {
-        if ((fieldDef as any).type === 'tags') {
-          page[fieldName] = entityTags;
-        }
-      }
-    } catch (error) {
-      log.warn('Failed to load tags for collection item', { id: itemId, error });
-      for (const [fieldName, fieldDef] of Object.entries(collectionDefinition.fields)) {
-        if ((fieldDef as any).type === 'tags') {
-          page[fieldName] = [];
-        }
-      }
-    }
-
-    // Load relation data for collection fields
-    for (const [fieldName, fieldDef] of Object.entries(collectionDefinition.fields)) {
-      if ((fieldDef as any).type === 'relation') {
-        const relType = (fieldDef as any).relation?.type;
-        // For single FK relations (one-to-one, one-to-many) resolve server-side to avoid client loops
-        if (relType === 'one-to-one' || relType === 'one-to-many') {
-          const targetId = page[fieldName];
-          if (targetId) {
-            try {
-              const { getRelationItem } = await import('../../../remote/relations.remote');
-              const scope = (fieldDef as any).relation?.targetGlobal ? 'global' : 'collection';
-              const slugArg =
-                (fieldDef as any).relation?.targetGlobal ||
-                (fieldDef as any).relation?.targetCollection;
-              const res = await getRelationItem({ scope, slug: slugArg, id: String(targetId) });
-              if (res.success && res.item) {
-                page[fieldName] = JSON.stringify(res.item);
-              }
-            } catch {
-              // Ignore and leave as id
-            }
-          }
-          continue;
-        }
-        // Use the correct junction table naming convention.
-        const junctionTableName =
-          (fieldDef as any).relation?.through ||
-          childTableName(`junction_${junctionPrefix}`, fieldName);
-        const targetGlobal = (fieldDef as any).relation?.targetGlobal;
-        const targetCollection = (fieldDef as any).relation?.targetCollection;
-
-        try {
-          // Ordered by the junction's own `sort` so the editor's picker shows
-          // the stored edge order. It matters that this round-trips: saving
-          // rewrites `sort` from the order the picker hands back, so loading
-          // unordered would let an untouched save scramble the sequence.
-          const relationResult = await db.run(
-            sql`SELECT target_id FROM ${sql.identifier(junctionTableName)} WHERE collection_id = ${entityId} ORDER BY "sort"`
-          );
-
-          const targetIds = relationResult.rows.map((row: any) => row.target_id);
-
-          if (targetIds.length > 0) {
-            const target = targetGlobal
-              ? (['global', targetGlobal] as const)
-              : targetCollection
-                ? (['collection', targetCollection] as const)
-                : null;
-            if (!target) {
-              page[fieldName] = JSON.stringify(targetIds);
-              continue;
-            }
-            // Keep the junction's order; deleted targets drop out
-            const labels = await labelsOf(target[0], target[1], targetIds);
-            page[fieldName] = targetIds
-              .filter((tid: string) => labels.has(tid))
-              .map((tid: string) => ({ id: tid, title: labels.get(tid)!.title }));
-          } else {
-            page[fieldName] = [];
-          }
-        } catch {
-          page[fieldName] = [];
-        }
-      }
-    }
-
-    // Reverse fields — read from the side that does not own the relation.
-    await loadReverseRelations(page, collectionDefinition.fields ?? {}, 'all');
-
-    // Load array fields for collection
-    for (const [fieldName, fieldDef] of Object.entries(collectionDefinition.fields)) {
-      if ((fieldDef as any).type === 'array') {
-        try {
-          const arrayTableName = childTableName(tablePrefix, fieldName);
-          const arrayResult = await db.run(
-            sql`SELECT * FROM ${sql.identifier(arrayTableName)} WHERE collection_id = ${entityId} ORDER BY "sort"`
-          );
-          page[fieldName] = arrayResult.rows || [];
-        } catch (error) {
-          page[fieldName] = [];
-        }
-      }
-    }
-
-    await loadFileFields(page, collectionDefinition.fields, tablePrefix, entityId);
-
-    // Files nested inside array items: separate pass per row.
-    for (const [fieldName, fieldDef] of Object.entries(collectionDefinition.fields)) {
-      if ((fieldDef as any).type !== 'array') continue;
-      const itemsProperties = (fieldDef as any).items?.properties;
-      if (!itemsProperties) continue;
-
-      const fileKeys: Array<[string, string]> = Object.entries(itemsProperties)
-        .filter(([, def]) => (def as any).type === 'file')
-        .map(([key]) => [key, toSnakeCase(key)]);
-
-      if (fileKeys.length === 0) continue;
-
-      const arrayTableName = childTableName(tablePrefix, fieldName);
-      const rows = (page[fieldName] as any[]) || [];
-      for (const row of rows) {
-        for (const [k, snakeK] of fileKeys) {
-          delete row[k];
-          if (snakeK !== k) delete row[snakeK];
-        }
-        await loadNestedFileFields(row, itemsProperties, arrayTableName, false);
-      }
-    }
+    // Tags, relations, arrays (with their nested rows and files), files and
+    // reverse fields, as the editor forms edit them
+    await loadChildren('collection', slug, page, {
+      ownerId: entityId,
+      mode: 'editor',
+      fields: collectionDefinition.fields
+    });
 
     // Get raw blocks data for each block type using dynamic schemas. For
     // localized collections the block junction's `collection_id` references
@@ -393,7 +269,11 @@ export async function loadCollectionItem(
         );
 
         for (const block of blocksResult.rows) {
-          await loadBlockFields(block, blockSlug, blockDef.fields || {});
+          await loadChildren('block', blockSlug, block, {
+            ownerId: block.id,
+            mode: 'editor',
+            fields: blockDef.fields || {}
+          });
 
           let relationData: any[] = [];
           const arrayField = Object.entries(blockDef.fields || {}).find(

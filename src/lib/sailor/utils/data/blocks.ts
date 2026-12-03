@@ -4,14 +4,8 @@ import { blockTypes as blockTypesTable, files, globalTypes } from '$sailor/gener
 import * as schema from '$sailor/generated/schema';
 import { blockGroupsEnabled, blockGroupsTable } from '$sailor/generated/block-groups';
 import { log } from 'sailorcms/core/utils/logger';
-import { TagService } from 'sailorcms/core/services/tag.server';
-import { loadFileFields } from './loaders/file-loader';
-import { loadArrayFields } from './loaders/array-loader';
-import {
-  loadOneToXRelations,
-  loadManyToManyRelations,
-  type RelationStatus
-} from './loaders/relation-loader';
+import { type RelationStatus } from './loaders/relation-loader';
+import { loadChildren } from 'sailorcms/core/content/children.server';
 
 // Pure block types + the `isBlockGroup` guard live in the client-safe
 // `utils/blocks.ts` (this module pulls in `db`). Imported for internal use and
@@ -75,8 +69,7 @@ export type BlocksMultipleResult = {
 };
 
 /**
- * Load all fields (files, arrays, relations) for a block
- * Block-specific implementation that knows about block table naming conventions
+ * A block's child data: files, arrays, relations and tags.
  */
 export async function loadBlockFields(
   block: any,
@@ -85,41 +78,13 @@ export async function loadBlockFields(
   loadFullFileObjects: boolean = false,
   status: RelationStatus = 'published'
 ): Promise<void> {
-  const tablePrefix = `block_${blockSlug}`;
-
-  // Load file fields
-  await loadFileFields(block, blockSchema, tablePrefix, loadFullFileObjects);
-
-  // Load array fields
-  await loadArrayFields(block, blockSchema, tablePrefix, 'block_id', loadFullFileObjects, status);
-
-  // Load one-to-one and one-to-many relations
-  await loadOneToXRelations(block, blockSchema, loadFullFileObjects, status);
-
-  // Load many-to-many relations
-  await loadManyToManyRelations(
-    block,
-    blockSchema,
-    blockSlug,
-    'block_id',
-    loadFullFileObjects,
+  await loadChildren('block', blockSlug, block, {
+    ownerId: block.id,
+    mode: 'site',
+    fields: blockSchema,
+    fullFiles: loadFullFileObjects,
     status
-  );
-
-  // Load tags for every `type: 'tags'` field on the block. Tags live in
-  // `taggables` under `taggable_type = 'block_<slug>'`, so a single query
-  // covers all tag fields on the block.
-  const tagFieldNames = Object.entries(blockSchema)
-    .filter(([, fieldDef]) => (fieldDef as any)?.type === 'tags')
-    .map(([name]) => name);
-  if (tagFieldNames.length > 0) {
-    try {
-      const tags = await TagService.getTagsForEntity(`block_${blockSlug}`, block.id);
-      for (const fieldName of tagFieldNames) block[fieldName] = tags;
-    } catch {
-      for (const fieldName of tagFieldNames) block[fieldName] = [];
-    }
-  }
+  });
 }
 
 /**

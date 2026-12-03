@@ -1,7 +1,8 @@
 import { db } from 'sailorcms/core/db/index.server';
 import { sql, ne, eq, asc, desc, and, count, inArray, type SQL } from 'drizzle-orm';
 import { hydrate, listSource, resolveItem } from 'sailorcms/core/content/rows.server';
-import { globalTypes, files } from '$sailor/generated/schema';
+import { loadChildren } from 'sailorcms/core/content/children.server';
+import { globalTypes } from '$sailor/generated/schema';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import type { GlobalTypes } from '$sailor/generated/types';
@@ -10,14 +11,7 @@ import { TagService } from 'sailorcms/core/services/tag.server';
 import { generateUUID } from 'sailorcms/core/utils/common';
 import { globalDefinitions } from '$sailor/templates/globals';
 import { log } from 'sailorcms/core/utils/logger';
-import { loadFileFields } from './loaders/file-loader';
-import { loadArrayFields } from './loaders/array-loader';
-import {
-  loadOneToXRelations,
-  loadManyToManyRelations,
-  type RelationStatus
-} from './loaders/relation-loader';
-import { loadReverseRelations } from './loaders/reverse-loader';
+import { type RelationStatus } from './loaders/relation-loader';
 import { assertAccess, AccessDeniedError } from './access';
 import { parseDate, groupItemsByField } from './internal';
 import { getContentSettings, buildLocaleHref, getAllDescendantItems } from './collections';
@@ -33,8 +27,8 @@ function isLocalizedGlobal(slug: string): boolean {
 }
 
 /**
- * Load all fields (files, arrays, relations) for a global
- * Global-specific implementation that knows about global table naming conventions
+ * A global item's child data: files, arrays, relations and reverse fields,
+ * keyed on its translation when localized. Tags load separately (`withTags`).
  */
 async function loadGlobalFields(
   global: any,
@@ -43,43 +37,14 @@ async function loadGlobalFields(
   loadFullFileObjects: boolean = false,
   status: RelationStatus = 'published'
 ): Promise<void> {
-  // Child tables (files, arrays, junctions) anchor on `global_<slug>` for
-  // both localized and non-localized — the generator keeps the same names
-  // for both modes. For localized rows the FK columns (`parent_id`,
-  // `global_id`) point at the `_locales` row id, supplied by callers as
-  // `_localeId`.
-  const tablePrefix = `global_${globalSlug}`;
-  const junctionPrefix = globalSlug;
-
-  // Load file fields
-  await loadFileFields(global, globalSchema, tablePrefix, loadFullFileObjects);
-
-  // Load array fields
-  await loadArrayFields(
-    global,
-    globalSchema,
-    tablePrefix,
-    'global_id',
-    loadFullFileObjects,
-    status
-  );
-
-  // Load one-to-one and one-to-many relations
-  await loadOneToXRelations(global, globalSchema, loadFullFileObjects, status);
-
-  // Load many-to-many relations
-  await loadManyToManyRelations(
-    global,
-    globalSchema,
-    junctionPrefix,
-    'global_id',
-    loadFullFileObjects,
-    status
-  );
-
-  // Read relations owned by the other side. Resolved last, and never followed
-  // from inside another reverse field.
-  await loadReverseRelations(global, globalSchema, status);
+  await loadChildren('global', globalSlug, global, {
+    ownerId: global._localeId ?? global.id,
+    mode: 'site',
+    fields: globalSchema,
+    fullFiles: loadFullFileObjects,
+    status,
+    tags: false
+  });
 }
 
 type User = {
@@ -732,37 +697,16 @@ async function enrichGlobalItem<T extends GlobalTypes = GlobalTypes>(
     }
   }
 
-  // Load items relation if requested
+  // Child data: arrays, files, relations
   if (withRelations) {
     try {
-      const relationTableName = `global_${globalSlug}_items`;
-      const relationTable = schema[relationTableName as keyof typeof schema];
-
-      if (relationTable) {
-        const relationResult = await db
-          .select()
-          .from(relationTable)
-          .where(eq((relationTable as any).global_id, enrichedItem.id))
-          .orderBy(asc((relationTable as any).sort));
-        enrichedItem.items = relationResult;
-      } else {
-        enrichedItem.items = [];
-      }
-    } catch (err) {
-      console.error(`Error loading relations for ${enrichedItem.id}:`, err);
-      enrichedItem.items = [];
-    }
-  }
-
-  // Load global data (arrays, files, many-to-many relations)
-  if (withRelations) {
-    try {
-      const globalFields = fieldsOf('global', globalSlug);
-      const preservedItems = enrichedItem.items;
-
-      await loadGlobalFields(enrichedItem, globalSlug, globalFields, loadFullFileObjects, status);
-
-      enrichedItem.items = preservedItems;
+      await loadGlobalFields(
+        enrichedItem,
+        globalSlug,
+        fieldsOf('global', globalSlug),
+        loadFullFileObjects,
+        status
+      );
     } catch (err) {
       console.warn(`Failed to load global data for '${globalSlug}':`, err);
     }

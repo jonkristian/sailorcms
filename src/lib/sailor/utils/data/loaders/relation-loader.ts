@@ -4,8 +4,6 @@ import * as schema from '$sailor/generated/schema';
 import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { log } from 'sailorcms/core/utils/logger';
 import { childTableName } from 'sailorcms/core/utils/string';
-import { loadFileFields } from './file-loader';
-import { loadArrayFields } from './array-loader';
 import { fieldsOf } from 'sailorcms/core/content/definitions';
 
 export type RelationStatus = 'published' | 'draft' | 'all';
@@ -32,19 +30,8 @@ function relationTargetOf(relation: any): { kind: 'global' | 'collection'; slug:
 }
 
 /**
- * Callback type for loading nested content data
- * Each content type (block, global, collection) provides its own implementation
- */
-export type LoadNestedContentFn = (
-  item: any,
-  targetSlug: string,
-  targetSchema: Record<string, any>,
-  loadFullFileObjects: boolean
-) => Promise<void>;
-
-/**
- * Load nested content with the correct loader based on content type
- * This allows any content type to load relations to any other content type
+ * A related item's own child data, so a relation hands back a whole item.
+ * Tags and reverse fields stay out: a relation is never followed that deep.
  */
 async function loadNestedContent(
   item: any,
@@ -55,40 +42,18 @@ async function loadNestedContent(
   status: RelationStatus,
   depth: number = 0
 ): Promise<void> {
-  const tablePrefix = `${contentType}_${targetSlug}`;
-  const foreignKeyField =
-    contentType === 'block'
-      ? 'block_id'
-      : contentType === 'collection'
-        ? 'collection_id'
-        : 'global_id';
-
-  // Load file fields
-  await loadFileFields(item, targetSchema, tablePrefix, loadFullFileObjects);
-
-  // Load array fields
-  await loadArrayFields(
-    item,
-    targetSchema,
-    tablePrefix,
-    foreignKeyField,
-    loadFullFileObjects,
-    status
-  );
-
-  // Load one-to-one and one-to-many relations (recursively with correct content type)
-  await loadOneToXRelations(item, targetSchema, loadFullFileObjects, status, depth);
-
-  // Load many-to-many relations (recursively with correct content type)
-  await loadManyToManyRelations(
-    item,
-    targetSchema,
-    targetSlug,
-    foreignKeyField,
-    loadFullFileObjects,
+  // Imported when used: the child loader resolves relations through this module
+  const { loadChildren } = await import('sailorcms/core/content/children.server');
+  await loadChildren(contentType, targetSlug, item, {
+    ownerId: item._localeId ?? item.id,
+    mode: 'site',
+    fields: targetSchema,
+    fullFiles: loadFullFileObjects,
     status,
+    tags: false,
+    reverse: false,
     depth
-  );
+  });
 }
 
 /**
@@ -206,7 +171,9 @@ export async function loadManyToManyRelations(
   foreignKeyField: string,
   loadFullFileObjects: boolean = true,
   status: RelationStatus = 'published',
-  depth: number = 0
+  depth: number = 0,
+  /** The Owner the junction keys on; defaults to `item._localeId ?? item.id`. */
+  ownerId?: string | null
 ): Promise<void> {
   for (const [fieldName, fieldDef] of Object.entries(itemProperties)) {
     const typedFieldDef = fieldDef as any;
@@ -234,7 +201,7 @@ export async function loadManyToManyRelations(
         const targetSlug = target.slug;
 
         // Junctions key on the Owner: the translation when localized
-        const parentId = item._localeId ?? item.id;
+        const parentId = ownerId ?? item._localeId ?? item.id;
         const edges: Array<{ target_id: string; sort: number | null }> = await db
           .select({
             target_id: junctionTable.target_id,
