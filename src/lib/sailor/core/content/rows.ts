@@ -5,7 +5,7 @@
 // Built by `createRowResolver({ db, schema, definitions, settings })` so tests
 // can hand it the fixture database; `rows.server.ts` holds the app's instance.
 
-import { and, eq, inArray, isNotNull, isNull, type SQL } from 'drizzle-orm';
+import { aliasedTable, and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   localesForeignKey,
   localesTable,
@@ -69,6 +69,28 @@ export interface Translation {
   slug?: string | null;
   status?: string | null;
   updated_at?: unknown;
+}
+
+export interface ListOptions {
+  /** Defaults to the default locale. Ignored for plain entities. */
+  locale?: string | null;
+  /**
+   * `fallback`: items without the requested translation show in the default
+   * locale, marked `isFallback`. `strict`: they're left out. Defaults to the
+   * settings' `content.i18n.fallback`.
+   */
+  missing?: 'strict' | 'fallback';
+  /** Only rows with this status (the translation's when localized). */
+  status?: string;
+  /** Defaults to `live`. */
+  deleted?: DeletedFilter;
+}
+
+/** One listed item, as a list query selects it. */
+export interface ListedRow {
+  id: string;
+  ownerId: string;
+  isFallback?: unknown;
 }
 
 export interface RowDeps {
@@ -339,7 +361,134 @@ export function createRowResolver(deps: RowDeps) {
     return out;
   }
 
-  return { resolveItem, translationsOf, contentOf, labelsOf, deletedFilter, statusFilter };
+  /**
+   * The pieces of a list query over an entity. Localized entities LEFT JOIN
+   * the requested translation and, when falling back, the default one;
+   * `column` picks the requested translation's value, else the default's.
+   * Select at least `{ id: source.main.id, ownerId: source.ownerId,
+   * isFallback: source.isFallback }`, build with `source.from(selection)`,
+   * filter with `and(...source.where, ...yours)`, then `hydrate` the page.
+   */
+  function listSource(kind: ContentKind, slug: string, opts: ListOptions = {}) {
+    const t = tablesOf(kind, slug);
+    if (!t) return null;
+    const { main, locales, fk } = t;
+
+    if (!locales) {
+      const column = (c: string): Loose => (has(main, c) ? main[c] : null);
+      const where = [deletedFilter(main, opts.deleted), statusFilter(main, opts.status)];
+      return {
+        main,
+        localized: false,
+        locale: null as string | null,
+        column,
+        ownerId: main.id as Loose,
+        isFallback: sql<number>`0`,
+        where: where.filter(Boolean) as SQL[],
+        from: (selection: Record<string, Loose>) => db.select(selection).from(main).$dynamic()
+      };
+    }
+
+    const defaultLocale = deps.settings().defaultLocale ?? null;
+    const locale = opts.locale || defaultLocale || '';
+    const missing = opts.missing ?? (deps.settings().fallback === 'strict' ? 'strict' : 'fallback');
+    const own = aliasedTable(locales, 'own_translation');
+    const base =
+      missing === 'fallback' && defaultLocale && defaultLocale !== locale
+        ? aliasedTable(locales, 'base_translation')
+        : null;
+
+    const column = (c: string): Loose => {
+      if (!has(locales, c)) return has(main, c) ? main[c] : null;
+      return base
+        ? sql`CASE WHEN ${own.id} IS NOT NULL THEN ${own[c]} ELSE ${base[c]} END`
+        : own[c];
+    };
+    // A translation in another status doesn't count, so a draft translation
+    // falls back to the default locale like a missing one
+    const status =
+      opts.status && opts.status !== 'all' && has(locales, 'status') ? opts.status : null;
+    const joinOn = (alias: Loose, scope: string) =>
+      and(
+        ...[
+          eq(alias[fk], main.id),
+          eq(alias.locale, scope),
+          status ? eq(alias.status, status) : undefined
+        ].filter(Boolean)
+      );
+    const where = [
+      deletedFilter(main, opts.deleted),
+      base ? or(isNotNull(own.id), isNotNull(base.id)) : isNotNull(own.id)
+    ];
+    return {
+      main,
+      localized: true,
+      locale: locale as string | null,
+      column,
+      ownerId: (base ? sql<string>`COALESCE(${own.id}, ${base.id})` : own.id) as Loose,
+      isFallback: base
+        ? sql<number>`CASE WHEN ${own.id} IS NULL THEN 1 ELSE 0 END`
+        : sql<number>`0`,
+      where: where.filter(Boolean) as SQL[],
+      from: (selection: Record<string, Loose>) => {
+        let query = db.select(selection).from(main).leftJoin(own, joinOn(own, locale)).$dynamic();
+        if (base) {
+          query = query.leftJoin(base, joinOn(base, defaultLocale!));
+        }
+        return query;
+      }
+    };
+  }
+
+  /**
+   * Full rows for a page of listed items, in order: main rows with their
+   * translation merged in (marked `isFallback` + `requestedLocale` when the
+   * default locale stood in).
+   */
+  async function hydrate(
+    kind: ContentKind,
+    slug: string,
+    listed: ListedRow[],
+    requestedLocale?: string | null
+  ): Promise<Record<string, unknown>[]> {
+    const t = tablesOf(kind, slug);
+    if (!t || listed.length === 0) return [];
+    const { main, locales, fk } = t;
+    const ids = listed.map((row) => row.id);
+    const mains: Loose[] = await db.select().from(main).where(inArray(main.id, ids));
+    const mainById = new Map(mains.map((row) => [row.id, row]));
+    if (!locales) return listed.map((row) => mainById.get(row.id)).filter(Boolean);
+
+    const translations: Loose[] = await db
+      .select()
+      .from(locales)
+      .where(inArray(locales.id, listed.map((row) => row.ownerId).filter(Boolean)));
+    const translationById = new Map(translations.map((row) => [row.id, row]));
+    const out: Record<string, unknown>[] = [];
+    for (const row of listed) {
+      const mainRow = mainById.get(row.id);
+      const translation = translationById.get(row.ownerId);
+      if (!mainRow || !translation) continue;
+      const merged = merge(mainRow, translation, fk);
+      out.push(
+        Number(row.isFallback)
+          ? { ...merged, isFallback: true, requestedLocale: requestedLocale ?? null }
+          : merged
+      );
+    }
+    return out;
+  }
+
+  return {
+    resolveItem,
+    translationsOf,
+    contentOf,
+    labelsOf,
+    listSource,
+    hydrate,
+    deletedFilter,
+    statusFilter
+  };
 }
 
 export type RowResolver = ReturnType<typeof createRowResolver>;

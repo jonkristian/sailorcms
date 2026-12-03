@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { and, asc } from 'drizzle-orm';
 import { createRowResolver } from '../src/lib/sailor/core/content/rows';
 import { createSaveModule } from '../src/lib/sailor/core/content/save';
 import {
@@ -169,5 +170,59 @@ describe('labels and translations', () => {
       ['nb', 'veiledning']
     ]);
     expect(translations.get('g2')).toHaveLength(1);
+  });
+});
+
+describe('lists', () => {
+  async function list(opts: Parameters<typeof rows.listSource>[2]) {
+    const source = rows.listSource('collection', 'guides', opts)!;
+    const listed = await source
+      .from({
+        id: source.main.id,
+        ownerId: source.ownerId,
+        isFallback: source.isFallback,
+        title: source.column('title')
+      })
+      .where(and(...source.where))
+      .orderBy(asc(source.main.id));
+    return { listed, items: await rows.hydrate('collection', 'guides', listed, opts?.locale) };
+  }
+
+  it('lists the requested translation, falling back per item', async () => {
+    const { listed, items } = await list({ locale: 'nb' });
+    expect(listed.map((row: any) => [row.id, row.title, Number(row.isFallback)])).toEqual([
+      ['g1', 'Veiledning', 0],
+      ['g2', 'Other', 1]
+    ]);
+    expect(items[1]).toMatchObject({
+      id: 'g2',
+      title: 'Other',
+      isFallback: true,
+      requestedLocale: 'nb'
+    });
+    expect(items[0]).not.toHaveProperty('isFallback');
+  });
+
+  it('leaves untranslated items out when strict', async () => {
+    const { items } = await list({ locale: 'nb', missing: 'strict' });
+    expect(items.map((item) => item.id)).toEqual(['g1']);
+  });
+
+  it('falls back past a translation in another status, like single items', async () => {
+    const { items } = await list({ locale: 'nb', status: 'published' });
+    expect(items.map((item) => [item.id, item.title])).toEqual([
+      ['g1', 'Guide'],
+      ['g2', 'Other']
+    ]);
+  });
+
+  it('lists plain entities from the main row', async () => {
+    const source = rows.listSource('collection', 'articles')!;
+    const listed = await source
+      .from({ id: source.main.id, ownerId: source.ownerId, isFallback: source.isFallback })
+      .where(and(...source.where));
+    expect(await rows.hydrate('collection', 'articles', listed)).toMatchObject([
+      { id: 'a1', title: 'Plain' }
+    ]);
   });
 });
