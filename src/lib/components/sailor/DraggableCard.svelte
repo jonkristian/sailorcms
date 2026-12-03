@@ -7,8 +7,13 @@
     Trash2,
     GripVertical,
     Pencil,
-    Group
+    Group,
+    ArrowUp,
+    ArrowDown,
+    IndentIncrease,
+    IndentDecrease
   } from '@lucide/svelte';
+  import type { MoveDirection, RowMoves } from './dnd/types';
   import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import IconAction from './editor/IconAction.svelte';
@@ -38,7 +43,9 @@
     status,
     statusOptions,
     onStatusToggle,
-    tree
+    tree,
+    move,
+    canMove
   }: {
     title: string;
     subtitle?: string;
@@ -67,7 +74,39 @@
      * empty slot as wide (`slot`) so it lines up with rows that have one.
      */
     tree?: { indent: number; slot?: boolean; folded: boolean; onFold?: () => void };
+    /** Moving the row without dragging, from its menu or with Alt+arrow keys. */
+    move?: RowMoves['move'];
+    canMove?: RowMoves['canMove'];
   } = $props();
+
+  const moves = $derived(
+    move && canMove
+      ? (
+          [
+            ['up', ArrowUp, m.draggable_move_up()],
+            ['down', ArrowDown, m.draggable_move_down()],
+            ['in', IndentIncrease, m.draggable_indent()],
+            ['out', IndentDecrease, m.draggable_outdent()]
+          ] as const
+        ).filter(([direction]) => canMove[direction])
+      : []
+  );
+
+  // Alt+Up/Down reorder, Alt+Right/Left nest under the row above or step out
+  const KEYS: Record<string, MoveDirection> = {
+    ArrowUp: 'up',
+    ArrowDown: 'down',
+    ArrowRight: 'in',
+    ArrowLeft: 'out'
+  };
+  function handleKeys(e: KeyboardEvent) {
+    const direction = KEYS[e.key];
+    if (!e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || !direction) return;
+    if (!move || !canMove?.[direction]) return;
+    e.preventDefault();
+    e.stopPropagation();
+    move(direction);
+  }
 
   // Callers pass a description straight through, and a description can be a
   // rich text field. Both the preview and its tooltip render as text, so any
@@ -111,13 +150,16 @@
      draws it); a selected row is tinted -->
 <div class={['flex flex-col', isSelected && 'bg-primary/5']} role="listitem">
   <!-- The title is the toggle; a click anywhere on the row does the same, for the mouse -->
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class={[
-      'group/row hover:bg-muted/40 flex min-h-11.5 min-w-0 items-center gap-2 py-1 pr-1.5 pl-4',
+      // Tree rows are denser: many short titles, nothing to open in place
+      'group/row hover:bg-muted/40 flex min-w-0 items-center gap-2 pr-1.5 pl-4',
+      tree ? 'min-h-9 py-0.5' : 'min-h-11.5 py-1',
       rowAction && 'cursor-pointer'
     ]}
     onclick={handleHeaderClick}
+    onkeydown={handleKeys}
   >
     {#if showSelection}
       <!-- Bound both ways, so it always shows the list's selection, which a group's
@@ -147,11 +189,12 @@
       <GripVertical class="size-4" />
     </button>
     {#if tree && (tree.indent || tree.onFold || tree.slot)}
-      <span class="flex shrink-0 items-center" style="padding-left: {tree.indent}px">
+      <!-- Pulled in by half the row's gap on each side: 4px from the grip, 4px to the title -->
+      <span class="-mx-1 flex shrink-0 items-center" style="padding-left: {tree.indent}px">
         {#if tree.onFold}
           <button
             type="button"
-            class="text-muted-foreground hover:bg-muted hover:text-foreground flex size-5 items-center justify-center rounded"
+            class="text-muted-foreground hover:bg-muted hover:text-foreground flex h-5 w-4 items-center justify-center rounded"
             aria-expanded={!tree.folded}
             aria-label={tree.folded
               ? m.draggable_unfold({ name: title })
@@ -164,7 +207,7 @@
             <ChevronRight class={['size-4 transition-transform', !tree.folded && 'rotate-90']} />
           </button>
         {:else if tree.slot}
-          <span class="size-5"></span>
+          <span class="h-5 w-4"></span>
         {/if}
       </span>
     {/if}
@@ -213,10 +256,13 @@
       <!-- Counts as a right-aligned column, so they line up down the list -->
       {#each badges as badge (badge.label)}
         <span
-          class="text-muted-foreground w-10 text-right text-sm tabular-nums"
+          class={[
+            'w-16 text-right text-sm tabular-nums',
+            badge.count ? 'text-muted-foreground' : 'text-muted-foreground/40'
+          ]}
           title="{badge.label}: {badge.count}"
         >
-          {badge.count}
+          {badge.count || '–'}
         </span>
       {/each}
       {#if status && onStatusToggle}
@@ -230,7 +276,7 @@
         </button>
       {/if}
       <!-- One quiet menu for the row's actions; the row itself opens the item -->
-      {#if onEdit || onGroup || showRemove}
+      {#if onEdit || onGroup || showRemove || moves.length}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
@@ -243,6 +289,12 @@
                 ><Pencil />{m.table_action_edit()}</DropdownMenu.Item
               >
             {/if}
+            {#each moves as [direction, Icon, label] (direction)}
+              <DropdownMenu.Item onSelect={() => move?.(direction)}>
+                <Icon />{label}
+              </DropdownMenu.Item>
+            {/each}
+            {#if moves.length && (onGroup || showRemove)}<DropdownMenu.Separator />{/if}
             {#if onGroup}
               <DropdownMenu.Item onSelect={onGroup}>
                 <Group />{m.block_group_wrap_block()}

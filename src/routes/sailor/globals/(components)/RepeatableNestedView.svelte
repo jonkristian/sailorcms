@@ -10,7 +10,13 @@
   import type { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import type { FlatItem } from 'sailorcms/components/sailor/dnd/types.ts';
   import DraggableCard from 'sailorcms/components/sailor/DraggableCard.svelte';
-  import { relationBadges, relationCounts } from 'sailorcms/core/ui/relation-badge';
+  import {
+    relationBadges,
+    relationBadgeFields,
+    relationCounts
+  } from 'sailorcms/core/ui/relation-badge';
+  import DraggableCardHeader from 'sailorcms/components/sailor/DraggableCardHeader.svelte';
+  import type { RowMoves } from 'sailorcms/components/sailor/dnd/types';
   import { generateUUID } from 'sailorcms/core/utils/common';
   import { reorderGlobalItems } from '../data.remote.js';
   import { deleteItems } from './delete-items';
@@ -209,6 +215,9 @@
       onRemove={handleDelete}
       onBulkDelete={handleBulkDelete}
     >
+      {#snippet header()}
+        <DraggableCardHeader labels={relationBadgeFields(global.fields).map((f) => f.label)} />
+      {/snippet}
       {#snippet children({
         node,
         handleDelete,
@@ -216,8 +225,10 @@
         showSelection,
         isSelected,
         onSelectNode,
-        tree
-      }: {
+        tree,
+        move,
+        canMove
+      }: RowMoves & {
         node: {
           id: string;
           name: string;
@@ -249,6 +260,8 @@
           {isSelected}
           {onSelectNode}
           {tree}
+          {move}
+          {canMove}
         />
       {/snippet}
     </NestedList>

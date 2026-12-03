@@ -1195,5 +1195,10 @@
   "error_failed_text": "Something went wrong while loading it. Reloading usually fixes it.",
   "error_reload": "Reload",
   "error_reference": "Reference: {id}",
-  "auth_registration_closed": "New accounts aren’t open on this site. Ask an admin to invite you."
+  "auth_registration_closed": "New accounts aren’t open on this site. Ask an admin to invite you.",
+  "draggable_move_up": "Move up",
+  "draggable_move_down": "Move down",
+  "draggable_indent": "Move in",
+  "draggable_outdent": "Move out",
+  "nested_drop_into": "Into {name}"
 }

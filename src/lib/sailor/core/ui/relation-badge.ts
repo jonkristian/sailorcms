@@ -90,8 +90,8 @@ export function relationCounts(
 }
 
 /**
- * Non-zero counts for one row. Empty relations are omitted rather than shown
- * as 0.
+ * One count per countable field for a row, zero included, so the counts line up
+ * as columns down a list.
  *
  * Pass the `counts` from {@link relationCounts} to get the rolled-up figure;
  * without it the badge shows only what is attached to this row directly.
@@ -101,10 +101,8 @@ export function relationBadges(
   fields: Record<string, any> | undefined,
   counts?: RelationCounts
 ): RelationBadge[] {
-  return relationBadgeFields(fields)
-    .map(({ key, label }) => ({
-      label,
-      count: counts?.get(key)?.get(item?.id) ?? (Array.isArray(item?.[key]) ? item[key].length : 0)
-    }))
-    .filter((badge) => badge.count > 0);
+  return relationBadgeFields(fields).map(({ key, label }) => ({
+    label,
+    count: counts?.get(key)?.get(item?.id) ?? (Array.isArray(item?.[key]) ? item[key].length : 0)
+  }));
 }

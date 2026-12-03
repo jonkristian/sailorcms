@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import NestedList from 'sailorcms/components/sailor/dnd/NestedList.svelte';
-  import type { FlatItem } from 'sailorcms/components/sailor/dnd/types.ts';
+  import type { FlatItem, RowMoves } from 'sailorcms/components/sailor/dnd/types.ts';
   import ArrayFieldModal from './ArrayFieldModal.svelte';
   import DraggableCard from 'sailorcms/components/sailor/DraggableCard.svelte';
   import { Plus } from '@lucide/svelte';
@@ -148,8 +148,10 @@
         showSelection,
         isSelected,
         onSelectNode,
-        tree
-      }: {
+        tree,
+        move,
+        canMove
+      }: RowMoves & {
         node: {
           id: string;
           name: string;
@@ -179,6 +181,8 @@
           {isSelected}
           {onSelectNode}
           {tree}
+          {move}
+          {canMove}
         />
       {/snippet}
     </NestedList>

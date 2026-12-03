@@ -22,7 +22,8 @@
       }
     };
   }
-  import type { TreeNode, FlatItem } from './types.js';
+  import type { TreeNode, FlatItem, MoveDirection } from './types.js';
+  import type { Snippet } from 'svelte';
 
   let {
     data,
@@ -40,7 +41,8 @@
     isGroupNode,
     groupOuterClass,
     groupInnerClass,
-    fold: foldProp
+    fold: foldProp,
+    header
   }: {
     data: FlatItem[];
     onDataChange?: (updatedData: FlatItem[]) => void;
@@ -77,6 +79,8 @@
     groupInnerClass?: string;
     /** Which parents are open, when the page keeps it (to remember it, or fold all). */
     fold?: FoldState;
+    /** A row at the top of the card, e.g. naming the count columns. */
+    header?: Snippet;
   } = $props();
 
   // Drag state
@@ -111,10 +115,16 @@
 
   /** One card for all rows, styled here; a custom listClass styles its own. */
   const joined = $derived(listClass === undefined);
-  // 20px drops a child's guide line from the centre of its parent's checkbox
-  // Rows without children already keep a slot the width of the fold arrow, so a
-  // small step on top reads as one level in
-  const INDENT_PX = $derived(joined ? 12 : 16);
+  const INDENT_PX = 16;
+  // A short step per level: children still start right of their parent's title,
+  // without a deep tree drifting far from its grips. Rows without children keep
+  // the arrow's slot, so siblings' titles line up either way.
+  const TREE_STEP = 12;
+  /** Where a row's fold arrow starts in the card: padding, checkbox, grip, a 4px gap. */
+  const treeStart = $derived(16 + (showSelection ? 24 : 0) + 20);
+  /** Left edge of a drop line for a row landing at `depth`. */
+  const lineLeft = (depth: number) =>
+    joined && nestable ? treeStart + depth * TREE_STEP : 16 + depth * INDENT_PX;
   /** Reach to use when a row has no measured neighbour (first, last, alone). */
   const DEFAULT_REACH_PX = 8;
 
@@ -187,19 +197,93 @@
     return shown;
   });
 
-  /** In the joined list rows stay put and the row indents its own title. */
+  /**
+   * In the card, rows stay put and each indents its own title: the same step per
+   * level, a fold arrow on any row with children and an empty slot of its width on
+   * the rest, so titles of one level line up and sit under their parent's.
+   */
   function treeOf(node: TreeNode, depth: number) {
     if (!joined || !nestable) return undefined;
-    // The group's heading row carries the fold arrow, so its children start right
-    // after the grip; deeper levels step in by the arrow's width to sit under their
-    // parent's title. Top-level rows without children keep the arrow's slot so
-    // they line up with the headings.
     return {
-      indent: Math.max(0, depth - 1) * 28,
-      slot: depth === 0 && !node.children.length,
+      indent: depth * TREE_STEP,
+      slot: !node.children.length,
       folded: !fold.isOpen(node.id),
       onFold: node.children.length ? () => fold.toggle(node.id) : undefined
     };
+  }
+
+  /** A node's siblings in display order, its place among them, and its parent. */
+  type Located = { siblings: TreeNode[]; index: number; parent: TreeNode | null };
+  function locate(
+    id: string,
+    nodes: TreeNode[] = tree,
+    parent: TreeNode | null = null
+  ): Located | null {
+    const index = nodes.findIndex((node) => node.id === id);
+    if (index !== -1) return { siblings: nodes, index, parent };
+    for (const node of nodes) {
+      const found = locate(id, node.children, node);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function parentOf(node: TreeNode | null) {
+    if (!node) return null;
+    return locate(node.id)?.parent ?? null;
+  }
+
+  /** Which moves a row can make: within its siblings, and in or out a level when nesting. */
+  function movesFor(id: string): Record<MoveDirection, boolean> {
+    const at = locate(id);
+    const item = data.find((entry) => entry.id === id);
+    if (!at || !item) return { up: false, down: false, in: false, out: false };
+    const above = at.siblings[at.index - 1];
+    const grandparent = parentOf(at.parent);
+    return {
+      up: at.index > 0,
+      down: at.index < at.siblings.length - 1,
+      in: nestable && !!above && parentAccepts(item, above.id, data),
+      out: nestable && !!at.parent && parentAccepts(item, grandparent?.id ?? null, data)
+    };
+  }
+
+  /**
+   * Move a row without dragging, taking its descendants along: swap with the
+   * sibling above or below, become the last child of the sibling above, or
+   * follow its parent one level out.
+   */
+  function moveNode(id: string, direction: MoveDirection) {
+    if (!movesFor(id)[direction]) return;
+    const copy = (nodes: TreeNode[]): TreeNode[] =>
+      nodes.map((node) => ({ ...node, children: copy(node.children) }));
+    const roots = copy(tree);
+    const at = locate(id, roots);
+    if (!at) return;
+    const { siblings, index, parent } = at;
+    const [node] = siblings.splice(index, 1);
+
+    if (direction === 'up') siblings.splice(index - 1, 0, node);
+    else if (direction === 'down') siblings.splice(index + 1, 0, node);
+    else if (direction === 'in') {
+      const above = siblings[index - 1];
+      above.children.push(node);
+      fold.open(above.id);
+    } else if (parent) {
+      const outer = locate(parent.id, roots);
+      outer?.siblings.splice(outer.index + 1, 0, node);
+    }
+
+    const byId = new Map(data.map((item) => [item.id, item]));
+    const flatten = (nodes: TreeNode[], parentId: string | null): FlatItem[] =>
+      nodes.flatMap((entry) => {
+        const item = byId.get(entry.id)!;
+        return [
+          nestable ? { ...item, parent_id: parentId } : item,
+          ...flatten(entry.children, entry.id)
+        ];
+      });
+    onDataChange?.(flatten(roots, null));
   }
   // Flat index per node id (DFS order = treeNodes order) so nested rendering can
   // still drive the index-based drag handlers.
@@ -710,7 +794,10 @@
 
 <!-- A row's checkbox ticks the row (a group's heading, its group; Shift, a range); what
      to do with the selection, select all included, floats at the bottom -->
-<div class={joined && !nestable ? 'bg-card ring-border rounded-lg ring-1' : 'flex flex-col gap-2'}>
+<div class={joined ? 'bg-card ring-border rounded-lg ring-1' : 'flex flex-col gap-2'}>
+  {#if header && joined && treeNodes.length > 0}
+    <div class="border-b">{@render header()}</div>
+  {/if}
   {#if showSelectionControls && showSelection && treeNodes.length > 0}
     <BulkActionsBar
       selectedCount={selectedNodes.size}
@@ -794,7 +881,7 @@
             <DropMarker
               class="mx-4"
               style="top: -{reachTop + 1}px;{joined && nestable
-                ? ` margin-left: ${16 + depth * INDENT_PX}px;`
+                ? ` margin-left: ${lineLeft(depth)}px;`
                 : ''}"
             />
           {:else if dropPosition === 'after'}
@@ -810,11 +897,11 @@
                 : `bottom: -${reachBottom + 1}px;${
                     dropDepth === null || !indentNested
                       ? ''
-                      : ` margin-left: ${16 + (dropDepth - (joined ? 0 : depth)) * INDENT_PX}px;`
+                      : ` margin-left: ${joined ? lineLeft(dropDepth) : 16 + (dropDepth - depth) * INDENT_PX}px;`
                   }`}
             />
           {:else if nestable && dropPosition === 'inside'}
-            <DropMarker inside />
+            <DropMarker inside label={m.nested_drop_into({ name: node.name })} />
           {/if}
         {/if}
 
@@ -832,7 +919,9 @@
           isSelected: selectedNodes.has(node.id),
           onSelectNode: (checked: boolean, range?: boolean) =>
             handleSelectNode(node.id, checked, range),
-          tree: treeOf(node, depth)
+          tree: treeOf(node, depth),
+          move: (direction: MoveDirection) => moveNode(node.id, direction),
+          canMove: movesFor(node.id)
         })}
       </div>
     {/snippet}
@@ -862,24 +951,10 @@
       {/each}
     {:else}
       {#each treeNodes as { node, depth }, index (node.id)}
-        <!-- Rows have a line between them either way. Flat, they share one card; a
-             tree has one card per top-level item, headed by it, holding its
-             descendants, so each group reads as a unit -->
-        {@const groupEnd = (treeNodes[index + 1]?.depth ?? 0) === 0}
+        <!-- One card: flat, a line between every row; as a tree, only between
+             top-level items, so each item reads together with what's under it -->
         <div
-          class={joined
-            ? nestable
-              ? [
-                  'bg-card border-x border-t',
-                  depth === 0 && 'rounded-t-lg',
-                  depth === 0 && !groupEnd && 'bg-muted/40',
-                  depth === 0 && index > 0 && 'mt-2',
-                  groupEnd && 'rounded-b-lg border-b'
-                ]
-              : index > 0
-                ? 'border-t'
-                : undefined
-            : undefined}
+          class={joined && index > 0 && (!nestable || depth === 0) ? 'border-t' : undefined}
           animate:verticalFlip={{ duration: 300 }}
         >
           {@render row(node, index, depth)}

@@ -16,6 +16,15 @@ export interface FlatItem {
   [key: string]: any; // Allow additional properties
 }
 
+/** A row's move without dragging: up or down among its siblings, in under the one above, out to its parent's level. */
+export type MoveDirection = 'up' | 'down' | 'in' | 'out';
+
+/** What a row can do from its menu or with Alt+arrow keys. */
+export interface RowMoves {
+  move: (direction: MoveDirection) => void;
+  canMove: Record<MoveDirection, boolean>;
+}
+
 export interface DragDropProps {
   // Support both tree nodes and flat data
   nodes?: TreeNode[];

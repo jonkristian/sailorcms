@@ -1195,5 +1195,10 @@
   "error_failed_text": "Noe gikk galt under lasting. Last inn på nytt, så ordner det seg som regel.",
   "error_reload": "Last inn på nytt",
   "error_reference": "Referanse: {id}",
-  "auth_registration_closed": "Det er ikke mulig å opprette nye kontoer her. Be en administrator om å invitere deg."
+  "auth_registration_closed": "Det er ikke mulig å opprette nye kontoer her. Be en administrator om å invitere deg.",
+  "draggable_move_up": "Flytt opp",
+  "draggable_move_down": "Flytt ned",
+  "draggable_indent": "Flytt inn",
+  "draggable_outdent": "Flytt ut",
+  "nested_drop_into": "Inn i {name}"
 }

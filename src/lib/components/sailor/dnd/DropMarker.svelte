@@ -8,12 +8,15 @@
    */
   let {
     inside = false,
+    label,
     vertical = false,
     class: className = '',
     style = ''
   }: {
     /** Into the item, rather than beside it. */
     inside?: boolean;
+    /** Says where an `inside` drop goes, e.g. "Into Filter". */
+    label?: string;
     /** A vertical line, for items laid out in a row. */
     vertical?: boolean;
     class?: string;
@@ -29,7 +32,14 @@
     )}
     {style}
     aria-hidden="true"
-  ></div>
+  >
+    {#if label}
+      <span
+        class="bg-primary text-primary-foreground absolute top-1/2 right-3 -translate-y-1/2 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+        >{label}</span
+      >
+    {/if}
+  </div>
 {:else}
   <div
     class={cn(
