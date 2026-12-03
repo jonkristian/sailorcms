@@ -185,8 +185,7 @@
         {#if column.key === firstColumnKey}
           {@const label = item[column.key] || item.title || item.name || item.id}
           <button
-            class="block w-full cursor-pointer truncate text-left font-medium hover:underline"
-            title={label}
+            class="block w-full cursor-pointer truncate text-left font-medium"
             onclick={() => handleEditItem(item.id)}
           >
             {label}
