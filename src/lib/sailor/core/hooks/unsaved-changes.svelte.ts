@@ -14,7 +14,8 @@
  */
 
 import { browser } from '$app/env';
-import { beforeNavigate } from '$app/navigation';
+import { beforeNavigate, goto } from '$app/navigation';
+import { confirm } from 'sailorcms/core/ui/confirm.svelte';
 import { m } from '$sailor/i18n';
 
 export function useUnsavedChanges(isDirty: () => boolean = () => false) {
@@ -31,16 +32,26 @@ export function useUnsavedChanges(isDirty: () => boolean = () => false) {
     return () => window.removeEventListener('beforeunload', handler);
   });
 
-  // Skip `leave` here — those are tab close / refresh / external nav, where
-  // the browser fires its own native localized prompt via `beforeunload`.
-  // Confirming here too would double-prompt. We only handle SvelteKit-internal
-  // nav (link clicks, goto, popstate, form), where `beforeunload` does not fire.
-  beforeNavigate(({ type, cancel }) => {
-    if (type === 'leave') return;
-    if (!hasChanges || !browser) return;
-    if (!window.confirm(m.common_unsaved_changes_prompt())) {
-      cancel();
-    }
+  // Skip `leave` here: tab close, refresh and external nav get the browser's
+  // own prompt via `beforeunload`, so confirming here too would ask twice.
+  // In-app navigation is held, asked about, and resumed if the user leaves.
+  let leaving = false;
+  beforeNavigate(({ type, cancel, to }) => {
+    if (type === 'leave' || leaving || !hasChanges || !browser || !to) return;
+    cancel();
+    void confirm({
+      title: m.common_unsaved_changes_prompt(),
+      confirmLabel: m.common_leave_page(),
+      destructive: true
+    }).then(async (ok) => {
+      if (!ok) return;
+      leaving = true;
+      try {
+        await goto(to.url);
+      } finally {
+        leaving = false;
+      }
+    });
   });
 
   return {

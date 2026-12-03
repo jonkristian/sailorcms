@@ -4,6 +4,7 @@
   import * as Tooltip from 'sailorcms/components/ui/tooltip/index.js';
   import AppRail from 'sailorcms/components/sailor/dashboard/layout/app-rail.svelte';
   import MobileNav from 'sailorcms/components/sailor/dashboard/layout/mobile-nav.svelte';
+  import ConfirmHost from 'sailorcms/components/sailor/dialogs/ConfirmHost.svelte';
   import GlobalSearch from 'sailorcms/components/sailor/dashboard/layout/global-search.svelte';
   import {
     buildAdminNav,
@@ -73,5 +74,6 @@
 </Tooltip.Provider>
 
 <GlobalSearch />
+<ConfirmHost />
 <Toaster duration={3000} />
 <ModeWatcher defaultMode="system" track={true} />

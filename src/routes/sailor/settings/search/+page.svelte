@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import type { PageData } from './$types';
   import { refreshAll } from '$app/navigation';
@@ -46,7 +47,12 @@
   ];
 
   async function reindex() {
-    if (!confirm(m.settings_search_reindex_confirm())) return;
+    const ok = await confirm({
+      title: m.settings_search_reindex_button(),
+      body: m.settings_search_reindex_confirm(),
+      confirmLabel: m.settings_search_reindex_button()
+    });
+    if (!ok) return;
     reindexing = true;
     try {
       const result = await reindexSearchIndex({});

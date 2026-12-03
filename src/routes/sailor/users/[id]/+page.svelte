@@ -1,17 +1,16 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { goto, refreshAll } from '$app/navigation';
-  import { enhance } from '$app/forms';
   import { page } from '$app/state';
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Input } from 'sailorcms/components/ui/input/index.js';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import * as Select from 'sailorcms/components/ui/select/index.js';
-  import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
+  import ConfirmDialog from 'sailorcms/components/sailor/dialogs/ConfirmDialog.svelte';
+  import TransferContentField from '../(components)/TransferContentField.svelte';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import UserAvatar from 'sailorcms/components/sailor/UserAvatar.svelte';
   import EditorEyebrow from 'sailorcms/components/sailor/editor/EditorEyebrow.svelte';
@@ -76,7 +75,6 @@
   let deleteDialogOpen = $state(false);
   let deleteLoading = $state(false);
   let adoptingUserId = $state('');
-  const adoptingUser = $derived(data.availableUsers?.find((user) => user.id === adoptingUserId));
 
   function discard() {
     values = { ...saved };
@@ -116,6 +114,24 @@
       toast.error(m.toast_generic_error());
     } finally {
       saving = false;
+    }
+  }
+
+  async function deleteUser() {
+    deleteLoading = true;
+    try {
+      const result = await postAction('delete', { adoptingUserId });
+      if (!result.ok) {
+        toast.error(result.error || m.toast_delete_user_failed());
+        return;
+      }
+      toast.success(m.toast_user_deleted());
+      deleteDialogOpen = false;
+      await goto('/sailor/users');
+    } catch {
+      toast.error(m.toast_delete_user_failed());
+    } finally {
+      deleteLoading = false;
     }
   }
 
@@ -195,9 +211,7 @@
 
   <div class="flex w-full max-w-4xl flex-col gap-8">
     <form id="user-form" class="flex flex-col gap-8" onsubmit={submit}>
-      <SettingsCard
-        description={data.isCreateMode ? m.users_help_account_setup_text() : undefined}
-      >
+      <SettingsCard description={data.isCreateMode ? m.users_help_account_setup_text() : undefined}>
         <SettingRow id="name" label={m.users_field_name()}>
           <Input
             id="name"
@@ -287,8 +301,8 @@
       <SettingsCard title={m.users_danger_zone()} danger>
         <SettingRow label={m.users_delete_button()} hint={m.users_danger_description()}>
           <Button
-            variant="outline"
-            class="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive self-start"
+            variant="destructive"
+            class="self-start"
             onclick={() => (deleteDialogOpen = true)}
           >
             <Trash2 />{m.users_delete_button()}
@@ -302,122 +316,38 @@
 <SaveBar {dirty} {saving} onSave={() => save()} onDiscard={discard} />
 
 <!-- Deleting a user hands their content to someone else, or deletes it with them -->
-<Dialog.Root bind:open={deleteDialogOpen}>
-  <Dialog.Content>
-    <Dialog.Header>
-      <Dialog.Title class="text-destructive flex items-center gap-2">
-        <Trash2 class="size-5" />
-        {m.users_delete_dialog_title()}
-      </Dialog.Title>
-      <Dialog.Description>
-        {m.users_delete_dialog_description({
-          name: data.targetUser?.name || m.common_user_singular()
-        })}
-      </Dialog.Description>
-    </Dialog.Header>
-
-    <form
-      action="?/delete"
-      method="POST"
-      class="flex flex-col gap-6"
-      use:enhance={() => {
-        deleteLoading = true;
-        return async ({ result }) => {
-          deleteLoading = false;
-          if (result.type === 'redirect') {
-            toast.success(m.toast_user_deleted());
-            deleteDialogOpen = false;
-            goto('/sailor/users');
-          } else if (result.type === 'failure') {
-            toast.error((result.data?.error as string) || m.toast_delete_user_failed());
-          }
-        };
-      }}
-    >
-      {#if data.availableUsers && data.availableUsers.length > 0}
-        <div class="flex flex-col gap-2">
-          <label for="adoptingUserId" class="text-sm font-semibold">
-            {m.users_transfer_content_label()}
-          </label>
-          <Select.Root
-            type="single"
-            value={adoptingUserId}
-            onValueChange={(value) => (adoptingUserId = value || '')}
-          >
-            <Select.Trigger id="adoptingUserId" class="w-full">
-              {adoptingUser
-                ? adoptingUser.name || adoptingUser.email
-                : m.users_transfer_select_placeholder()}
-            </Select.Trigger>
-            <Select.Content>
-              {#each data.availableUsers as user (user.id)}
-                <Select.Item value={user.id}>{user.name || user.email}</Select.Item>
-              {/each}
-            </Select.Content>
-          </Select.Root>
-          <input type="hidden" name="adoptingUserId" value={adoptingUserId} />
-          <p class="text-muted-foreground text-[13px]">
-            {adoptingUser
-              ? m.users_transfer_will_transfer({
-                  name: adoptingUser.name || adoptingUser.email || ''
-                })
-              : m.users_transfer_will_delete()}
-          </p>
-        </div>
-      {:else}
-        <p class="text-sm">{m.users_no_adoption_candidates()}</p>
-      {/if}
-
-      <Dialog.Footer>
-        <Dialog.Close>
-          {#snippet child({ props })}
-            <Button {...props} type="button" variant="outline" disabled={deleteLoading}>
-              {m.common_cancel()}
-            </Button>
-          {/snippet}
-        </Dialog.Close>
-        <Button type="submit" variant="destructive" disabled={deleteLoading}>
-          {#if deleteLoading}
-            <WakeLoader label={m.users_deleting()} />{m.users_deleting()}
-          {:else}
-            {m.users_delete_button()}
-          {/if}
-        </Button>
-      </Dialog.Footer>
-    </form>
-  </Dialog.Content>
-</Dialog.Root>
+<ConfirmDialog
+  bind:open={deleteDialogOpen}
+  title={m.users_delete_dialog_title()}
+  description={m.users_delete_dialog_description({
+    name: data.targetUser?.name || m.common_user_singular()
+  })}
+  confirmLabel={m.users_delete_button()}
+  destructive
+  isLoading={deleteLoading}
+  onConfirm={deleteUser}
+>
+  <TransferContentField
+    bind:value={adoptingUserId}
+    candidates={data.availableUsers ?? []}
+    deleteHint={m.users_transfer_will_delete()}
+  />
+</ConfirmDialog>
 
 <!-- Removing your own admin role -->
-<Dialog.Root bind:open={roleChangeWarningOpen}>
-  <Dialog.Content>
-    <Dialog.Header>
-      <Dialog.Title class="text-warning flex items-center gap-2">
-        <TriangleAlert class="size-5" />
-        {m.users_role_warning_title()}
-      </Dialog.Title>
-      <Dialog.Description>{m.users_role_warning_description()}</Dialog.Description>
-    </Dialog.Header>
-    <div class="flex flex-col gap-4 text-sm">
-      <ul class="text-muted-foreground flex list-disc flex-col gap-1 pl-5">
-        <li>{m.users_role_warning_li1()}</li>
-        <li>{m.users_role_warning_li2()}</li>
-        <li>{m.users_role_warning_li3()}</li>
-        <li>{m.users_role_warning_li4()}</li>
-      </ul>
-      <p class="bg-warning/10 text-warning rounded-md p-3 font-medium">
-        {m.users_role_warning_confirm()}
-      </p>
-    </div>
-    <Dialog.Footer>
-      <Dialog.Close>
-        {#snippet child({ props })}
-          <Button {...props} variant="outline">{m.common_cancel()}</Button>
-        {/snippet}
-      </Dialog.Close>
-      <Button variant="destructive" onclick={confirmRoleChange}>
-        {m.users_role_warning_button()}
-      </Button>
-    </Dialog.Footer>
-  </Dialog.Content>
-</Dialog.Root>
+<ConfirmDialog
+  bind:open={roleChangeWarningOpen}
+  title={m.users_role_warning_title()}
+  description={m.users_role_warning_description()}
+  body={m.users_role_warning_confirm()}
+  confirmLabel={m.users_role_warning_button()}
+  destructive
+  onConfirm={confirmRoleChange}
+>
+  <ul class="text-muted-foreground flex list-disc flex-col gap-1 pl-5">
+    <li>{m.users_role_warning_li1()}</li>
+    <li>{m.users_role_warning_li2()}</li>
+    <li>{m.users_role_warning_li3()}</li>
+    <li>{m.users_role_warning_li4()}</li>
+  </ul>
+</ConfirmDialog>

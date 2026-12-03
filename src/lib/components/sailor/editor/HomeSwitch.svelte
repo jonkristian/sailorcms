@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import { Switch } from 'sailorcms/components/ui/switch/index.js';
   import { m } from '$sailor/i18n';
   import { toast } from 'sailorcms/core/ui/toast';
@@ -16,7 +17,16 @@
   let saving = $state(false);
 
   async function toggle(on: boolean) {
-    if (on && home.current && !confirm(m.editor_home_replace_confirm())) return;
+    if (
+      on &&
+      home.current &&
+      !(await confirm({
+        title: m.editor_home_label(),
+        body: m.editor_home_replace_confirm(),
+        confirmLabel: m.editor_home_make()
+      }))
+    )
+      return;
     saving = true;
     try {
       const result = await setHomePage({ collectionSlug, itemId: on ? itemId : null });

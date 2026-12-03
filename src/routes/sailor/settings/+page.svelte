@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -54,7 +55,12 @@
   }
 
   async function purge() {
-    if (!confirm(m.settings_purge_confirm())) return;
+    const ok = await confirm({
+      title: m.settings_purge_button(),
+      body: m.settings_purge_confirm(),
+      confirmLabel: m.settings_purge_button()
+    });
+    if (!ok) return;
     purging = true;
     try {
       const result = await postAction('purge');
@@ -131,12 +137,7 @@
   {#if !readonly}
     <SettingsCard title={m.settings_management_title()} danger>
       <SettingRow label={m.settings_purge_title()} hint={m.settings_purge_description()}>
-        <Button
-          variant="outline"
-          class="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive self-start"
-          onclick={purge}
-          disabled={purging}
-        >
+        <Button variant="destructive" class="self-start" onclick={purge} disabled={purging}>
           <RotateCcw />{purging ? m.settings_purging() : m.settings_purge_button()}
         </Button>
       </SettingRow>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { goto, refreshAll, afterNavigate } from '$app/navigation';
@@ -62,15 +63,25 @@
   let details = $state<ReturnType<typeof FileDetails>>();
   let editing = $state<MediaFile | null>(null);
 
-  function openFile(file: MediaFile) {
+  /** True when there's nothing unsaved, or the user lets it go. */
+  async function canLeaveFile() {
+    if (!details?.isDirty()) return true;
+    return confirm({
+      title: m.media_discard_changes(),
+      confirmLabel: m.common_discard(),
+      destructive: true
+    });
+  }
+
+  async function openFile(file: MediaFile) {
     if (file.id === currentId) return;
-    if (details?.isDirty() && !confirm(m.media_discard_changes())) return;
+    if (!(await canLeaveFile())) return;
     if (wide.current) currentId = file.id;
     else editing = file;
   }
 
-  function closeFile() {
-    if (details?.isDirty() && !confirm(m.media_discard_changes())) return;
+  async function closeFile() {
+    if (!(await canLeaveFile())) return;
     currentId = null;
   }
 

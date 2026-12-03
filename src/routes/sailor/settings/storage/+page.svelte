@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { refreshAll } from '$app/navigation';
   import Cloud from '@lucide/svelte/icons/cloud';
@@ -111,7 +112,13 @@
   }
 
   async function purgeCache() {
-    if (!confirm(m.settings_storage_image_cache_confirm())) return;
+    const ok = await confirm({
+      title: m.settings_storage_image_cache_button(),
+      body: m.settings_storage_image_cache_confirm(),
+      confirmLabel: m.settings_storage_image_cache_button(),
+      destructive: true
+    });
+    if (!ok) return;
     purging = true;
     try {
       const result = await purgeImageCache({});
@@ -380,12 +387,7 @@
       label={m.settings_storage_image_cache_button()}
       hint={m.settings_storage_image_cache_description()}
     >
-      <Button
-        variant="outline"
-        class="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive self-start"
-        onclick={purgeCache}
-        disabled={purging}
-      >
+      <Button variant="destructive" class="self-start" onclick={purgeCache} disabled={purging}>
         {#if purging}
           <WakeLoader label={m.settings_storage_image_cache_purging()} />
           {m.settings_storage_image_cache_purging()}
