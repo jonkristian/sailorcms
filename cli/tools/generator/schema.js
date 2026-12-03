@@ -4,8 +4,7 @@ import { MetadataCollector } from './core/metadata-collector.js';
 import { TableGenerator } from './core/tables.js';
 import { RelationGenerator } from './core/relations.js';
 import { CoreGenerator } from './core/core.js';
-import { GlobalGenerator } from './entities/globals.js';
-import { CollectionGenerator } from './entities/collections.js';
+import { ContentEntityGenerator } from './entities/content.js';
 import { BlockGenerator } from './entities/blocks.js';
 
 export class SchemaGenerator {
@@ -37,10 +36,10 @@ export class SchemaGenerator {
 
     // Entity generators — passed the transitional set so they branch
     // between transitional and steady-state shapes per entity.
-    this.globalGen = new GlobalGenerator(this.tableGen, stringUtils, {
+    this.globalGen = new ContentEntityGenerator('global', this.tableGen, stringUtils, {
       transitionalLocalized: this.transitionalLocalized
     });
-    this.collectionGen = new CollectionGenerator(this.tableGen, stringUtils, {
+    this.collectionGen = new ContentEntityGenerator('collection', this.tableGen, stringUtils, {
       transitionalLocalized: this.transitionalLocalized
     });
     this.blockGen = new BlockGenerator(this.tableGen, stringUtils);
