@@ -2,6 +2,56 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.1.0] - 3 December 2026
+
+### Upgrading
+
+- Run `npx sailor db:update`. It drops the unused `schema` column from the type tables and adds `og_image` tables to collections with `options.seo`.
+- Turned on `localized: true` before this release? Back up, then run `npx sailor doctor --fix` to move anything a flip left on the main row (SEO images, tags, revisions) onto the translation.
+- Public lists now show items without the requested translation in the default language, marked `isFallback`, instead of leaving them out (with `fallback: 'default'`, the default). Check themes that assume every listed item is in the requested language.
+- `createGlobalItem` writes template fields only, no longer any column.
+- `npx sailor search:reindex` needs a development install; on a server, rebuild from Settings → Search.
+
+### Added
+
+- Localization can be turned off again: `db:update` moves each item's default-language translation back onto it. Other translations need `--discard-translations`.
+- Language menu on the collection list; untranslated items show in the default language, flagged.
+- Menus (relational globals) get localization, tags, revisions and hooks; globals with `options.revisions` record revisions.
+- `createGlobalItem` handles localized globals, arrays, files, relations and tags.
+- Reverse fields work when the owning side is localized.
+- `doctor` check for localized content left on the main row.
+
+### Changed
+
+- One save path for collections, globals and blocks. A save is one transaction, fields left out are untouched, and array rows, blocks and file picks are matched by id, so kept rows keep their dates and alt text.
+- One read path for translations and child data, shared by the admin and the public getters.
+- `search:reindex` runs the same indexer as the admin rebuild, and a rebuild starts from an empty index.
+- The WordPress import saves like the admin: original dates kept, hooks off, categories created in the mapped relation's target.
+- The sitemap lists a translated item when any translation is published.
+
+### Fixed
+
+- Saving a localized global from its edit page wrote to the default language.
+- SEO images (`og_image`) were never saved.
+- Relations to a localized collection showed empty in the editor, and saving cleared them.
+- Draft relation targets appeared on the public site.
+- A new translation started without its files; pre-filled flat globals lost arrays, files and tags in the list.
+- Nested arrays inside globals didn't save; global array rows didn't show their images.
+- A global array field named `items` always came back empty.
+- `whereRelated`, breadcrumbs, dashboard draft counts and `orderBy: 'relation'` didn't work with localized content.
+- Inline saves of a repeatable global could save some rows and fail others.
+- Turning on `localized: true` left SEO images, tags and revisions on the main row.
+- `content:purge-locale` left the purged translations' arrays, files, relations and blocks behind.
+- A full search rebuild skipped flat globals and kept entries for deleted items.
+
+### Security
+
+- The WordPress import and preview now check create permission.
+
+### Removed
+
+- Admin remote functions `updateFlatGlobal`, `updateRepeatableGlobal`, `updateRelationalGlobal`, `bulkUpdateGlobalItems` and `saveCollectionItem`, replaced by `saveGlobal`, `saveGlobals` and `saveCollection`.
+
 ## [2.0.1] - 2 December 2026
 
 ### Upgrading
