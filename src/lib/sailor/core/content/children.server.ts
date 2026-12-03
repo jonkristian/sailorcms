@@ -53,6 +53,12 @@ export interface ChildOptions {
   tags?: boolean;
   /** Load reverse fields. Defaults to true. */
   reverse?: boolean;
+  /**
+   * Editor mode: relation columns as `{ id, title }` for the form to label.
+   * Defaults to true; lists turn it off, since they read the ids (a tree's
+   * `parent_id` among them) and save them back.
+   */
+  labels?: boolean;
   /** The fields to load; defaults to the definition's. */
   fields?: Record<string, FieldConfig>;
   /** Relation nesting depth, for the relation loader's cap. */
@@ -96,7 +102,7 @@ export async function loadChildren(
         }
         break;
       case 'column':
-        if (opts.mode === 'editor' && field.type === 'relation') {
+        if (opts.mode === 'editor' && opts.labels !== false && field.type === 'relation') {
           item[name] = await relationLabel(field, item[name]);
         }
         break;

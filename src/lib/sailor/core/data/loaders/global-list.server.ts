@@ -210,7 +210,10 @@ export async function loadGlobalsForList(
       ownerId: isFlat ? (flatOwner ?? owner.id) : (owner._localeId ?? owner.id),
       mode: 'editor',
       fields: globalDefinition.fields,
-      reverse: false
+      reverse: false,
+      // A flat global's form labels its relations; listed items keep ids, since
+      // the list builds its tree from `parent_id` and sends it back when rows move
+      labels: isFlat
     });
   }
   // Bulk-loaded: one query per reverse field rather than one per row
