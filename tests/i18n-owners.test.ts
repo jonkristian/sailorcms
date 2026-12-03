@@ -4,7 +4,9 @@ import { createSaveModule } from '../src/lib/sailor/core/content/save';
 // @ts-expect-error plain JS CLI module
 import {
   countOnMain,
+  deleteOrphanedChildren,
   deleteOwned,
+  findOrphanedChildren,
   moveToMain,
   moveToTranslation
 } from '../cli/tools/i18n-owners.js';
@@ -138,5 +140,61 @@ describe('deleting what translations own', () => {
     expect(await owners(schema.collection_guides_steps, 'collection_id')).toEqual(['g1']);
     expect(await owners(schema.block_cards, 'collection_id')).toEqual(['g1']);
     expect(await owners(schema.taggables, 'taggable_id')).toEqual(['g1']);
+  });
+});
+
+describe('orphaned child rows', () => {
+  it('finds and deletes what deleted items left behind, and nothing else', async () => {
+    const db = await createFixtureDb();
+    const save = createSaveModule({
+      db,
+      schema: schema as never,
+      definitions: fieldConfigurations as never,
+      relations: forwardRelations as never,
+      defaultLocale: () => 'en'
+    });
+    for (const id of ['keep', 'gone']) {
+      const result = await save.saveEntity({
+        kind: 'collection',
+        slug: 'articles',
+        id,
+        user: { id: 'u' },
+        data: {
+          title: id,
+          slug: id,
+          status: 'draft',
+          tags: ['T'],
+          gallery: ['f1'],
+          linkGroups: [{ id: `${id}-lg`, links: [{ id: `${id}-l` }] }],
+          blocks: [
+            { id: `${id}-b`, blockType: 'cards', sort: 0, content: { cards: [{ id: `${id}-c` }] } }
+          ]
+        }
+      });
+      if (!result.success) throw new Error(result.error);
+    }
+    // A purge from before cascades existed: only the row went
+    await db.delete(schema.collection_articles).where(eq(schema.collection_articles.id, 'gone'));
+
+    const templates = {
+      collections: fieldConfigurations.collections,
+      globals: fieldConfigurations.globals,
+      blocks: fieldConfigurations.blocks
+    };
+    const found = await findOrphanedChildren(db, templates);
+    expect(found.map((f: any) => [f.kind, f.slug, f.ids])).toEqual([
+      ['collection', 'articles', ['gone']],
+      ['block', 'cards', ['gone-b']]
+    ]);
+
+    await deleteOrphanedChildren(db, found, templates.blocks);
+    expect(await findOrphanedChildren(db, templates)).toEqual([]);
+    const ids = async (table: any) => (await db.select().from(table)).map((row: any) => row.id);
+    expect(await ids(schema.collection_articles_link_groups)).toEqual(['keep-lg']);
+    expect(await ids(schema.collection_articles_link_groups_links)).toEqual(['keep-l']);
+    expect(await ids(schema.block_cards)).toEqual(['keep-b']);
+    expect(await ids(schema.block_cards_cards)).toEqual(['keep-c']);
+    expect(await db.select().from(schema.collection_articles_gallery)).toHaveLength(1);
+    expect(await db.select().from(schema.taggables)).toHaveLength(1);
   });
 });

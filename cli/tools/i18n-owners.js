@@ -273,3 +273,107 @@ export async function deleteOwned(db, kind, slug, template, ownerIds, blocks = {
 export async function loadBlockTemplates(targetDir) {
   return (await loadTemplates(targetDir)).blocks;
 }
+
+const isBlockTable = (name) => String(name).startsWith('block_');
+
+/** SQL listing every Owner id of an entity: its main rows and translations. */
+async function ownerIdsSql(db, kind, slug) {
+  const { storage } = await contentModules();
+  const main = storage.mainTable(kind, slug);
+  if (!(await tableExists(db, main))) return null;
+  const locales = storage.localesTable(kind, slug);
+  return (await tableExists(db, locales))
+    ? sql`SELECT id FROM ${sql.identifier(main)} UNION SELECT id FROM ${sql.identifier(locales)}`
+    : sql`SELECT id FROM ${sql.identifier(main)}`;
+}
+
+/**
+ * Child rows whose Owner no longer exists, per entity: arrays, files,
+ * junction edges, tags and revisions of deleted collections and globals, and
+ * blocks and block groups of deleted collection items. Each entry is
+ * `{ kind, slug, template, ids, tables: [{ table, count }] }`; `ids` are the
+ * missing Owners (or, for blocks and groups, the orphaned rows themselves).
+ */
+export async function findOrphanedChildren(db, templates) {
+  const { storage } = await contentModules();
+  const found = [];
+  const collectionOwners = [];
+
+  for (const [kind, group] of [
+    ['collection', templates.collections],
+    ['global', templates.globals]
+  ]) {
+    for (const [slug, template] of Object.entries(group ?? {})) {
+      const owners = await ownerIdsSql(db, kind, slug);
+      if (!owners) continue;
+      if (kind === 'collection') collectionOwners.push(owners);
+
+      const ids = new Set();
+      const tables = [];
+      for (const target of await ownerTables(db, kind, slug, template)) {
+        if (isBlockTable(target.table)) continue; // checked against every collection below
+        const column = sql.identifier(target.column);
+        const r = await db.run(
+          sql`SELECT ${column} AS id, COUNT(*) AS n FROM ${sql.identifier(target.table)}
+              WHERE ${column} NOT IN (${owners})${scoped(target)} GROUP BY ${column}`
+        );
+        let count = 0;
+        for (const row of r.rows || []) {
+          ids.add(row.id);
+          count += Number(row.n);
+        }
+        if (count > 0) tables.push({ table: target.table, count });
+      }
+      if (tables.length) found.push({ kind, slug, template, ids: [...ids], tables });
+    }
+  }
+
+  // Blocks and block groups hang off collection items of any collection
+  if (collectionOwners.length) {
+    const anyOwner = sql.join(collectionOwners, sql` UNION `);
+    const orphanRows = async (table) => {
+      const r = await db.run(
+        sql`SELECT id FROM ${sql.identifier(table)} WHERE collection_id NOT IN (${anyOwner})`
+      );
+      return (r.rows || []).map((row) => row.id);
+    };
+    for (const [slug, template] of Object.entries(templates.blocks ?? {})) {
+      const table = storage.mainTable('block', slug);
+      if (!(await tableExists(db, table))) continue;
+      if (!(await columnsOf(db, table)).includes('collection_id')) continue;
+      const ids = await orphanRows(table);
+      if (ids.length)
+        found.push({ kind: 'block', slug, template, ids, tables: [{ table, count: ids.length }] });
+    }
+    if (await tableExists(db, 'block_groups')) {
+      const ids = await orphanRows('block_groups');
+      if (ids.length) {
+        found.push({
+          kind: 'block-group',
+          slug: 'groups',
+          ids,
+          tables: [{ table: 'block_groups', count: ids.length }]
+        });
+      }
+    }
+  }
+  return found;
+}
+
+/** Delete what `findOrphanedChildren` found, with everything below it. */
+export async function deleteOrphanedChildren(db, found, blocks = {}) {
+  const { storage } = await contentModules();
+  for (const entry of found) {
+    if (entry.ids.length === 0) continue;
+    if (entry.kind === 'block-group') {
+      await db.run(sql`DELETE FROM block_groups WHERE id IN (${idList(entry.ids)})`);
+    } else if (entry.kind === 'block') {
+      await deleteOwned(db, 'block', entry.slug, entry.template, entry.ids);
+      await db.run(
+        sql`DELETE FROM ${sql.identifier(storage.mainTable('block', entry.slug))} WHERE id IN (${idList(entry.ids)})`
+      );
+    } else {
+      await deleteOwned(db, entry.kind, entry.slug, entry.template, entry.ids, blocks);
+    }
+  }
+}

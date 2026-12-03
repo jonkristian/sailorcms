@@ -31,7 +31,12 @@ import {
   scanKit2Leftovers
 } from '../kit3.js';
 import { runAccountIssuerRepair, runCredentialAccountIdRepair } from './db-repair-accounts.js';
-import { countOnMain, moveToTranslation } from './i18n-owners.js';
+import {
+  countOnMain,
+  deleteOrphanedChildren,
+  findOrphanedChildren,
+  moveToTranslation
+} from './i18n-owners.js';
 import { loadTemplates } from './templates.js';
 
 const SOURCE_EXTS = new Set(['.svelte', '.ts', '.js', '.tsx', '.jsx', '.mjs', '.cjs']);
@@ -1064,9 +1069,9 @@ async function contentTablesWithStatus(db) {
  * Read-only. The remedy is a plain DELETE, but it is emitted for review rather
  * than run, since this writes to a consumer's content database.
  */
-async function checkOrphanedJunctionRows(targetDir) {
-  const id = 'content:orphaned-junctions';
-  const label = 'Junction rows pointing at deleted content';
+async function checkOrphanedChildren(targetDir) {
+  const id = 'content:orphaned-children';
+  const label = 'Child rows of deleted content';
   const db = await openLibsqlClientForDoctor(targetDir);
   if (!db) {
     return {
@@ -1078,84 +1083,27 @@ async function checkOrphanedJunctionRows(targetDir) {
     };
   }
 
-  const listed = await db.run(
-    sql.raw(
-      `SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'junction_%' ORDER BY name`
-    )
+  const templates = await loadTemplates(targetDir);
+  const found = await findOrphanedChildren(db, templates);
+  if (found.length === 0) {
+    return { id, label, ok: true, message: 'no child rows of deleted content', fixable: false };
+  }
+
+  const detail = found.flatMap((entry) =>
+    entry.tables.map((t) => `    ${entry.kind}:${entry.slug} — ${t.table}: ${t.count} row(s)`)
   );
-  const junctions = (listed.rows || []).map((row) => row.name);
-  if (junctions.length === 0) {
-    return { id, label, ok: true, message: 'no junction tables — skipping', fixable: false };
-  }
-
-  const offenders = [];
-  for (const junction of junctions) {
-    const cols = await columnsForDoctor(db, junction);
-    // The owner column is whichever `<kind>_id` this junction carries; the
-    // table it points at is not derivable from the name, so only the owner
-    // side is checked here. That is where purge debris accumulates.
-    const ownerKey = ['collection_id', 'global_id', 'block_id'].find((c) => cols.includes(c));
-    if (!ownerKey) continue;
-
-    // `junction_<slug>_<field>` — the owner table is `<kind>_<slug>`, and slug
-    // may itself contain underscores, so try the longest prefix that exists.
-    const kind = ownerKey.replace('_id', '');
-    const rest = junction.slice('junction_'.length).split('_');
-    let ownerTable = null;
-    for (let take = rest.length - 1; take >= 1; take--) {
-      const candidate = `${kind}_${rest.slice(0, take).join('_')}`;
-      const exists = await db.run(
-        sql.raw(`SELECT 1 FROM sqlite_master WHERE type='table' AND name='${candidate}' LIMIT 1`)
-      );
-      if ((exists.rows || []).length > 0) {
-        ownerTable = candidate;
-        break;
-      }
-    }
-    if (!ownerTable) continue;
-
-    // Localized owners anchor their edges on the `_locales` row, so an owner
-    // id found in either table is live.
-    const localesTable = (await tableExistsForDoctor(db, `${ownerTable}_locales`))
-      ? `${ownerTable}_locales`
-      : null;
-    const owners = localesTable
-      ? `SELECT id FROM "${ownerTable}" UNION SELECT id FROM "${localesTable}"`
-      : `SELECT id FROM "${ownerTable}"`;
-
-    const r = await db.run(
-      sql.raw(`SELECT COUNT(*) AS n FROM "${junction}" WHERE "${ownerKey}" NOT IN (${owners})`)
-    );
-    const n = Number(r.rows?.[0]?.n) || 0;
-    if (n > 0) offenders.push({ junction, owners, ownerKey, count: n });
-  }
-
-  if (offenders.length === 0) {
-    return {
-      id,
-      label,
-      ok: true,
-      message: `no orphaned junction rows (${junctions.length} junction(s) scanned)`,
-      fixable: false
-    };
-  }
-
-  const total = offenders.reduce((n, o) => n + o.count, 0);
-  const detail = offenders.map((o) => `    ${o.junction} — ${o.count} row(s)`);
-  const deletes = offenders.map(
-    (o) => `      DELETE FROM "${o.junction}" WHERE "${o.ownerKey}" NOT IN (${o.owners});`
-  );
-
   return {
     id,
     label,
     ok: false,
     message:
-      `${total} junction row(s) point at content that no longer exists — these still read as ` +
-      `real relations, so counts and filters over-report\n${detail.join('\n')}\n` +
-      `    Remedy — back up first (\`npx sailor db:backup\`), then review and run:\n${deletes.join('\n')}\n` +
-      `    Purging no longer leaves these behind as of 0.9.4; this is existing debris.`,
-    fixable: false
+      `rows that belong to content that no longer exists — relations among them still read ` +
+      `as real, so counts and filters over-report\n${detail.join('\n')}\n` +
+      `    --fix deletes them, with anything below them. Back up first (\`npx sailor db:backup\`).`,
+    fixable: true,
+    fix: async () => {
+      await deleteOrphanedChildren(db, found, templates.blocks);
+    }
   };
 }
 
@@ -1396,6 +1344,7 @@ const DATABASE_CHECKS = new Set([
   checkLocalizedContentOnMain,
   checkFlatGlobalIdMismatch,
   checkLegacyContentStatus,
+  checkOrphanedChildren,
   checkAccountIssuer,
   checkCredentialAccountId
 ]);
@@ -1418,7 +1367,7 @@ const CHECKS = [
   checkLocalizedContentOnMain,
   checkFlatGlobalIdMismatch,
   checkLegacyContentStatus,
-  checkOrphanedJunctionRows,
+  checkOrphanedChildren,
   checkAccountIssuer,
   checkCredentialAccountId
 ];
