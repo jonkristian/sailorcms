@@ -1,8 +1,7 @@
 <script lang="ts">
-  import FileText from '@lucide/svelte/icons/file-text';
-  import Video from '@lucide/svelte/icons/video';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
-  import { getImage, type FileType } from 'sailorcms/core/files/file';
+  import type { FileType } from 'sailorcms/core/files/file';
+  import FileTile from 'sailorcms/components/sailor/files/FileTile.svelte';
   import { m } from '$sailor/i18n';
 
   /**
@@ -54,31 +53,15 @@
             : 'ring-border hover:ring-primary ring-1 hover:ring-2'
         ]}
       >
-        {#if image}
-          <img
-            src={getImage(file.id, { width: 320, height: 320 })}
-            alt=""
-            loading="lazy"
-            class="size-full object-cover"
-          />
-          {#if !file.alt?.trim()}
+        <FileTile {file} class="rounded-none" label={false}>
+          {#if image && !file.alt?.trim()}
             <span
               class="bg-background text-destructive absolute bottom-1.5 left-1.5 rounded px-1.5 text-[11px] font-semibold"
             >
               {m.media_no_alt()}
             </span>
           {/if}
-        {:else}
-          {@const Icon = file.mime_type?.startsWith('video/') ? Video : FileText}
-          <span
-            class="text-muted-foreground flex size-full flex-col items-center justify-center gap-1"
-          >
-            <Icon class="size-7" />
-            <span class="text-xs font-semibold uppercase">
-              {file.name.split('.').pop()}
-            </span>
-          </span>
-        {/if}
+        </FileTile>
       </button>
       <Checkbox
         checked={selected}

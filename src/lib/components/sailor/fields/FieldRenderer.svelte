@@ -393,7 +393,7 @@
     {:else if field.type === 'relation'}
       <RelationField value={value || ''} {field} onChange={updateValue} {currentItemId} />
     {:else if field.type === 'file'}
-      <FileField value={value || ''} {field} required={field.required} onChange={updateValue} />
+      <FileField value={value || ''} {field} onChange={updateValue} />
     {:else if field.type === 'tags'}
       <TagsInput value={value || []} required={field.required} onChange={updateValue} />
     {:else}

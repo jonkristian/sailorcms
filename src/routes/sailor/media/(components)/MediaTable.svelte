@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { MediaFile } from './media-file';
   import type { Snippet } from 'svelte';
-  import FileText from '@lucide/svelte/icons/file-text';
   import Link from '@lucide/svelte/icons/link';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { m } from '$sailor/i18n';
-  import { formatFileSize, getImage, type FileType } from 'sailorcms/core/files/file';
+  import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
+  import FileTile from 'sailorcms/components/sailor/files/FileTile.svelte';
   import { formatRelativeTime } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { getFileTypeBadge } from 'sailorcms/core/ui/file-type-badge';
@@ -71,15 +71,7 @@
             item.id === currentId && 'ring-primary ring-2'
           ]}
         >
-          {#if image}
-            <img
-              src={getImage(item.id, { width: 80, height: 80 })}
-              alt=""
-              class="size-full object-cover"
-            />
-          {:else}
-            <FileText class="text-muted-foreground size-4" />
-          {/if}
+          <FileTile file={item} width={80} label={false} class="rounded-none" />
         </span>
         <span class="flex min-w-0 flex-col">
           <span class="truncate font-medium" title={item.name}>{item.title || item.name}</span>

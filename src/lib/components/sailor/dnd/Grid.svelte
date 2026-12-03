@@ -5,14 +5,15 @@
     onItemsChange,
     onItemRemove,
     showSelection = false,
-    gridCols = 4,
+    minItemWidth = '7rem',
     children
   }: {
     items: Array<{ id: string; [key: string]: any }>;
     onItemsChange?: (items: Array<{ id: string; [key: string]: any }>) => void;
     onItemRemove?: (itemId: string) => void;
     showSelection?: boolean;
-    gridCols?: number;
+    /** Narrowest an item gets; the grid fits as many columns as the width allows. */
+    minItemWidth?: string;
     children: any;
   } = $props();
 
@@ -29,18 +30,6 @@
 
   // Selection state
   let selectedItems: Set<string> = $state(new Set());
-
-  // Calculate grid position helpers
-  function getRowCol(index: number, cols: number) {
-    return {
-      row: Math.floor(index / cols),
-      col: index % cols
-    };
-  }
-
-  function getIndexFromRowCol(row: number, col: number, cols: number) {
-    return row * cols + col;
-  }
 
   // Drag handlers
   function handleDragStart(event: DragEvent, index: number) {
@@ -166,7 +155,10 @@
 
 <div class="space-y-4">
   <!-- Grid container -->
-  <div class="grid gap-4" style="grid-template-columns: repeat({gridCols}, minmax(0, 1fr));">
+  <div
+    class="grid gap-2"
+    style="grid-template-columns: repeat(auto-fill, minmax(min(100%, {minItemWidth}), 1fr));"
+  >
     {#each items as item, index (item.id)}
       <div
         class="relative transition-all duration-200"
@@ -174,11 +166,11 @@
         class:scale-95={draggedIndex !== -1 && index !== draggedIndex}
         animate:gridFlip={{ duration: 300 }}
       >
-        <!-- The `gap-4` lanes between cards belong to no card, so a drag over
+        <!-- The `gap-2` lanes between cards belong to no card, so a drag over
              one fires no `dragover` and a drop there is discarded. Claimed by
              an overlay that exists only mid-drag, rather than by resizing the
              card, which would collapse the grid gap instead of covering it.
-             `-inset-3` overshoots the 8px half-gap on purpose: the cards are
+             `-inset-3` overshoots the 4px half-gap on purpose: the cards are
              `scale-95` while a drag is in progress, and the overlay scales with
              them. Neighbours overlapping is harmless — the later one wins. -->
         {#if isDragging}

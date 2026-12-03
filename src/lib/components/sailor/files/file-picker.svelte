@@ -1,17 +1,9 @@
 <script lang="ts">
+  import FileTile from './FileTile.svelte';
   import { browser } from '$app/env';
   import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import {
-    Search,
-    LoaderCircle,
-    FileText,
-    ChevronLeft,
-    ChevronRight,
-    X,
-    Upload,
-    Copy
-  } from '@lucide/svelte';
+  import { Search, LoaderCircle, ChevronLeft, ChevronRight, X, Upload } from '@lucide/svelte';
   import { cn } from 'sailorcms/utils/shadcn.js';
   import * as Table from 'sailorcms/components/ui/table/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
@@ -21,7 +13,6 @@
   import { formatFileSize } from 'sailorcms/core/files/file';
   import type { FileType } from 'sailorcms/core/files/file';
   import { debounce } from 'sailorcms/core/utils/debounce';
-  import { GripVertical } from '@lucide/svelte';
   import { Label } from 'sailorcms/components/ui/label/index.js';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import { getFiles } from 'sailorcms/remote/files.remote.js';
@@ -349,113 +340,15 @@
                     dragHandleAttributes: any;
                     isDragging: boolean;
                   })}
-                    <div
-                      class="group relative flex items-center gap-2 transition-all duration-200"
-                      class:opacity-70={isDragging}
-                    >
-                      <div class="relative min-w-0 flex-1">
-                        <div
-                          class="border-input bg-background w-full overflow-hidden rounded-md border shadow-sm dark:bg-zinc-100"
-                        >
-                          {#if selectedFile.mime_type?.includes('image')}
-                            <div class="relative aspect-square">
-                              <img
-                                src={selectedFile.url}
-                                alt={selectedFile.name}
-                                class="h-full w-full object-contain"
-                              />
-                              <!-- Control buttons overlay -->
-                              <div
-                                class="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-black/70 p-1 opacity-0 transition-opacity group-hover:opacity-100"
-                              >
-                                <div
-                                  class="flex cursor-grab items-center justify-center rounded p-1 hover:bg-white/20"
-                                  {...dragHandleAttributes}
-                                  role="button"
-                                  tabindex={0}
-                                  aria-label={m.file_picker_drag_handle()}
-                                >
-                                  <GripVertical class="h-3 w-3 text-white" />
-                                </div>
-                                <button
-                                  type="button"
-                                  class="flex items-center justify-center rounded p-1 text-white hover:bg-white/20"
-                                  title={m.file_picker_copy_filename()}
-                                  onclick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    copyFilename(selectedFile.name);
-                                  }}
-                                >
-                                  <Copy class="h-3 w-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  class="flex items-center justify-center rounded p-1 text-white hover:bg-white/20"
-                                  onclick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    handleSelect(selectedFile.id);
-                                  }}
-                                >
-                                  <X class="h-3 w-3" />
-                                </button>
-                              </div>
-                            </div>
-                          {:else}
-                            <div
-                              class="relative flex aspect-square flex-col items-center justify-center p-2"
-                            >
-                              <FileText class="mb-2 h-6 w-6 shrink-0" />
-                              <div class="w-full min-w-0">
-                                <p
-                                  class="text-muted-foreground truncate px-0.5 text-center text-xs"
-                                  title={selectedFile.name}
-                                >
-                                  {selectedFile.name}
-                                </p>
-                              </div>
-                              <!-- Control buttons overlay for non-images -->
-                              <div
-                                class="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-black/70 p-1 opacity-0 transition-opacity group-hover:opacity-100"
-                              >
-                                <div
-                                  class="flex cursor-grab items-center justify-center rounded p-1 hover:bg-white/20"
-                                  {...dragHandleAttributes}
-                                  role="button"
-                                  tabindex={0}
-                                  aria-label={m.file_picker_drag_handle()}
-                                >
-                                  <GripVertical class="h-3 w-3 text-white" />
-                                </div>
-                                <button
-                                  type="button"
-                                  class="flex items-center justify-center rounded p-1 text-white hover:bg-white/20"
-                                  title={m.file_picker_copy_filename()}
-                                  onclick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    copyFilename(selectedFile.name);
-                                  }}
-                                >
-                                  <Copy class="h-3 w-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  class="flex items-center justify-center rounded p-1 text-white hover:bg-white/20"
-                                  onclick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    handleSelect(selectedFile.id);
-                                  }}
-                                >
-                                  <X class="h-3 w-3" />
-                                </button>
-                              </div>
-                            </div>
-                          {/if}
-                        </div>
-                      </div>
+                    <div class={['aspect-square', isDragging && 'opacity-70']}>
+                      <FileTile
+                        file={selectedFile}
+                        width={240}
+                        controls={['drag', 'copy', 'remove']}
+                        onCopy={copyFilename}
+                        onRemove={() => handleSelect(selectedFile.id)}
+                        {dragHandleAttributes}
+                      />
                     </div>
                   {/snippet}
                 </VerticalList>
@@ -558,19 +451,7 @@
                                 selected ? 'border-primary shadow-sm' : 'border-muted-foreground/20'
                               )}
                             >
-                              {#if file.mime_type?.includes('image')}
-                                <img
-                                  src={file.url}
-                                  alt={file.name}
-                                  class="h-full w-full object-contain"
-                                />
-                              {:else}
-                                <div
-                                  class="bg-muted flex h-full w-full items-center justify-center"
-                                >
-                                  <FileText class="text-muted-foreground h-6 w-6" />
-                                </div>
-                              {/if}
+                              <FileTile {file} width={80} label={false} class="rounded-none" />
                             </div>
                           </Table.Cell>
                           <Table.Cell class="px-4">
@@ -618,23 +499,9 @@
             </div>
             <div class="flex-1 p-4">
               <div class="space-y-4">
-                {#if previewFile.mime_type?.includes('image')}
-                  <div class="relative overflow-hidden rounded-md border bg-white">
-                    <div class="relative w-full pt-[100%]">
-                      <img
-                        src={previewFile.url}
-                        alt={previewFile.name}
-                        class="absolute inset-0 h-full w-full object-contain"
-                      />
-                    </div>
-                  </div>
-                {:else}
-                  <div
-                    class="flex aspect-square items-center justify-center rounded-md border bg-white"
-                  >
-                    <FileText class="text-muted-foreground h-12 w-12" />
-                  </div>
-                {/if}
+                <div class="aspect-square overflow-hidden rounded-md border">
+                  <FileTile file={previewFile} width={640} fit="contain" class="rounded-none" />
+                </div>
                 <div class="space-y-2 text-sm">
                   <p class="font-medium break-words">{previewFile.name}</p>
                   <p class="text-muted-foreground">

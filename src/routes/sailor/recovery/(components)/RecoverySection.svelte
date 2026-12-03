@@ -7,7 +7,7 @@
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import EditorEyebrow from 'sailorcms/components/sailor/editor/EditorEyebrow.svelte';
-  import FileWithControls from 'sailorcms/components/sailor/FileWithControls.svelte';
+  import FileTile from 'sailorcms/components/sailor/files/FileTile.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -126,15 +126,7 @@
     {#snippet cellRenderer(item: Item, column: { key: string })}
       {#if column.key === 'preview'}
         <div class="h-16 w-16 shrink-0 overflow-hidden">
-          <FileWithControls
-            src={item.mime_type?.startsWith('image/') ? (item.url ?? '') : ''}
-            alt={item.title}
-            filename={item.title}
-            mimeType={item.mime_type ?? ''}
-            aspectRatio="aspect-square"
-            controls={[]}
-            showFilename={false}
-          />
+          <FileTile file={{ ...item, deleted_at: null }} width={128} label={false} />
         </div>
       {:else if column.key === 'title'}
         <span class="font-medium">{item.title || item.id}</span>

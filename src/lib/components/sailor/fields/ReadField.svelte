@@ -2,6 +2,7 @@
   import { formatDetailedDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { m } from '$sailor/i18n';
+  import FileGallery from 'sailorcms/components/sailor/files/FileGallery.svelte';
 
   const {
     field,
@@ -82,7 +83,11 @@
       {/each}
     </div>
   {:else if field.type === 'file'}
-    {Array.isArray(value) ? `${value.length} file${value.length === 1 ? '' : 's'}` : '1 file'}
+    <FileGallery
+      ids={Array.isArray(value) ? value : [value]}
+      multiple={!!(field.items || field.file)?.multiple}
+      fileType={(field.items || field.file)?.fileType ?? 'all'}
+    />
   {:else if field.type === 'relation'}
     {Array.isArray(value) ? value.join(', ') : value}
   {:else if field.type === 'array'}
