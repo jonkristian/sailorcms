@@ -8,14 +8,12 @@
    */
   let {
     saveState = 'idle',
-    tall = false,
     compact = false,
     class: className = '',
     inner = 'px-6 md:px-10',
     children
   }: {
     saveState?: 'idle' | 'saving' | 'saved';
-    tall?: boolean;
     /** Less padding, and the waves only show while saving, for dense screens. */
     compact?: boolean;
     class?: string;
@@ -33,7 +31,7 @@
   <div
     class={[
       'waves pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden',
-      tall ? 'h-10' : compact ? 'h-4' : 'h-6'
+      compact ? 'h-4' : 'h-6'
     ]}
     aria-hidden="true"
   >
@@ -56,7 +54,7 @@
       />
     </svg>
   </div>
-  <div class={['relative', inner, tall ? 'pt-8 pb-12' : compact ? 'pt-3 pb-5' : 'pt-5 pb-8']}>
+  <div class={['relative', inner, compact ? 'pt-3 pb-5' : 'pt-5 pb-8']}>
     {@render children()}
   </div>
 </header>

@@ -111,7 +111,7 @@
 </svelte:head>
 
 <div class="container mx-auto px-6">
-  <Header title={greeting} tall>
+  <Header title={greeting}>
     {#snippet eyebrow()}
       <p class="text-muted-foreground text-sm first-letter:uppercase">
         {today}{#if dash.siteInfo.name}, {dash.siteInfo.name}{/if}

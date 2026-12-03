@@ -34,7 +34,6 @@
     expanded = false,
     submitting = false,
     contained = true,
-    tall = false,
     compact = false,
     eyebrow,
     meta,
@@ -58,7 +57,6 @@
     submitting?: boolean;
     /** Match a page wrapped in `container mx-auto px-6`; false for full-width pages. */
     contained?: boolean;
-    tall?: boolean;
     /** One slim row: the title, then the eyebrow beside it. For power editing. */
     compact?: boolean;
     /** Replaces the breadcrumb line above the title. */
@@ -168,7 +166,6 @@
   <!-- The negative margin lets the header span the full main area from inside a page container -->
   <WaveHeader
     saveState={submitting ? 'saving' : 'idle'}
-    {tall}
     {compact}
     class={compact ? 'mx-[calc(50%-50cqw)] mb-4' : 'mx-[calc(50%-50cqw)] mb-6'}
     inner={contained ? 'container mx-auto px-6' : 'px-6'}
