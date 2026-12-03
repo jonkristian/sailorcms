@@ -1188,5 +1188,11 @@
   "password_strength_strong": "Strong",
   "password_strength_very_strong": "Very strong",
   "global_unknown_type": "Unknown global type: {type}",
-  "prefill_notice": "New translation, filled in from {from}. Edit as needed; saving creates the {locale} version."
+  "prefill_notice": "New translation, filled in from {from}. Edit as needed; saving creates the {locale} version.",
+  "error_not_found_title": "This page isn’t here",
+  "error_not_found_text": "It may have been moved or deleted, or the address is mistyped.",
+  "error_failed_title": "This page couldn’t load",
+  "error_failed_text": "Something went wrong while loading it. Reloading usually fixes it.",
+  "error_reload": "Reload",
+  "error_reference": "Reference: {id}"
 }

@@ -6,12 +6,8 @@ export const handleError: HandleClientError = async ({ kind, error, event }) => 
 
   const errorId = crypto.randomUUID();
 
-  console.error('Client error:', {
-    errorId,
-    error: (error as Error)?.message,
-    url: event.url?.href,
-    timestamp: new Date().toISOString()
-  });
+  // The error itself as well, so the console shows its stack
+  console.error('Client error:', { errorId, url: event.url?.href }, error);
 
   return {
     message: 'Something went wrong. Please try again.',

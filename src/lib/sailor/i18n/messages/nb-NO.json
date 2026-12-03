@@ -1188,5 +1188,11 @@
   "password_strength_strong": "Sterkt",
   "password_strength_very_strong": "Svært sterkt",
   "global_unknown_type": "Ukjent globaltype: {type}",
-  "prefill_notice": "Ny oversettelse, fylt inn fra {from}. Endre det som trengs; lagring oppretter versjonen på {locale}."
+  "prefill_notice": "Ny oversettelse, fylt inn fra {from}. Endre det som trengs; lagring oppretter versjonen på {locale}.",
+  "error_not_found_title": "Denne siden finnes ikke",
+  "error_not_found_text": "Den kan være flyttet eller slettet, eller adressen er feilskrevet.",
+  "error_failed_title": "Siden kunne ikke lastes",
+  "error_failed_text": "Noe gikk galt under lasting. Last inn på nytt, så ordner det seg som regel.",
+  "error_reload": "Last inn på nytt",
+  "error_reference": "Referanse: {id}"
 }
