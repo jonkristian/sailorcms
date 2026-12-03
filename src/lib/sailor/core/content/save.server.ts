@@ -39,7 +39,7 @@ async function afterSave(saved: SavedEntity): Promise<void> {
         entityType: `${kind}:${slug}`,
         entityId,
         data: saved.data,
-        userId: user.id,
+        userId: user?.id ?? null,
         keep
       });
     } catch (error) {
@@ -55,12 +55,14 @@ async function afterSave(saved: SavedEntity): Promise<void> {
         item,
         slug,
         kind,
-        user: {
-          id: user.id,
-          email: user.email ?? '',
-          name: user.name ?? '',
-          role: user.role ?? ''
-        },
+        user: user
+          ? {
+              id: user.id,
+              email: user.email ?? '',
+              name: user.name ?? '',
+              role: user.role ?? ''
+            }
+          : null,
         locale: locale ?? undefined,
         log
       });

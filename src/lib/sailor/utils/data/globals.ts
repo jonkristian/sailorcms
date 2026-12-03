@@ -7,7 +7,6 @@ import { fieldConfigurations } from '$sailor/generated/fields';
 import type { GlobalTypes } from '$sailor/generated/types';
 import type { Pagination } from 'sailorcms/core/types';
 import { TagService } from 'sailorcms/core/services/tag.server';
-import { runTemplateHook } from 'sailorcms/core/hooks/template-hooks';
 import { generateUUID } from 'sailorcms/core/utils/common';
 import { globalDefinitions } from '$sailor/templates/globals';
 import { log } from 'sailorcms/core/utils/logger';
@@ -1312,14 +1311,16 @@ export async function globalTypeExists(globalType: string): Promise<boolean> {
 }
 
 export interface CreateGlobalItemOptions {
-  /** Slug of a repeatable global, e.g. `'submissions'`. */
+  /** Slug of a repeatable or relational global, e.g. `'submissions'`. */
   slug: string;
-  /** Column values for the new row. Required columns (per the generated schema) must be present. */
+  /** Field values for the new item, as the admin would save them. */
   data: Record<string, unknown>;
   /** User id stored as `author` + `last_modified_by`. Defaults to `null` (anonymous). */
   authorId?: string | null;
   /** Defaults to `'published'`. */
   status?: string;
+  /** For localized globals: the translation to create. Defaults to the default locale. */
+  locale?: string;
 }
 
 export interface CreateGlobalItemResult {
@@ -1327,28 +1328,21 @@ export interface CreateGlobalItemResult {
 }
 
 /**
- * Insert a single item into a repeatable global. Use this from public-facing
- * endpoints (contact form, newsletter signup, anything where a visitor writes
- * to a CMS-managed table) instead of reaching into `core/db` directly.
+ * Create one item in a repeatable or relational global. Use this from
+ * public-facing endpoints (contact form, newsletter signup, anything where a
+ * visitor writes to a CMS-managed table) instead of reaching into `core/db`
+ * directly.
  *
- * What this does beyond a raw `db.insert(...)`:
- *  - Validates `slug` against `globalDefinitions` and resolves the generated
- *    drizzle table, so a typo errors out here rather than as a cryptic Drizzle
- *    column mismatch.
- *  - Fills `id` (uuid), `status` (`'published'`), and `last_modified_by` /
- *    `author` defaults; `created_at` + `updated_at` come from the table's
- *    `$defaultFn`.
- *  - Calls `SearchIndexService.onSaveSafe('global', slug, id)` after insert so
- *    the row appears in the admin command palette (⌘K) immediately. Skipping
- *    this leaves the row out of the FTS index until the next `npx sailor
- *    search:reindex`.
+ * It saves the way the admin does: arrays, files, relations and tags are
+ * written along with the item, localized globals get a translation, the item
+ * is added to the search index and the template's `afterCreate` hook runs
+ * (with `ctx.user` null when anonymous). Throws when the save fails, for
+ * instance when a required field is missing or `data.id` is already taken.
  *
  * Does NOT enforce the global's `access.roles` — this helper is intended for
  * trusted server contexts that have already validated input (e.g. a
  * `+server.ts` route after CAPTCHA verification). Singleton globals
- * (`dataType: 'flat'`) and localized globals (`localized: true`) are not
- * supported — singletons upsert against a known id, and localized writes
- * need to land on `_locales` rows; both should go through the admin save path.
+ * (`dataType: 'flat'`) have one item already and aren't supported.
  *
  * @example
  * ```ts
@@ -1363,7 +1357,7 @@ export interface CreateGlobalItemResult {
 export async function createGlobalItem(
   opts: CreateGlobalItemOptions
 ): Promise<CreateGlobalItemResult> {
-  const { slug, data, authorId = null, status = 'published' } = opts;
+  const { slug, data, authorId = null, status = 'published', locale } = opts;
 
   const def = (globalDefinitions as Record<string, any>)[slug];
   if (!def) throw new Error(`Unknown global '${slug}'`);
@@ -1372,45 +1366,19 @@ export async function createGlobalItem(
       `createGlobalItem does not support singleton globals (slug='${slug}'); use the admin save path for these`
     );
   }
-  if (isLocalizedGlobal(slug)) {
-    throw new Error(
-      `createGlobalItem does not support localized globals (slug='${slug}'); the public-endpoint shape doesn't carry a locale or write to _locales rows`
-    );
-  }
 
-  const table = (schema as Record<string, any>)[`global_${slug}`];
-  if (!table) throw new Error(`Generated table 'global_${slug}' not found`);
-
-  const id = (data.id as string) || generateUUID();
-  const insertData: Record<string, any> = {
-    status,
-    author: authorId,
-    last_modified_by: authorId,
-    ...data,
-    id
-  };
-
-  await db.insert(table).values(insertData);
-  // Lazy: the search index reads globals through this module, so a static
-  // import would make the two modules a cycle.
-  const { SearchIndexService } = await import('sailorcms/core/services/search-index.server');
-  await SearchIndexService.onSaveSafe('global', slug, id);
-
-  // Fire the template's `afterCreate` hook for the public-endpoint case
-  // (form submissions, signup feeds). `ctx.user` is null — we don't have a
-  // session here; the consumer can derive from `ctx.item.author` if they
-  // need the id. The hook runner traps + logs; failures never propagate
-  // back into the caller's response.
-  if (def.hooks?.afterCreate) {
-    const [savedRow] = await db.select().from(table).where(eq(table.id, id)).limit(1);
-    await runTemplateHook('afterCreate', def.hooks, {
-      item: savedRow ?? insertData,
-      slug,
-      kind: 'global',
-      user: null,
-      log
-    });
-  }
-
-  return { id };
+  // Lazy: the search index reads globals through this module, and the save
+  // module reaches the search index, so a static import would be a cycle.
+  const { saveEntity } = await import('sailorcms/core/content/save.server');
+  const result = await saveEntity({
+    kind: 'global',
+    slug,
+    id: typeof data.id === 'string' && data.id ? data.id : generateUUID(),
+    data: { status, ...data },
+    locale,
+    user: authorId ? { id: authorId } : null,
+    allow: { create: true, update: false }
+  });
+  if (!result.success) throw new Error(result.error);
+  return { id: result.itemId };
 }

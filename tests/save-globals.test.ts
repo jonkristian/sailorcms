@@ -391,6 +391,15 @@ describe('failures', () => {
     expect(locked).toMatchObject({ success: false, error: expect.stringMatching(/update/) });
   });
 
+  it('saves anonymously, leaving author and last_modified_by empty', async () => {
+    const result = await save.saveEntity(
+      global('topics', { id: 't1', user: null, data: { title: 'Form', status: 'published' } })
+    );
+    expect(result.success).toBe(true);
+    const [row] = await db.select().from(schema.global_topics);
+    expect(row).toMatchObject({ author: null, last_modified_by: null });
+  });
+
   it('names an unknown global', async () => {
     expect(await save.saveEntity(global('nope', {}))).toMatchObject({
       success: false,

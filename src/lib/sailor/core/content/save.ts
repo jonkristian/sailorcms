@@ -47,7 +47,8 @@ export interface SaveInput {
   data: Record<string, unknown>;
   /** The translation to write, for localized entities. Defaults to the default locale. */
   locale?: string | null;
-  user: SaveUser;
+  /** Who is saving; null for anonymous writes such as a public form. Checking access is the caller's job. */
+  user: SaveUser | null;
   /** What the user may do. Both default to true (CLI and imports). */
   allow?: { create: boolean; update: boolean };
 }
@@ -70,7 +71,7 @@ export interface SavedEntity {
   locale: string | null;
   created: boolean;
   data: Record<string, unknown>;
-  user: SaveUser;
+  user: SaveUser | null;
 }
 
 /** A many-to-many as `generated/relations.ts` lists it. */
@@ -141,7 +142,6 @@ export function createSaveModule(deps: SaveDeps) {
     const { kind, slug, user } = input;
     const data = input.data ?? {};
     const allow = input.allow ?? { create: true, update: true };
-    if (!user?.id) throw new SaveError('Unauthorized');
     if (kind === 'block') return writeStandaloneBlock(tx, input);
 
     const definition = definitionOf(kind, slug);
@@ -443,7 +443,7 @@ export function createSaveModule(deps: SaveDeps) {
     blocks: Loose[],
     groupIds: Map<string, string>,
     now: Date,
-    user: SaveUser
+    user: SaveUser | null
   ): Promise<void> {
     const types = deps.definitions.blocks ?? {};
     const submitted = blocks.filter(
@@ -502,7 +502,7 @@ export function createSaveModule(deps: SaveDeps) {
     place: Record<string, unknown> | null,
     exists: boolean,
     now: Date,
-    user: SaveUser
+    user: SaveUser | null
   ): Promise<void> {
     const fields: Record<string, FieldConfig> = definitionOf('block', type).fields ?? {};
     const t = table(mainTable('block', type));
@@ -611,10 +611,10 @@ export function createSaveModule(deps: SaveDeps) {
     return Object.fromEntries(Object.entries(values).filter(([key]) => hasColumn(t, key)));
   }
 
-  function stamp(t: Loose, now: Date, user: SaveUser): Record<string, unknown> {
+  function stamp(t: Loose, now: Date, user: SaveUser | null): Record<string, unknown> {
     return {
       ...(hasColumn(t, 'updated_at') ? { updated_at: now } : {}),
-      ...(hasColumn(t, 'last_modified_by') ? { last_modified_by: user.id } : {})
+      ...(hasColumn(t, 'last_modified_by') ? { last_modified_by: user?.id ?? null } : {})
     };
   }
 
@@ -622,7 +622,7 @@ export function createSaveModule(deps: SaveDeps) {
   function defaults(
     fields: Record<string, FieldConfig>,
     t: Loose,
-    user: SaveUser,
+    user: SaveUser | null,
     given: Record<string, unknown>
   ): Record<string, unknown> {
     const out: Record<string, unknown> = {};
@@ -632,7 +632,7 @@ export function createSaveModule(deps: SaveDeps) {
         out[name] = normalizeInput(field, field.default);
       }
     }
-    if (hasColumn(t, 'author') && !given.author) out.author = user.id;
+    if (hasColumn(t, 'author') && !given.author) out.author = user?.id ?? null;
     return out;
   }
 
