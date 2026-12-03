@@ -19,6 +19,28 @@ export const globalDefinitions = {
             url: { type: 'string', label: 'URL' }
           }
         }
+      },
+      footerColumns: {
+        type: 'array',
+        label: 'Footer columns',
+        items: {
+          type: 'object',
+          properties: {
+            heading: { type: 'string', label: 'Heading' },
+            icon: { type: 'file', label: 'Icon', items: { fileType: 'image' } },
+            links: {
+              type: 'array',
+              label: 'Links',
+              items: {
+                type: 'object',
+                properties: {
+                  label: { type: 'string', label: 'Label' },
+                  url: { type: 'string', label: 'URL' }
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

@@ -307,6 +307,7 @@
   isOpen={isModalOpen}
   {isNewItem}
   {editingItem}
+  locale={locale ?? undefined}
   onClose={closeModal}
   onFormDataChange={handleFormDataChange}
 />

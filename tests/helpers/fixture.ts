@@ -4,8 +4,9 @@ import { sql } from 'drizzle-orm';
 import { generateSQLiteDrizzleJson, generateSQLiteMigration } from 'drizzle-kit/api';
 import * as schema from '../fixtures/project/src/lib/sailor/generated/schema';
 import { fieldConfigurations } from '../fixtures/project/src/lib/sailor/generated/fields';
+import { forwardRelations } from '../fixtures/project/src/lib/sailor/generated/relations';
 
-export { schema, fieldConfigurations };
+export { schema, fieldConfigurations, forwardRelations };
 
 let ddl: string[] | null = null;
 

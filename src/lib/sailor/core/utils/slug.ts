@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { findUniqueSlug } from './unique-slug';
 import { db } from 'sailorcms/core/db/index.server';
 
 type SlugTable = { id: any; slug: any; [key: string]: any };
@@ -29,31 +29,5 @@ export async function ensureUniqueSlug({
   locale?: string;
   localeColumn?: string;
 }): Promise<string> {
-  if (!slug || !table?.slug) return slug;
-
-  const exec = tx ?? db;
-  let candidate = slug;
-  let counter = 2;
-  const scopedToLocale = !!(locale && localeColumn && table[localeColumn]);
-
-  while (counter < 1000) {
-    const conditions = scopedToLocale
-      ? and(eq(table.slug, candidate), eq(table[localeColumn!], locale!))
-      : eq(table.slug, candidate);
-
-    const existing = await exec
-      .select({ id: table.id })
-      .from(table as any)
-      .where(conditions)
-      .limit(1);
-
-    if (existing.length === 0 || (excludeId && existing[0].id === excludeId)) {
-      return candidate;
-    }
-
-    candidate = `${slug}-${counter}`;
-    counter++;
-  }
-
-  return candidate;
+  return findUniqueSlug(tx ?? db, { table, slug, excludeId, locale, localeColumn });
 }

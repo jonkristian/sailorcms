@@ -14,7 +14,7 @@
   import { FoldState, parentIds } from 'sailorcms/components/sailor/fold-state.svelte';
   import { untrack } from 'svelte';
   import { generateUUID } from 'sailorcms/core/utils/common';
-  import { deleteGlobalItem, reorderGlobalItems, updateFlatGlobal } from '../data.remote.js';
+  import { deleteGlobalItem, reorderGlobalItems, saveGlobal } from '../data.remote.js';
   import OverlayLoader from 'sailorcms/components/sailor/OverlayLoader.svelte';
 
   const { data }: { data: PageData } = $props();
@@ -195,7 +195,12 @@
         back={{ label: m.nav_globals(), href: '/sailor/globals' }}
         locale={data}
         readonly={!!data.global.options?.readonly || !data.permissions.globals.update}
-        save={(values) => updateFlatGlobal({ globalSlug: data.global.slug, data: values })}
+        save={(values) =>
+          saveGlobal({
+            globalSlug: data.global.slug,
+            data: values,
+            locale: data.currentLocale ?? undefined
+          })}
       />
     {:else}
       <div class="container mx-auto px-6">

@@ -2,6 +2,7 @@ import { db } from '../db/index.server';
 import { tags, taggables } from '$sailor/generated/schema';
 import { eq, and, like, desc, sql, inArray, count } from 'drizzle-orm';
 import { slugify } from '../utils/common';
+import { replaceTags, toTagNames } from '../content/tag-writes';
 
 export interface Tag {
   id: string;
@@ -36,16 +37,7 @@ export class TagService {
    * for the unwrap that the collection + global save paths all need.
    */
   static toTagNames(raw: unknown): string[] {
-    if (!Array.isArray(raw)) return [];
-    return raw
-      .map((t: any) =>
-        typeof t === 'object' && t !== null
-          ? t.name || t.value || undefined
-          : typeof t === 'string'
-            ? t
-            : undefined
-      )
-      .filter(Boolean) as string[];
+    return toTagNames(raw);
   }
 
   /**
@@ -268,28 +260,7 @@ export class TagService {
     taggableId: string,
     tagNames: string[]
   ): Promise<void> {
-    // Always remove existing tags for this entity first
-    await db
-      .delete(taggables)
-      .where(and(eq(taggables.taggable_type, taggableType), eq(taggables.taggable_id, taggableId)));
-
-    // If no new tags, we're done (existing tags have been cleared)
-    if (tagNames.length === 0) return;
-
-    // Find or create all tags
-    const tagPromises = tagNames.map((name) => this.findOrCreateTag(name));
-    const tagEntities = await Promise.all(tagPromises);
-
-    // Add new tag relationships
-    if (tagEntities.length > 0) {
-      await db.insert(taggables).values(
-        tagEntities.map((tag) => ({
-          tag_id: tag.id,
-          taggable_type: taggableType,
-          taggable_id: taggableId
-        }))
-      );
-    }
+    await replaceTags(db, { tags, taggables }, taggableType, taggableId, tagNames);
   }
 
   /**

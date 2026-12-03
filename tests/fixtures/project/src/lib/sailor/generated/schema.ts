@@ -384,6 +384,33 @@ export const global_site_social_links = sqliteTable('global_site_social_links', 
   url: text('url'),
   parent_id: text('parent_id')
 });
+export const global_site_footer_columns = sqliteTable('global_site_footer_columns', {
+  id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+  global_id: text('global_id').notNull(),
+  sort: integer('sort').notNull().default(0),
+  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  heading: text('heading'),
+  parent_id: text('parent_id')
+});
+export const global_site_footer_columns_icon = sqliteTable('global_site_footer_columns_icon', {
+  id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+  parent_id: text('parent_id'),
+  parent_type: text('parent_type').notNull(),
+  file_id: text('file_id').notNull(),
+  sort: integer('sort').notNull().default(0),
+  alt_override: text('alt_override'),
+  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
+});
+export const global_site_footer_columns_links = sqliteTable('global_site_footer_columns_links', {
+  id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+  parent_id: text('parent_id'),
+  sort: integer('sort').notNull().default(0),
+  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+  label: text('label'),
+  url: text('url')
+});
 export const global_topics = sqliteTable('global_topics', {
   id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
@@ -699,6 +726,18 @@ export const global_site_social_linksRelations = relations(global_site_social_li
     references: [global_site.id]
   })
 }));
+export const global_site_footer_columnsRelations = relations(global_site_footer_columns, ({ one }) => ({
+  global_id: one(global_site, {
+    fields: [global_site_footer_columns.global_id],
+    references: [global_site.id]
+  })
+}));
+export const global_site_footer_columns_linksRelations = relations(global_site_footer_columns_links, ({ one }) => ({
+  parent_id: one(global_site_footer_columns, {
+    fields: [global_site_footer_columns_links.parent_id],
+    references: [global_site_footer_columns.id]
+  })
+}));
 export const global_topicsRelations = relations(global_topics, ({ one, many }) => ({
   parent_id: one(global_topics, {
     fields: [global_topics.parent_id],
@@ -775,6 +814,16 @@ export const global_site_logoRelations = relations(global_site_logo, ({ one }) =
   }),
   file: one(files, {
     fields: [global_site_logo.file_id],
+    references: [files.id]
+  })
+}));
+export const global_site_footer_columns_iconRelations = relations(global_site_footer_columns_icon, ({ one }) => ({
+  parent: one(global_site_footer_columns, {
+    fields: [global_site_footer_columns_icon.parent_id],
+    references: [global_site_footer_columns.id]
+  }),
+  file: one(files, {
+    fields: [global_site_footer_columns_icon.file_id],
     references: [files.id]
   })
 }));

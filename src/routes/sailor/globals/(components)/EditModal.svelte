@@ -11,11 +11,7 @@
   import { toast, toastResult } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
   import { refreshAll } from '$app/navigation';
-  import {
-    updateFlatGlobal,
-    updateRepeatableGlobal,
-    updateRelationalGlobal
-  } from '../data.remote.js';
+  import { saveGlobal } from '../data.remote.js';
 
   const {
     global,
@@ -23,6 +19,7 @@
     isOpen,
     isNewItem,
     editingItem,
+    locale,
     onClose,
     onFormDataChange
   }: {
@@ -31,6 +28,7 @@
     isOpen: boolean;
     isNewItem: boolean;
     editingItem: any;
+    locale?: string;
     onClose: () => void;
     onFormDataChange?: (key: string, value: any) => void;
   } = $props();
@@ -43,32 +41,12 @@
     saving = true;
 
     try {
-      let result;
-
-      switch (global.dataType) {
-        case 'flat':
-          result = await updateFlatGlobal({
-            globalSlug: global.slug,
-            data: formData
-          });
-          break;
-        case 'repeatable':
-          result = await updateRepeatableGlobal({
-            globalSlug: global.slug,
-            itemId: isNewItem ? editingItem.id : editingItem.id,
-            data: formData
-          });
-          break;
-        case 'relational':
-          result = await updateRelationalGlobal({
-            globalSlug: global.slug,
-            itemId: isNewItem ? editingItem.id : editingItem.id,
-            data: formData
-          });
-          break;
-        default:
-          throw new Error('Unknown data type');
-      }
+      const result = await saveGlobal({
+        globalSlug: global.slug,
+        itemId: editingItem?.id,
+        data: formData,
+        locale
+      });
 
       if (
         toastResult(

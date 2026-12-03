@@ -1,10 +1,8 @@
 // SvelteKit remote functions for global management.
 //
-// `updateFlatGlobal` and `updateRepeatableGlobal` are thin wrappers around
-// the `saveGlobalItem` persister — all save logic (categorize formData,
-// transactional upsert with localized/non-localized routing, arrays, files,
-// tags, search reindex) lives there. The other commands here (tags, status,
-// delete, reorder, bulkUpdate, restore) remain inline.
+// `saveGlobal` and `saveGlobals` hand every save to the save module
+// (`core/content/save.server.ts`). The other commands here (tags, status,
+// delete, reorder, restore) remain inline.
 //
 // Tag and status commands accept an optional `locale` so they can target the
 // right `_locales` row on localized globals — see `resolveLocaleScope` below.
@@ -16,56 +14,11 @@ import { db } from 'sailorcms/core/db/index.server';
 import { eq, sql, and } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
-import { getCurrentTimestamp, getCurrentTimestampSeconds } from 'sailorcms/core/utils/date';
-import { generateUUID, normalizeRelationId, slugify } from 'sailorcms/core/utils/common';
-import { ensureUniqueSlug } from 'sailorcms/core/utils/slug';
-import { toSnakeCase, childTableName } from 'sailorcms/core/utils/string';
+import { getCurrentTimestampSeconds } from 'sailorcms/core/utils/date';
 import { log } from 'sailorcms/core/utils/logger';
 import { SearchIndexService } from 'sailorcms/core/services/search-index.server';
-import {
-  syncArrayRowFiles,
-  clearArrayRowFiles
-} from 'sailorcms/core/data/persisters/array-row-files.server';
-import { saveGlobalItem } from 'sailorcms/core/data/persisters/global-item.server';
-import { persistReverseRelations } from 'sailorcms/core/data/persisters/reverse-relations.server';
-import { replaceOwnerEdges } from 'sailorcms/core/data/persisters/owner-edges.server';
 import { getContentSettings } from 'sailorcms/utils/data/collections';
-import { fieldsOf } from 'sailorcms/core/content/definitions';
-
-/**
- * Persist a global's non-scalar relation data inside a transaction: top-level
- * file fields (relation tables, via syncArrayRowFiles) + many-to-many fields
- * (junction tables, FK `global_id`, declared `through` honored). Shared by the
- * relational single-item save path. Tags are handled post-tx by the caller.
- */
-async function persistGlobalRelations(
-  tx: any,
-  globalSlug: string,
-  itemId: string,
-  globalFields: Record<string, any>,
-  data: Record<string, any>
-): Promise<void> {
-  await syncArrayRowFiles(tx, `global_${globalSlug}`, itemId, globalFields, data, 'global');
-
-  // Reverse fields — edits from the side that does not own the relation.
-  // Reconciled by target, so an owner's other edges are untouched.
-  await persistReverseRelations(tx, globalFields, itemId, data);
-
-  for (const [key, def] of Object.entries(globalFields)) {
-    const fd = def as any;
-    if (fd?.type !== 'relation' || fd?.relation?.type !== 'many-to-many') continue;
-    const junctionTableName = fd.relation?.through || childTableName(`junction_${globalSlug}`, key);
-    if (!(schema as any)[junctionTableName]) continue;
-    const raw = (data as any)[key];
-    await replaceOwnerEdges(
-      tx,
-      junctionTableName,
-      'global_id',
-      itemId,
-      Array.isArray(raw) ? raw : []
-    );
-  }
-}
+import { saveEntity, saveMany } from 'sailorcms/core/content/save.server';
 
 /**
  * For the tag/status commands below — given a global slug + main row id, look
@@ -510,384 +463,45 @@ export const reorderGlobalItems = command(
   }
 );
 
+type SaveRequest = {
+  globalSlug: string;
+  /** The item id. Flat globals ignore it; a new item sends the id it made. */
+  itemId?: string;
+  data: Record<string, unknown>;
+  /** For localized globals: the translation to write. Defaults to the default locale. */
+  locale?: string;
+};
+
+async function saver() {
+  const { locals } = getRequestEvent();
+  const [create, update] = await Promise.all([can('create', 'content'), can('update', 'content')]);
+  return { user: locals.user, allow: { create, update } };
+}
+
 /**
- * Update flat/singleton global data
+ * Save a global item, any data type: create or update, with its arrays,
+ * files, relations and tags. Fields left out of `data` are not touched.
  */
-export const updateFlatGlobal = command(
+export const saveGlobal = command(
   'unchecked',
-  async ({ globalSlug, data }: { globalSlug: string; data: Record<string, any> }) => {
-    const { locals } = getRequestEvent();
-    const [canCreate, canUpdate] = await Promise.all([
-      locals.security.hasPermission('create', 'content'),
-      locals.security.hasPermission('update', 'content')
-    ]);
-    return await saveGlobalItem({
-      globalSlug,
+  async ({ globalSlug, itemId, data, locale }: SaveRequest) => {
+    const { user, allow } = await saver();
+    if (!user?.id) return { success: false as const, error: 'Unauthorized' };
+    if (!allow.create && !allow.update) return { success: false as const, error: 'Forbidden' };
+    return await saveEntity({
+      kind: 'global',
+      slug: globalSlug,
+      id: itemId,
       data,
-      user: locals.user ?? null,
-      canCreate,
-      canUpdate
+      locale,
+      user,
+      allow
     });
   }
 );
 
-/**
- * Update repeatable global data
- */
-export const updateRepeatableGlobal = command(
-  'unchecked',
-  async ({
-    globalSlug,
-    itemId,
-    data
-  }: {
-    globalSlug: string;
-    itemId?: string;
-    data: Record<string, any>;
-  }) => {
-    const { locals } = getRequestEvent();
-    const [canCreate, canUpdate] = await Promise.all([
-      locals.security.hasPermission('create', 'content'),
-      locals.security.hasPermission('update', 'content')
-    ]);
-    return await saveGlobalItem({
-      globalSlug,
-      itemId,
-      data,
-      user: locals.user ?? null,
-      canCreate,
-      canUpdate
-    });
-  }
-);
-
-/**
- * Update relational global data
- */
-export const updateRelationalGlobal = command(
-  'unchecked',
-  async ({
-    globalSlug,
-    itemId,
-    data
-  }: {
-    globalSlug: string;
-    itemId?: string;
-    data: Record<string, any>;
-  }) => {
-    const { locals } = getRequestEvent();
-
-    if (!locals.user?.id) {
-      return { success: false, error: 'Unauthorized' };
-    }
-
-    if (!globalSlug || !data) {
-      return { success: false, error: 'Global slug and data are required' };
-    }
-
-    // Check if user can update globals
-    const canUpdate = await locals.security.hasPermission('update', 'content');
-
-    if (!canUpdate) {
-      return {
-        success: false,
-        error: 'You do not have permission to update content'
-      };
-    }
-
-    try {
-      // Get global definition from database
-      const globalTypeRow = await db.query.globalTypes.findFirst({
-        where: eq(schema.globalTypes.slug, globalSlug)
-      });
-
-      if (!globalTypeRow || globalTypeRow.data_type !== 'relational') {
-        return { success: false, error: 'Invalid global type' };
-      }
-
-      const globalFields = fieldsOf('global', globalSlug);
-
-      // Separate array fields from regular fields
-      const arrayFields: Record<string, any[]> = {};
-      const regularFields: Record<string, any> = {};
-
-      Object.entries(data).forEach(([key, value]) => {
-        const fieldDef = globalFields[key];
-        if (!fieldDef) return; // only persist fields that exist in schema
-
-        if (fieldDef.type === 'array') {
-          // Parse array data
-          try {
-            arrayFields[key] = Array.isArray(value)
-              ? value
-              : typeof value === 'string'
-                ? JSON.parse(value)
-                : [value];
-          } catch (error) {
-            log.warn(`Failed to parse array field ${key}`, { value, error });
-            arrayFields[key] = [];
-          }
-        } else if (
-          fieldDef.type === 'file' ||
-          fieldDef.type === 'tags' ||
-          fieldDef.type === 'reverse' ||
-          (fieldDef.type === 'relation' && fieldDef.relation?.type === 'many-to-many')
-        ) {
-          // Not scalar columns: file fields live in `global_<slug>_<field>`
-          // relation tables (written after upsert via syncArrayRowFiles); tags
-          // and many-to-many relations live in their own join tables. Skipping
-          // them here keeps them out of the scalar UPDATE/INSERT that would
-          // otherwise crash with "no such column".
-        } else {
-          regularFields[key] = value;
-        }
-      });
-
-      if (regularFields.slug) regularFields.slug = slugify(String(regularFields.slug));
-
-      // For relational globals, we need an item ID (from parameter or create new)
-      const finalItemId = itemId || generateUUID();
-
-      const globalTable = schema[`global_${globalSlug}` as keyof typeof schema];
-
-      await db.transaction(async (tx: any) => {
-        // Check if item exists
-        const existing = await tx.run(
-          sql`SELECT * FROM ${sql.identifier(`global_${globalSlug}`)} WHERE id = ${finalItemId} LIMIT 1`
-        );
-
-        if (regularFields.slug && globalTable) {
-          regularFields.slug = await ensureUniqueSlug({
-            table: globalTable as any,
-            slug: regularFields.slug,
-            excludeId: finalItemId,
-            tx
-          });
-        }
-
-        if (existing.rows.length > 0) {
-          // Update existing item
-          const updateFields = Object.keys(regularFields).filter(
-            (key) => !['id', 'created_at', 'updated_at', 'sort'].includes(key)
-          );
-
-          if (updateFields.length > 0) {
-            const updateSetters = updateFields.map((key) => {
-              let value = regularFields[key];
-
-              // Handle relation fields
-              if (key.endsWith('_id') && Array.isArray(value) && value.length > 0) {
-                value = value[0].id || value[0] || null;
-              } else if (key.endsWith('_id') && typeof value === 'object' && value !== null) {
-                value = value.id || null;
-              }
-
-              return sql`${sql.identifier(key)} = ${value}`;
-            });
-            updateSetters.push(sql`updated_at = ${getCurrentTimestampSeconds()}`);
-            updateSetters.push(sql`last_modified_by = ${locals.user!.id}`);
-
-            await tx.run(
-              sql`UPDATE ${sql.identifier(`global_${globalSlug}`)}
-                  SET ${sql.join(updateSetters, sql`, `)}
-                  WHERE id = ${finalItemId}`
-            );
-          }
-        } else {
-          // Create new item with core fields
-          const insertFields = Object.keys(regularFields).filter(
-            // Exclude system-managed fields to avoid duplicate columns in INSERT
-            (key) =>
-              !['id', 'created_at', 'updated_at', 'sort', 'author', 'last_modified_by'].includes(
-                key
-              )
-          );
-          const insertValues = insertFields.map((key) => {
-            let value = regularFields[key];
-
-            // Handle relation fields
-            if (key.endsWith('_id') && Array.isArray(value) && value.length > 0) {
-              value = value[0].id || value[0] || null;
-            } else if (key.endsWith('_id') && typeof value === 'object' && value !== null) {
-              value = value.id || null;
-            }
-
-            return value;
-          });
-
-          // Respect provided author if present; otherwise default to current user
-          let authorValue: any = regularFields.author;
-          if (Array.isArray(authorValue) && authorValue.length > 0) {
-            authorValue = authorValue[0].id || authorValue[0] || locals.user!.id;
-          } else if (typeof authorValue === 'object' && authorValue !== null) {
-            authorValue = authorValue.id || locals.user!.id;
-          }
-          if (!authorValue) authorValue = locals.user!.id;
-
-          await tx.run(
-            sql`INSERT INTO ${sql.identifier(`global_${globalSlug}`)}
-                (id, sort, author, last_modified_by, created_at, updated_at${
-                  insertFields.length > 0
-                    ? sql`, ${sql.join(
-                        insertFields.map((f) => sql.identifier(f)),
-                        sql`, `
-                      )}`
-                    : sql``
-                })
-                VALUES (${finalItemId}, 0, ${authorValue}, ${locals.user!.id}, ${getCurrentTimestampSeconds()}, ${getCurrentTimestampSeconds()}${
-                  insertValues.length > 0
-                    ? sql`, ${sql.join(
-                        insertValues.map((v) => sql`${v}`),
-                        sql`, `
-                      )}`
-                    : sql``
-                })`
-          );
-        }
-
-        // Handle complex array relationships for relational globals
-        for (const [fieldName, arrayItems] of Object.entries(arrayFields)) {
-          const fieldDef = globalFields[fieldName];
-          if (fieldDef?.type !== 'array' || !fieldDef?.items?.properties) continue;
-
-          // Convert camelCase field name to snake_case for table name
-          const snakeCaseFieldName = toSnakeCase(fieldName);
-          const relationTableName = `global_${globalSlug}_${snakeCaseFieldName}`;
-          const relationTable = schema[relationTableName as keyof typeof schema];
-
-          if (!relationTable) continue;
-
-          // Get existing items from database
-          const existingItems = await tx
-            .select()
-            .from(relationTable)
-            .where(eq((relationTable as any).global_id, finalItemId));
-
-          // Create maps for efficient lookup
-          const existingItemsMap = new Map(existingItems.map((item: any) => [item.id, item]));
-          const newItemsMap = new Map(arrayItems.map((item: any) => [item.id, item]));
-
-          // Find items to delete (exist in DB but not in new array)
-          const itemsToDelete = existingItems.filter((item: any) => !newItemsMap.has(item.id));
-
-          // Delete removed items + their nested file relation rows
-          for (const item of itemsToDelete) {
-            await clearArrayRowFiles(
-              tx,
-              relationTableName,
-              (item as any).id,
-              fieldDef.items.properties
-            );
-            await tx.delete(relationTable).where(eq((relationTable as any).id, item.id));
-          }
-
-          // Update or insert items with full relational support
-          for (let i = 0; i < arrayItems.length; i++) {
-            const item = arrayItems[i];
-            const existingItem = existingItemsMap.get(item.id);
-            const arrayItemId = item.id || generateUUID();
-
-            if (existingItem) {
-              // Update existing item with new sort order and any changed data
-              const updateData: Record<string, any> = {
-                sort: item.sort !== undefined ? item.sort : i,
-                updated_at: getCurrentTimestamp()
-              };
-
-              // Add field properties that might have changed (skip file types — handled separately)
-              Object.entries(fieldDef.items.properties).forEach(([propKey, propDef]) => {
-                if ((propDef as any).type === 'file') return;
-                updateData[propKey] = item[propKey] || null;
-              });
-
-              // Add parent_id for nestable arrays only if defined in schema.
-              // Coerce self-references to null — a row pointing at itself becomes
-              // unreachable from the tree builder.
-              if (fieldDef.nestable && fieldDef.items?.properties?.parent_id !== undefined) {
-                updateData.parent_id =
-                  item.parent_id && item.parent_id !== item.id ? item.parent_id : null;
-              }
-
-              await tx
-                .update(relationTable)
-                .set(updateData)
-                .where(eq((relationTable as any).id, item.id));
-            } else {
-              // Insert new item
-              const insertData: Record<string, any> = {
-                id: arrayItemId,
-                global_id: finalItemId,
-                sort: item.sort !== undefined ? item.sort : i,
-                created_at: getCurrentTimestamp(),
-                updated_at: getCurrentTimestamp()
-              };
-
-              // Add field properties (skip file types — handled separately)
-              Object.entries(fieldDef.items.properties).forEach(([propKey, propDef]) => {
-                if ((propDef as any).type === 'file') return;
-                insertData[propKey] = item[propKey] || null;
-              });
-
-              // Add parent_id for nestable arrays only if defined in schema.
-              // Coerce self-references to null — a row pointing at itself becomes
-              // unreachable from the tree builder.
-              if (fieldDef.nestable && fieldDef.items?.properties?.parent_id !== undefined) {
-                insertData.parent_id =
-                  item.parent_id && item.parent_id !== insertData.id ? item.parent_id : null;
-              }
-
-              await tx.insert(relationTable).values(insertData);
-            }
-
-            await syncArrayRowFiles(
-              tx,
-              relationTableName,
-              arrayItemId,
-              fieldDef.items.properties,
-              item,
-              'global'
-            );
-          }
-        }
-
-        // Non-scalar relation data (top-level files + many-to-many junctions).
-        await persistGlobalRelations(tx, globalSlug, finalItemId, globalFields, data);
-      });
-
-      // Tags fields are excluded from the scalar write (they live in the
-      // polymorphic `taggables` table). Persist each `type: 'tags'` field here —
-      // before reindex so tag terms are included. Done outside the tx to avoid
-      // holding a write lock across the tag service.
-      for (const [key, def] of Object.entries(globalFields)) {
-        if ((def as any)?.type !== 'tags') continue;
-        const raw = (data as any)[key];
-        if (raw === undefined) continue;
-        const tagNames = TagService.toTagNames(raw);
-        try {
-          await TagService.tagEntity(`global_${globalSlug}`, finalItemId, tagNames);
-        } catch (err) {
-          log.error(
-            `Failed to save tags for global '${globalSlug}' field '${key}'`,
-            {},
-            err as Error
-          );
-        }
-      }
-
-      await SearchIndexService.onSaveSafe('global', globalSlug, finalItemId);
-
-      return { success: true, itemId: finalItemId };
-    } catch (error) {
-      log.error('Error updating relational global', {}, error as Error);
-      return { success: false, error: 'Failed to update global' };
-    }
-  }
-);
-
-/**
- * Bulk update multiple global items
- */
-export const bulkUpdateGlobalItems = command(
+/** Save several items of one global together: all of them, or none. */
+export const saveGlobals = command(
   'unchecked',
   async ({
     globalSlug,
@@ -895,62 +509,27 @@ export const bulkUpdateGlobalItems = command(
     locale
   }: {
     globalSlug: string;
-    items: Array<{ id: string; tags?: any[]; [key: string]: any }>;
-    /** For localized globals — defaults to `content.i18n.default`. */
+    /** Each item's values, with its id. */
+    items: Array<Record<string, unknown> & { id: string }>;
     locale?: string;
   }) => {
-    const { locals } = getRequestEvent();
-
-    if (!locals.user?.id) {
-      return { success: false, error: 'Unauthorized' };
+    const { user, allow } = await saver();
+    if (!user?.id) return { success: false as const, error: 'Unauthorized' };
+    if (!allow.create && !allow.update) return { success: false as const, error: 'Forbidden' };
+    if (!globalSlug || !Array.isArray(items)) {
+      return { success: false as const, error: 'Global slug and items are required' };
     }
-
-    if (!globalSlug || !Array.isArray(items) || items.length === 0) {
-      return { success: false, error: 'Global slug and items array are required' };
-    }
-
-    const [canCreate, canUpdate] = await Promise.all([
-      locals.security.hasPermission('create', 'content'),
-      locals.security.hasPermission('update', 'content')
-    ]);
-    if (!canUpdate) {
-      return { success: false, error: 'You do not have permission to update content' };
-    }
-
-    try {
-      const globalTypeRow = await db.query.globalTypes.findFirst({
-        where: eq(schema.globalTypes.slug, globalSlug)
-      });
-
-      if (!globalTypeRow || globalTypeRow.data_type !== 'repeatable') {
-        return { success: false, error: 'Invalid global type' };
-      }
-
-      let errored: string | null = null;
-      for (const rawItem of items) {
-        const { id: rawId, ...rest } = rawItem;
-        // `temp-…` ids are client-side placeholders for unsaved items
-        const id = !rawId || String(rawId).startsWith('temp-') ? generateUUID() : rawId;
-        const result = await saveGlobalItem({
-          globalSlug,
-          itemId: id,
-          data: rest,
-          user: locals.user,
-          canCreate,
-          canUpdate,
-          locale
-        });
-        if (!result.success && !errored) {
-          errored = result.error ?? 'Failed to update item';
-        }
-      }
-      if (errored) return { success: false, error: errored };
-
-      return { success: true };
-    } catch (error) {
-      log.error('Error bulk updating global items', {}, error as Error);
-      return { success: false, error: 'Failed to update items' };
-    }
+    return await saveMany(
+      items.map((item) => ({
+        kind: 'global' as const,
+        slug: globalSlug,
+        id: item.id,
+        data: item,
+        locale,
+        user,
+        allow
+      }))
+    );
   }
 );
 

@@ -15,7 +15,7 @@
   import { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
   import {
-    bulkUpdateGlobalItems,
+    saveGlobals,
     deleteGlobalItem,
     reorderGlobalItems,
     updateGlobalItemStatus
@@ -296,10 +296,10 @@
       const itemsToSave = localItems.flatMap((item, index) => {
         if (!pending.has(item.id)) return [];
         const { name, ...row } = item;
-        return [{ ...row, sort: index, updated_at: getCurrentTimestamp() }];
+        return [{ ...row, sort: index }];
       });
 
-      const result = await bulkUpdateGlobalItems({
+      const result = await saveGlobals({
         globalSlug: global.slug,
         items: itemsToSave,
         locale: locale ?? undefined

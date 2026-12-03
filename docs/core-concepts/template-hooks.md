@@ -99,7 +99,7 @@ The framework enforces a depth limit of **3** via `AsyncLocalStorage`. A runaway
 
 Hooks add nothing to a save that doesn't declare them (zero-cost when absent). When declared, the post-tx hook runner adds:
 
-- One `SELECT` for the post-write row (`saveGlobalItem` only — `saveCollectionItem` already fetched it)
+- One `SELECT` for the post-write row (globals only; the collection save already fetched it)
 - The hook's own runtime
 
 Keep hook bodies fast or push them to a queue. A 2-second `sendMail` adds 2 seconds to the admin save's perceived latency.
@@ -120,7 +120,7 @@ Keep hook bodies fast or push them to a queue. A 2-second `sendMail` adds 2 seco
 | Code path                                              | Fires                                               |
 | ------------------------------------------------------ | --------------------------------------------------- |
 | Admin collection save (`saveCollectionItem` persister) | `afterCreate` on new row, `afterUpdate` on existing |
-| Admin global save (`saveGlobalItem` persister)         | Same, for globals                                   |
+| Admin global save (`saveGlobal`, every data type)      | Same, for globals                                   |
 | `createGlobalItem` (public-endpoint utility)           | `afterCreate` only; `user: null`                    |
 
 Recovery routes (restore, hard delete) and bulk imports (WordPress import) **do not** fire hooks — they bypass the persisters by design. If you need to react to a WordPress import, run a post-import script.

@@ -66,6 +66,7 @@ export interface SiteGlobal {
   maintenance?: boolean;
   logo?: string;
   socialLinks?: { title?: string; url?: string }[];
+  footerColumns?: { heading?: string; icon?: string; links?: { label?: string; url?: string }[] }[];
 }
 
 export interface TopicGlobal {
