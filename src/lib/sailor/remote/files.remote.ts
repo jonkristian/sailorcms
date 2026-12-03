@@ -720,7 +720,7 @@ export const repairFileUrls = command(
  * Check files in storage (dry run)
  */
 export const checkFiles = command('unchecked', async () => {
-  if (!(await can('read', 'files'))) return { success: false, error: 'Forbidden' };
+  if (!(await can('read', 'files'))) return { success: false as const, error: 'Forbidden' };
   try {
     const stats = { scanned: 0, imported: 0, errors: 0, skipped: 0 };
 
@@ -744,7 +744,7 @@ export const checkFiles = command('unchecked', async () => {
     });
 
     return {
-      success: true,
+      success: true as const,
       message: `Found ${filesToImport.length} files to import`,
       stats: { ...stats, imported: filesToImport.length },
       files: filesToImport.slice(0, 10) // Preview first 10
@@ -752,7 +752,7 @@ export const checkFiles = command('unchecked', async () => {
   } catch (error) {
     console.error('Check files failed:', error);
     return {
-      success: false,
+      success: false as const,
       error: 'Check files failed',
       message: error instanceof Error ? error.message : 'Unknown error'
     };

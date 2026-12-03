@@ -87,7 +87,8 @@ export const load = async () => {
   ]);
 
   // Each type's effective fields, from generated/fields.ts
-  const withFields = <T extends { slug: string }>(kind: DefinitionKind, rows: T[]) =>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const withFields = (kind: DefinitionKind, rows: any[]) =>
     rows.map((row) => ({ ...row, schema: JSON.stringify(fieldsOf(kind, row.slug)) }));
 
   return {

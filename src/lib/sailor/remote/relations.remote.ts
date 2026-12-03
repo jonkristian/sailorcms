@@ -112,21 +112,21 @@ export const resolveRelationTitles = query(
   'unchecked',
   async ({ target, ids }: { target: RelationTarget; ids: string[] }) => {
     try {
-      if (!Array.isArray(ids) || ids.length === 0) return { success: true, items: [] };
-      if (!(await canReadContent())) return { success: false, error: 'Unauthorized' };
+      if (!Array.isArray(ids) || ids.length === 0) return { success: true as const, items: [] };
+      if (!(await canReadContent())) return { success: false as const, error: 'Unauthorized' };
 
       const named = targetKind(target);
-      if (!named) return { success: false, error: 'Unknown relation target' };
+      if (!named) return { success: false as const, error: 'Unknown relation target' };
 
       // Deleted targets drop out
       const labels = await labelsOf(named.kind, named.slug, ids.slice(0, 500));
       return {
-        success: true,
-        items: [...labels].map(([id, label]) => ({ id, title: label.title }))
+        success: true as const,
+        items: [...labels].map(([id, label]) => ({ id, title: label.title ?? '' }))
       };
     } catch (error) {
       return {
-        success: false,
+        success: false as const,
         error: error instanceof Error ? error.message : 'Failed to resolve relation titles'
       };
     }

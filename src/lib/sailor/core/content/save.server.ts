@@ -20,7 +20,7 @@ import { localesTable, mainTable } from './storage';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const tables = schema as Record<string, any>;
 
-const templates: Record<string, Record<string, { hooks?: Record<string, unknown> }>> = {
+const templates: Record<string, Record<string, { hooks?: unknown }>> = {
   collection: collectionDefinitions,
   global: globalDefinitions
 };

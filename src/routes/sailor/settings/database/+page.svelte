@@ -69,23 +69,23 @@
   const collections = $derived<ContentType[]>(
     data.collectionTypes.map((c: TypeRow) => ({
       id: c.id,
-      name: c.name_plural,
+      name: c.name_plural ?? c.slug,
       slug: c.slug,
       type: m.settings_db_badge_collection(),
       kind: 'collection',
-      description: c.description,
-      schema: c.schema
+      description: c.description ?? null,
+      schema: c.schema ?? ''
     }))
   );
   const globals = $derived<ContentType[]>(
     data.globalTypes.map((g: TypeRow) => ({
       id: g.id,
-      name: g.name_plural,
+      name: g.name_plural ?? g.slug,
       slug: g.slug,
       type: getGlobalType(g.data_type ?? null, g.options ?? null),
       kind: 'global',
-      description: g.description,
-      schema: g.schema
+      description: g.description ?? null,
+      schema: g.schema ?? ''
     }))
   );
   const blocks = $derived<ContentType[]>(
@@ -95,8 +95,8 @@
       slug: b.slug,
       type: m.settings_db_badge_block(),
       kind: 'block',
-      description: b.description,
-      schema: b.schema
+      description: b.description ?? null,
+      schema: b.schema ?? ''
     }))
   );
 

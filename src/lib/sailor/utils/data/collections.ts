@@ -690,8 +690,9 @@ async function handleMultipleCollectionItems<T extends CollectionTypes = Collect
     )
   );
 
+  const pageItems = enrichedItems as unknown as CollectionsMultipleResult['items'];
   const result: CollectionsMultipleResult = {
-    items: enrichedItems,
+    items: pageItems,
     total,
     hasMore: limit ? offset + listed.length < total : false
   };
@@ -709,7 +710,7 @@ async function handleMultipleCollectionItems<T extends CollectionTypes = Collect
     } as Pagination;
   }
 
-  if (groupBy) result.grouped = groupItemsByField(enrichedItems, groupBy);
+  if (groupBy) result.grouped = groupItemsByField(pageItems, groupBy);
 
   return result as CollectionsMultipleResult<T>;
 }

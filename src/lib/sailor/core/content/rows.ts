@@ -182,7 +182,7 @@ export function createRowResolver(deps: RowDeps) {
       const [row] = await db
         .select()
         .from(main)
-        .where(and(...conditions.filter(Boolean)))
+        .where(and(...(conditions.filter(Boolean) as SQL[])))
         .limit(1);
       return row ? { row, itemId: row.id, ownerId: row.id, localeId: null, locale: null } : null;
     }
