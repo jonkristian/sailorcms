@@ -112,6 +112,13 @@ function localeMatch(table: any, locale: string | null) {
   return locale === null ? isNull(table.locale) : eq(table.locale, locale);
 }
 
+/** A read's items: a list's `items`, or a flat global's single item. */
+function asItems(result: unknown): any[] {
+  if (!result) return [];
+  const items = (result as { items?: unknown }).items;
+  return Array.isArray(items) ? items : [result];
+}
+
 export class SearchIndexService {
   static async upsert(entry: SearchIndexEntry): Promise<void> {
     const table = getTable();
@@ -380,7 +387,7 @@ export class SearchIndexService {
             status: 'all',
             limit: 10_000
           });
-          const items = (result as any).items ?? [];
+          const items = asItems(result);
           for (const item of items) {
             try {
               const tagsTaggableId = (item._localeId as string) ?? item.id;
@@ -398,7 +405,7 @@ export class SearchIndexService {
       }
 
       const result = await readGlobal(name, { status: 'all', limit: 10_000 });
-      const items = (result as any).items ?? [];
+      const items = asItems(result);
       for (const item of items) {
         try {
           const tagNames = await loadTagNames('global', name, item.id);
