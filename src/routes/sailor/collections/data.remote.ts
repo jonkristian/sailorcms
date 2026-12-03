@@ -1,5 +1,6 @@
 // SvelteKit remote functions
 import { command, getRequestEvent } from '$app/server';
+import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { can } from 'sailorcms/core/security.server';
 import { db } from 'sailorcms/core/db/index.server';
 import { log } from 'sailorcms/core/utils/logger';
@@ -61,22 +62,20 @@ async function resolveLocaleScope(
     );
   }
   const fkField = `${collectionSlug}_id`;
-  const rows = await db
-    .select({ id: localesTable.id })
-    .from(localesTable)
-    .where(and(eq(localesTable[fkField], mainItemId), eq(localesTable.locale, currentLocale)))
-    .limit(1);
-
-  if (rows.length === 0) {
-    throw new Error(
-      `Collection '${collectionSlug}' has no translation for locale '${currentLocale}' on item ${mainItemId} — save the translation first.`
-    );
+  const resolved = await resolveItem(
+    'collection',
+    collectionSlug,
+    { id: mainItemId },
+    { locale: currentLocale, missing: 'require', deleted: 'include' }
+  );
+  if (!resolved?.ownerId) {
+    throw new Error(`Collection '${collectionSlug}' has no item ${mainItemId}.`);
   }
 
   return {
     isLocalized: true,
     taggableType: `collection_${collectionSlug}`,
-    entityId: rows[0].id as string,
+    entityId: resolved.ownerId,
     currentLocale,
     localesTable,
     fkField
@@ -385,19 +384,21 @@ export const updateCollectionItemsAuthor = command(
 
 /**
  * Set the status of several items, e.g. publish them from the list. A translated
- * collection keeps its status per language; this sets the default language's, the one
- * the list shows.
+ * collection keeps its status per language; this sets the given language's (the one the
+ * list shows), the default language's when unset.
  */
 export const updateCollectionItemsStatus = command(
   'unchecked',
   async ({
     collectionSlug,
     itemIds,
-    status
+    status,
+    locale
   }: {
     collectionSlug: string;
     itemIds: string[];
     status: string;
+    locale?: string;
   }) => {
     const { locals } = getRequestEvent();
     if (!Array.isArray(itemIds) || itemIds.length === 0 || !status) {
@@ -426,13 +427,18 @@ export const updateCollectionItemsStatus = command(
       const where = isLocalized
         ? and(
             inArray(table[`${collectionSlug}_id`], itemIds),
-            eq(table.locale, getContentSettings().defaultLocale)
+            eq(table.locale, locale || getContentSettings().defaultLocale)
           )
         : inArray(table.id, itemIds);
       await db.update(table).set(values).where(where);
 
       for (const itemId of itemIds) {
-        await SearchIndexService.onSaveSafe('collection', collectionSlug, itemId);
+        await SearchIndexService.onSaveSafe(
+          'collection',
+          collectionSlug,
+          itemId,
+          isLocalized ? locale || getContentSettings().defaultLocale : undefined
+        );
       }
       return { success: true, updatedCount: itemIds.length };
     } catch (err) {

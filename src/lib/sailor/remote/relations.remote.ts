@@ -1,14 +1,15 @@
 import { command, query } from '$app/server';
 import { can } from 'sailorcms/core/security.server';
 import { db } from 'sailorcms/core/db/index.server';
-import * as schema from '$sailor/generated/schema';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import {
   canReadContent,
   resolveTarget,
+  targetKind,
   type RelationTarget
 } from 'sailorcms/core/data/content-target.server';
-import { and, asc, count, desc, inArray, ne, sql } from 'drizzle-orm';
+import { labelsOf } from 'sailorcms/core/content/rows.server';
+import { and, asc, count, desc, ne, sql } from 'drizzle-orm';
 
 /**
  * One page of selectable options for a relation field.
@@ -39,8 +40,15 @@ export const searchRelationOptions = query(
       const resolved = resolveTarget(target);
       if (!resolved) return { success: false, error: 'Unknown relation target' };
 
-      const { mainTable, localesTable, usesLocales, titleColumn, sortColumn, joinCondition } =
-        resolved;
+      const {
+        mainTable,
+        localesTable,
+        usesLocales,
+        titleColumn,
+        slugColumn,
+        sortColumn,
+        joinCondition
+      } = resolved;
 
       const conditions: any[] = [liveOnly(mainTable)];
       if (search?.trim()) {
@@ -52,7 +60,7 @@ export const searchRelationOptions = query(
 
       const rows = usesLocales
         ? await db
-            .select({ id: mainTable.id, title: titleColumn, slug: mainTable.slug })
+            .select({ id: mainTable.id, title: titleColumn, slug: slugColumn ?? mainTable.id })
             .from(mainTable)
             .innerJoin(localesTable, joinCondition)
             .where(and(...conditions))
@@ -60,7 +68,7 @@ export const searchRelationOptions = query(
             .limit(safeLimit)
             .offset(offset)
         : await db
-            .select({ id: mainTable.id, title: titleColumn, slug: mainTable.slug })
+            .select({ id: mainTable.id, title: titleColumn, slug: slugColumn ?? mainTable.id })
             .from(mainTable)
             .where(and(...conditions))
             .orderBy(asc(sortColumn), desc(mainTable.created_at))
@@ -107,23 +115,15 @@ export const resolveRelationTitles = query(
       if (!Array.isArray(ids) || ids.length === 0) return { success: true, items: [] };
       if (!(await canReadContent())) return { success: false, error: 'Unauthorized' };
 
-      const resolved = resolveTarget(target);
-      if (!resolved) return { success: false, error: 'Unknown relation target' };
+      const named = targetKind(target);
+      if (!named) return { success: false, error: 'Unknown relation target' };
 
-      const { mainTable, localesTable, usesLocales, titleColumn, joinCondition } = resolved;
-
-      const rows = usesLocales
-        ? await db
-            .select({ id: mainTable.id, title: titleColumn })
-            .from(mainTable)
-            .innerJoin(localesTable, joinCondition)
-            .where(inArray(mainTable.id, ids.slice(0, 500)))
-        : await db
-            .select({ id: mainTable.id, title: titleColumn })
-            .from(mainTable)
-            .where(inArray(mainTable.id, ids.slice(0, 500)));
-
-      return { success: true, items: rows.map((r: any) => ({ id: r.id, title: r.title })) };
+      // Deleted targets drop out
+      const labels = await labelsOf(named.kind, named.slug, ids.slice(0, 500));
+      return {
+        success: true,
+        items: [...labels].map(([id, label]) => ({ id, title: label.title }))
+      };
     } catch (error) {
       return {
         success: false,
@@ -142,27 +142,8 @@ export const getRelationItem = command(
         return { success: false, error: 'Invalid parameters' };
       }
 
-      const tableName = `${scope}_${slug}`;
-      const table = (schema as any)[tableName];
-
-      if (table) {
-        const rows = await db
-          .select({ id: (table as any).id, title: (table as any).title })
-          .from(table)
-          .where(sql`${(table as any).id} = ${id}`)
-          .limit(1);
-        const row = rows[0];
-        if (!row) return { success: true, item: null };
-        return { success: true, item: { id: row.id, title: row.title } };
-      }
-
-      // Fallback to raw SQL for dynamic table name if not in schema map
-      const result = await db.run(
-        sql`SELECT id, title FROM ${sql.identifier(tableName)} WHERE id = ${id} LIMIT 1`
-      );
-      const row = result.rows[0];
-      if (!row) return { success: true, item: null };
-      return { success: true, item: { id: row.id, title: row.title } };
+      const label = (await labelsOf(scope, slug, [id])).get(id);
+      return { success: true, item: label ? { id, title: label.title } : null };
     } catch (error) {
       return {
         success: false,

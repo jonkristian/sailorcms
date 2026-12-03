@@ -8,6 +8,7 @@
 // right `_locales` row on localized globals — see `resolveLocaleScope` below.
 
 import { command, getRequestEvent } from '$app/server';
+import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { can } from 'sailorcms/core/security.server';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { db } from 'sailorcms/core/db/index.server';
@@ -58,27 +59,18 @@ async function resolveLocaleScope(
     );
   }
 
-  const localesTable = (schema as any)[`global_${globalSlug}_locales`];
-  if (!localesTable) {
-    throw new Error(`Localized global '${globalSlug}' missing locales table — run db:update`);
-  }
-  const fkField = `${globalSlug}_id`;
-  const rows = await db
-    .select({ id: localesTable.id })
-    .from(localesTable)
-    .where(and(eq(localesTable[fkField], mainItemId), eq(localesTable.locale, currentLocale)))
-    .limit(1);
-
-  if (rows.length === 0) {
-    throw new Error(
-      `Global '${globalSlug}' has no translation for locale '${currentLocale}' — save the translation first.`
-    );
-  }
+  const resolved = await resolveItem(
+    'global',
+    globalSlug,
+    { id: mainItemId },
+    { locale: currentLocale, missing: 'require', deleted: 'include' }
+  );
+  if (!resolved?.ownerId) throw new Error(`Global '${globalSlug}' has no item ${mainItemId}.`);
 
   return {
     isLocalized: true,
     taggableType: `global_${globalSlug}`,
-    entityId: rows[0].id as string,
+    entityId: resolved.ownerId,
     currentLocale
   };
 }

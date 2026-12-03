@@ -1,8 +1,5 @@
 import { can } from 'sailorcms/core/security.server';
-import { and, eq } from 'drizzle-orm';
-import * as schema from '$sailor/generated/schema';
-import { fieldConfigurations } from '$sailor/generated/fields';
-import { getContentSettings } from 'sailorcms/core/settings/i18n';
+import { contentOf } from 'sailorcms/core/content/rows.server';
 
 /**
  * A collection or global to read rows from, as a relation field names it. Taking the
@@ -21,40 +18,35 @@ export async function canReadContent(): Promise<boolean> {
   return can('read', 'content');
 }
 
-/**
- * Resolve a target to the tables its rows live in.
- *
- * For localized entities the title, status, sort and updated time live on `_locales` (and
- * the main table's copies may have been dropped by `doctor --fix`), so rows are read
- * through a join at the default locale.
- */
-export function resolveTarget(target: RelationTarget) {
-  const isGlobal = !!target?.targetGlobal;
+/** A target's kind and slug, or null when it names neither. */
+export function targetKind(
+  target: RelationTarget
+): { kind: 'global' | 'collection'; slug: string } | null {
   const slug = target?.targetGlobal || target?.targetCollection;
   if (!slug || !SLUG_PATTERN.test(slug)) return null;
+  return { kind: target.targetGlobal ? 'global' : 'collection', slug };
+}
 
-  const prefix = isGlobal ? 'global' : 'collection';
-  const mainTable = (schema as any)[`${prefix}_${slug}`];
-  if (!mainTable) return null;
-
-  const configKey = isGlobal ? 'globals' : 'collections';
-  const isLocalized = (fieldConfigurations as any)[configKey]?.[slug]?.localized === true;
-  const localesTable = isLocalized ? (schema as any)[`${prefix}_${slug}_locales`] : null;
-  const defaultLocale = isLocalized ? getContentSettings().defaultLocale : null;
-  const usesLocales = Boolean(isLocalized && localesTable && defaultLocale);
-  const fields = usesLocales ? localesTable : mainTable;
-
+/**
+ * Resolve a target to the tables its rows live in. For localized entities
+ * the title, slug, status, sort and updated time live on the default-locale
+ * translation, joined in via `joinCondition`.
+ */
+export function resolveTarget(target: RelationTarget) {
+  const named = targetKind(target);
+  if (!named) return null;
+  const source = contentOf(named.kind, named.slug);
+  if (!source) return null;
   return {
-    slug,
-    mainTable,
-    localesTable,
-    usesLocales,
-    titleColumn: fields.title,
-    sortColumn: fields.sort,
-    statusColumn: fields.status,
-    updatedColumn: fields.updated_at ?? mainTable.updated_at ?? mainTable.created_at,
-    joinCondition: usesLocales
-      ? and(eq(localesTable[`${slug}_id`], mainTable.id), eq(localesTable.locale, defaultLocale))
-      : null
+    slug: named.slug,
+    mainTable: source.main,
+    localesTable: source.localized ? source.content : null,
+    usesLocales: source.localized,
+    titleColumn: source.column('title'),
+    slugColumn: source.column('slug'),
+    sortColumn: source.column('sort'),
+    statusColumn: source.column('status'),
+    updatedColumn: source.column('updated_at') ?? source.main.updated_at ?? source.main.created_at,
+    joinCondition: source.on
   };
 }

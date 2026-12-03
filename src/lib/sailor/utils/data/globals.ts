@@ -1,5 +1,6 @@
 import { db } from 'sailorcms/core/db/index.server';
 import { sql, ne, eq, asc, desc, and, count, inArray } from 'drizzle-orm';
+import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { globalTypes, files } from '$sailor/generated/schema';
 import * as schema from '$sailor/generated/schema';
@@ -371,43 +372,34 @@ async function _loadGlobalImpl<T extends GlobalTypes = GlobalTypes>(
           `getGlobals('${globalSlug}'): whereRelated ignored — singleton globals have a single row and no junction to filter.`
         );
       }
-      if (isLocalized) {
-        return await handleSingletonLocalizedGlobal<T>(globalSlug, globalType, {
-          withRelations,
-          withTags,
-          loadFullFileObjects,
-          includeTranslations,
-          status,
-          locale,
-          fallback
-        });
-      }
-      return await handleSingletonGlobal<T>(globalSlug, globalType, {
+      return await handleSingleGlobalItem<T>(globalSlug, globalType, {
         withRelations,
         withTags,
         loadFullFileObjects,
         includeTranslations,
-        status
+        status,
+        locale,
+        fallback
+      });
+    }
+
+    if (isSingleQuery) {
+      return await handleSingleGlobalItem<T>(globalSlug, globalType, {
+        itemSlug,
+        itemId,
+        withRelations,
+        withTags,
+        loadFullFileObjects,
+        includeTranslations,
+        status,
+        locale,
+        fallback
       });
     }
 
     // Repeatable globals — localized branch routes to single-item or
     // multi-item handler depending on whether the caller asked for one item.
     if (isLocalized) {
-      if (isSingleQuery) {
-        return await handleRepeatableLocalizedGlobalSingle<T>(globalSlug, globalType, {
-          itemSlug,
-          itemId,
-          withRelations,
-          withTags,
-          loadFullFileObjects,
-          includeTranslations,
-          status,
-          locale,
-          fallback,
-          user: _user
-        });
-      }
       return await handleRepeatableLocalizedGlobalMulti<T>(globalSlug, globalType, {
         parentId,
         siblingOf,
@@ -466,172 +458,12 @@ async function _loadGlobalImpl<T extends GlobalTypes = GlobalTypes>(
 }
 
 /**
- * Handle singleton (flat) globals
+ * One global item: the singleton of a flat global, or a repeatable item by id
+ * or slug. For a localized global the item is the requested locale's
+ * translation merged onto the main row, with `_localeId`, `locale`, and
+ * `isFallback` + `requestedLocale` when the default locale stood in.
  */
-async function handleSingletonGlobal<T extends GlobalTypes = GlobalTypes>(
-  globalSlug: string,
-  globalType: any,
-  options: {
-    withRelations: boolean;
-    withTags: boolean;
-    loadFullFileObjects: boolean;
-    includeTranslations: boolean;
-    status: RelationStatus;
-  }
-): Promise<GlobalsSingleResult<T>> {
-  const { withRelations, withTags, loadFullFileObjects, includeTranslations, status } = options;
-
-  const globalTable = schema[`global_${globalSlug}` as keyof typeof schema];
-  if (!globalTable) {
-    console.warn(`Global table for '${globalSlug}' not found in schema`);
-    return null;
-  }
-
-  const globalResult = await db
-    .select()
-    .from(globalTable)
-    .where(and(eq((globalTable as any).id, globalSlug), liveOnly(globalTable)))
-    .limit(1);
-
-  if (globalResult.length === 0) {
-    // Distinguish "not created yet" from the id≠slug footgun: a flat global is a
-    // singleton keyed by id == slug, so a row with any other id is invisible to
-    // this lookup. Surface that explicitly rather than a vague "not found".
-    const mismatched = await db
-      .select({ id: (globalTable as any).id })
-      .from(globalTable)
-      .where(ne((globalTable as any).id, globalSlug))
-      .limit(1);
-    if (mismatched.length > 0) {
-      console.warn(
-        `Flat global '${globalSlug}': a row exists with id '${mismatched[0].id}', but singleton globals must be keyed by slug (row id = slug) — so it's invisible to getGlobals('${globalSlug}'). Fix the row id; run 'npx sailor doctor' (globals:flat-id-mismatch) to locate it.`
-      );
-    } else {
-      console.warn(`Global data for '${globalSlug}' not found`);
-    }
-    return null;
-  }
-
-  const globalData = globalResult[0] as any;
-  const enrichedGlobal = await enrichGlobalItem<T>(globalData, globalSlug, globalType, {
-    withRelations,
-    withTags,
-    loadFullFileObjects,
-    includeTranslations,
-    status
-  });
-
-  return enrichedGlobal;
-}
-
-/**
- * Singleton (flat) global with localization. Main row id == globalSlug
- * (existing convention); content lives on `global_<slug>_locales`. JOIN +
- * locale resolution mirror the collection single-item path.
- */
-async function handleSingletonLocalizedGlobal<T extends GlobalTypes = GlobalTypes>(
-  globalSlug: string,
-  globalType: any,
-  options: {
-    withRelations: boolean;
-    withTags: boolean;
-    loadFullFileObjects: boolean;
-    includeTranslations: boolean;
-    status: RelationStatus;
-    locale?: string;
-    fallback?: 'default' | 'strict';
-  }
-): Promise<GlobalsSingleResult<T>> {
-  const {
-    withRelations,
-    withTags,
-    loadFullFileObjects,
-    includeTranslations,
-    status,
-    locale,
-    fallback
-  } = options;
-
-  const mainTableName = `global_${globalSlug}`;
-  const localesTableName = `${mainTableName}_locales`;
-  const mainTable = (schema as any)[mainTableName];
-  const localesTable = (schema as any)[localesTableName];
-
-  if (!mainTable || !localesTable) {
-    console.warn(`Localized global '${globalSlug}' is missing tables. Run 'npx sailor db:update'.`);
-    return null;
-  }
-
-  const { defaultLocale, fallback: settingsFallback } = getContentSettings();
-  const fallbackMode = fallback ?? settingsFallback;
-  const requestedLocale = locale ?? defaultLocale;
-  if (!requestedLocale) {
-    console.error(
-      `getGlobals('${globalSlug}', ...): no locale resolved. Pass { locale } or set content.i18n.default.`
-    );
-    return null;
-  }
-
-  const fkField = `${globalSlug}_id`;
-
-  const runQuery = async (resolveLocale: string) =>
-    db
-      .select({ main: mainTable, locale: localesTable })
-      .from(mainTable)
-      .innerJoin(localesTable, eq(localesTable[fkField], mainTable.id))
-      .where(
-        and(
-          eq(mainTable.id, globalSlug),
-          liveOnly(mainTable),
-          eq(localesTable.locale, resolveLocale)
-        )
-      )
-      .limit(1);
-
-  let rows = await runQuery(requestedLocale);
-  let fellBack = false;
-  if (
-    rows.length === 0 &&
-    fallbackMode === 'default' &&
-    defaultLocale &&
-    requestedLocale !== defaultLocale
-  ) {
-    rows = await runQuery(defaultLocale);
-    fellBack = rows.length > 0;
-  }
-
-  if (rows.length === 0) return null;
-
-  const row = rows[0] as any;
-  const mainRow = row.main;
-  const localeRow = row.locale;
-  const { id: localeRowId, [fkField]: _ignored, ...localeContent } = localeRow;
-  const flat: any = {
-    ...mainRow,
-    ...localeContent,
-    _localeId: localeRowId
-  };
-  if (fellBack) {
-    flat.isFallback = true;
-    flat.requestedLocale = requestedLocale;
-  }
-
-  const enriched = await enrichGlobalItem<T>(flat, globalSlug, globalType, {
-    withRelations,
-    withTags,
-    loadFullFileObjects,
-    includeTranslations,
-    status
-  });
-
-  return enriched;
-}
-
-/**
- * Single-item read for a localized repeatable global. Mirrors the collection
- * single-item path: JOIN by item id, resolve locale, optional fallback.
- */
-async function handleRepeatableLocalizedGlobalSingle<T extends GlobalTypes = GlobalTypes>(
+async function handleSingleGlobalItem<T extends GlobalTypes = GlobalTypes>(
   globalSlug: string,
   globalType: any,
   options: {
@@ -644,88 +476,54 @@ async function handleRepeatableLocalizedGlobalSingle<T extends GlobalTypes = Glo
     status: RelationStatus;
     locale?: string;
     fallback?: 'default' | 'strict';
-    user?: User | null;
   }
 ): Promise<GlobalsSingleResult<T>> {
-  const {
-    itemSlug,
-    itemId,
-    withRelations,
-    withTags,
-    loadFullFileObjects,
-    includeTranslations,
-    status,
-    locale,
-    fallback
-  } = options;
-
-  const mainTableName = `global_${globalSlug}`;
-  const localesTableName = `${mainTableName}_locales`;
-  const mainTable = (schema as any)[mainTableName];
-  const localesTable = (schema as any)[localesTableName];
-
-  if (!mainTable || !localesTable) {
-    console.warn(`Localized global '${globalSlug}' is missing tables. Run 'npx sailor db:update'.`);
-    return null;
-  }
-
-  const { defaultLocale, fallback: settingsFallback } = getContentSettings();
-  const fallbackMode = fallback ?? settingsFallback;
-  const requestedLocale = locale ?? defaultLocale;
-  if (!requestedLocale) {
-    console.error(
-      `getGlobals('${globalSlug}', ...): no locale resolved. Pass { locale } or set content.i18n.default.`
-    );
-    return null;
-  }
-
-  const fkField = `${globalSlug}_id`;
-
-  const runQuery = async (resolveLocale: string) => {
-    const conditions: any[] = [liveOnly(mainTable), eq(localesTable.locale, resolveLocale)];
-    if (itemId) conditions.push(eq(mainTable.id, itemId));
-    if (itemSlug) conditions.push(eq(localesTable.slug, itemSlug));
-    if (status !== 'all' && localesTable.status) {
-      conditions.push(eq(localesTable.status, status));
+  const { itemSlug, itemId, status, locale, fallback } = options;
+  const resolved = await resolveItem(
+    'global',
+    globalSlug,
+    { id: itemId, slug: itemSlug },
+    {
+      locale,
+      status,
+      missing: fallback === 'strict' ? 'strict' : fallback === 'default' ? 'fallback' : undefined
     }
-    return db
-      .select({ main: mainTable, locale: localesTable })
-      .from(mainTable)
-      .innerJoin(localesTable, eq(localesTable[fkField], mainTable.id))
-      .where(and(...conditions))
-      .limit(1);
-  };
+  );
 
-  let rows = await runQuery(requestedLocale);
-  let fellBack = false;
-  if (
-    rows.length === 0 &&
-    fallbackMode === 'default' &&
-    defaultLocale &&
-    requestedLocale !== defaultLocale
-  ) {
-    rows = await runQuery(defaultLocale);
-    fellBack = rows.length > 0;
-  }
-  if (rows.length === 0) return null;
-
-  const row = rows[0] as any;
-  const mainRow = row.main;
-  const localeRow = row.locale;
-  const { id: localeRowId, [fkField]: _ignored, ...localeContent } = localeRow;
-  const flat: any = { ...mainRow, ...localeContent, _localeId: localeRowId };
-  if (fellBack) {
-    flat.isFallback = true;
-    flat.requestedLocale = requestedLocale;
+  if (!resolved) {
+    if (globalType.data_type === 'flat') await warnFlatGlobalMissing(globalSlug);
+    return null;
   }
 
-  return enrichGlobalItem<T>(flat, globalSlug, globalType, {
-    withRelations,
-    withTags,
-    loadFullFileObjects,
-    includeTranslations,
+  return await enrichGlobalItem<T>(resolved.row, globalSlug, globalType, {
+    withRelations: options.withRelations,
+    withTags: options.withTags,
+    loadFullFileObjects: options.loadFullFileObjects,
+    includeTranslations: options.includeTranslations,
     status
   });
+}
+
+/**
+ * Say why a flat global came back empty. It's a singleton keyed by id ==
+ * slug, so a row with any other id is invisible; name that rather than a
+ * vague "not found".
+ */
+async function warnFlatGlobalMissing(globalSlug: string): Promise<void> {
+  const globalTable = (schema as any)[`global_${globalSlug}`];
+  if (!globalTable) return;
+  const mismatched = await db
+    .select({ id: globalTable.id })
+    .from(globalTable)
+    .where(ne(globalTable.id, globalSlug))
+    .limit(1);
+  if (mismatched.length > 0) {
+    console.warn(
+      `Flat global '${globalSlug}': a row exists with id '${mismatched[0].id}', but singleton globals must be keyed by slug (row id = slug) — so it's invisible to getGlobals('${globalSlug}'). Fix the row id; run 'npx sailor doctor' (globals:flat-id-mismatch) to locate it.`
+    );
+  } else {
+    console.warn(`Global data for '${globalSlug}' not found`);
+  }
 }
 
 /**
@@ -1015,7 +813,7 @@ async function handleRepeatableGlobal<T extends GlobalTypes = GlobalTypes>(
   const whereConditions = [liveOnly(globalTable)];
 
   // Content visibility filter — repeatable globals carry a `status` column;
-  // singletons go through `handleSingletonGlobal` and never reach here, so we
+  // singletons go through `handleSingleGlobalItem` and never reach here, so we
   // can apply unconditionally.
   if (status !== 'all') {
     whereConditions.push(eq((globalTable as any).status, status));

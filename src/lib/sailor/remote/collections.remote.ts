@@ -8,6 +8,7 @@ import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { ensureUniqueSlug } from 'sailorcms/core/utils/slug';
 import { getCollections } from 'sailorcms/utils/data/collections';
+import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { canReadContent, resolveTarget } from 'sailorcms/core/data/content-target.server';
 import { resolveRelationTables } from 'sailorcms/utils/data/loaders/relation-filter';
@@ -92,34 +93,22 @@ export const getCollectionFields = command(
  */
 export const getCollectionItem = command(
   'unchecked',
-  async ({ collection, id }: { collection: string; id: string }) => {
+  async ({ collection, id, locale }: { collection: string; id: string; locale?: string }) => {
     if (!(await canReadContent())) return { success: false, error: 'Forbidden' };
 
     try {
-      // Validate inputs
-      const collectionPattern = /^[a-zA-Z0-9_-]+$/;
-      if (!collectionPattern.test(collection)) {
+      if (!/^[a-zA-Z0-9_-]+$/.test(collection)) {
         return { success: false, error: 'Invalid collection format' };
       }
-
-      // Get the item from collection table
-      const collectionTable = schema[`collection_${collection}` as keyof typeof schema];
-      if (!collectionTable) {
-        return { success: false, error: `Collection table for '${collection}' not found` };
-      }
-
-      const result = await db
-        .select()
-        .from(collectionTable)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .where(eq((collectionTable as any).id, id))
-        .limit(1);
-
-      if (result.length === 0) {
-        return { success: false, error: 'Item not found' };
-      }
-
-      return { success: true, item: result[0] };
+      // The row as stored: the translation in `locale` merged in when localized
+      const resolved = await resolveItem(
+        'collection',
+        collection,
+        { id },
+        { locale, missing: 'strict', deleted: 'include' }
+      );
+      if (!resolved) return { success: false, error: 'Item not found' };
+      return { success: true, item: resolved.row };
     } catch (error) {
       console.error('Failed to fetch collection item:', error);
       return {

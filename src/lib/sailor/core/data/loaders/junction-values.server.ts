@@ -1,6 +1,7 @@
 import { db } from '../../db/index.server';
 import * as schema from '$sailor/generated/schema';
 import { sql } from 'drizzle-orm';
+import { labelsOf } from '../../content/rows.server';
 import { childTableName } from '../../utils/string';
 
 export type JunctionValue = { id: string; title: string };
@@ -33,12 +34,12 @@ export async function loadJunctionValuesForOwners(
   const junctionTableName = relation.through || childTableName(`junction_${ownerSlug}`, fieldName);
   if (!(schema as any)[junctionTableName]) return empty;
 
-  const targetTable = relation.targetGlobal
-    ? `global_${relation.targetGlobal}`
+  const target = relation.targetGlobal
+    ? (['global', relation.targetGlobal] as const)
     : relation.targetCollection
-      ? `collection_${relation.targetCollection}`
+      ? (['collection', relation.targetCollection] as const)
       : null;
-  if (!targetTable || !(schema as any)[targetTable]) return empty;
+  if (!target) return empty;
 
   try {
     const edges = await db.run(
@@ -53,18 +54,11 @@ export async function loadJunctionValuesForOwners(
     const edgeRows = (edges.rows || []) as Array<{ owner_id: string; target_id: string }>;
     if (edgeRows.length === 0) return empty;
 
-    const targets = await db.run(
-      sql`SELECT id, title FROM ${sql.identifier(targetTable)} WHERE id IN (${sql.join(
-        [...new Set(edgeRows.map((row) => row.target_id))].map((id) => sql`${id}`),
-        sql`, `
-      )})`
-    );
-    const byId = new Map(
-      ((targets.rows || []) as Array<{ id: string; title: string }>).map((row) => [
-        row.id,
-        { id: row.id, title: row.title }
-      ])
-    );
+    // Titles from the target's translation when it's localized; deleted targets drop out
+    const labels = await labelsOf(target[0], target[1], [
+      ...new Set(edgeRows.map((row) => row.target_id))
+    ]);
+    const byId = new Map([...labels].map(([id, label]) => [id, { id, title: label.title ?? '' }]));
 
     const result = new Map<string, JunctionValue[]>();
     for (const row of edgeRows) {

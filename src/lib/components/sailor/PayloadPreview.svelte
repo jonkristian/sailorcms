@@ -10,6 +10,7 @@
   import { Code, Copy } from '@lucide/svelte';
   import { toast } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
+  import { page } from '$app/state';
   import { htmlToTiptapJson } from 'sailorcms/core/content/content';
   import { formatJson } from 'sailorcms/core/ui/syntax-highlighting';
   import CategoryTree from './CategoryTree.svelte';
@@ -147,7 +148,11 @@
       }
 
       const { getCollectionItem } = await import('sailorcms/remote/collections.remote.js');
-      const result = await getCollectionItem({ collection: slug || '', id });
+      const result = await getCollectionItem({
+        collection: slug || '',
+        id,
+        locale: page.url.searchParams.get('locale') ?? undefined
+      });
 
       if (!result.success) {
         throw new Error(`Failed to fetch payload: ${result.error}`);

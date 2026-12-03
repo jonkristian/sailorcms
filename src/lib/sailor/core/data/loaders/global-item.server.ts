@@ -13,7 +13,7 @@
 import { db } from '../../db/index.server';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, asc } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { getCurrentTimestamp } from '../../utils/date';
 import { getContentSettings } from '../../settings/i18n';
@@ -24,6 +24,7 @@ import { TagService } from '../../services/tag.server';
 import { log } from '../../utils/logger';
 import { loadReverseRelations } from '../../../utils/data/loaders/reverse-loader';
 import { fieldsOf } from '../../content/definitions';
+import { resolveItem, translationsOf } from '../../content/rows.server';
 
 export interface LoadGlobalItemOptions {
   slug: string;
@@ -89,9 +90,6 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
 
   // Localization detection
   const isLocalized = (fieldConfigurations as any).globals?.[slug]?.localized === true;
-  const localesTable = isLocalized
-    ? (schema[`global_${slug}_locales` as keyof typeof schema] as any)
-    : null;
   const { locales: contentLocales, defaultLocale } = getContentSettings();
 
   if (isLocalized && (!contentLocales || contentLocales.length === 0 || !defaultLocale)) {
@@ -108,7 +106,6 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
 
   let item: Record<string, any>;
   let isNewItem = false;
-  let prefillFromLocaleRowId: string | null = null;
 
   const globalTable = schema[`global_${slug}` as keyof typeof schema];
   if (!globalTable) {
@@ -119,193 +116,64 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
     throw err;
   }
 
-  if (isFlat) {
-    // For singletons, try to get the single item (any ID)
-    const existingItems = await db.select().from(globalTable).limit(1);
+  // A flat global is its slug; a repeatable item is an id or, for pretty
+  // URLs, a slug. A missing translation opens pre-filled from the default.
+  const options = {
+    locale: currentLocale,
+    missing: 'prefill' as const,
+    deleted: 'include' as const
+  };
+  const resolved = isFlat
+    ? await resolveItem('global', slug, {}, options)
+    : itemId === 'new'
+      ? null
+      : ((await resolveItem('global', slug, { id: itemId }, options)) ??
+        (await resolveItem('global', slug, { slug: itemId }, options)));
 
-    if (existingItems.length === 0) {
-      // Auto-instantiate the singleton with default values — preserves the
-      // existing convention that flat globals always exist once their type
-      // is registered.
-      const defaultItem: Record<string, any> = {
-        id: slug,
-        created_at: getCurrentTimestamp(),
-        updated_at: getCurrentTimestamp()
-      };
-
-      for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
-        const fieldConfig = fieldDef as any;
-        if (fieldConfig.default !== undefined) {
-          defaultItem[fieldName] = fieldConfig.default;
-        }
+  if (resolved) {
+    itemId = resolved.itemId;
+    item = resolved.row as Record<string, any>;
+  } else if (isFlat) {
+    // Flat globals always exist once their type is registered: create the
+    // singleton with its defaults
+    const defaultItem: Record<string, any> = {
+      id: slug,
+      created_at: getCurrentTimestamp(),
+      updated_at: getCurrentTimestamp()
+    };
+    for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
+      const fieldConfig = fieldDef as any;
+      if (fieldConfig.default !== undefined && (globalTable as any)[fieldName]) {
+        defaultItem[fieldName] = fieldConfig.default;
       }
-
-      await db.insert(globalTable).values(defaultItem);
-
-      item = defaultItem;
-      isNewItem = true;
-      if (isLocalized && currentLocale) {
-        item.locale = currentLocale;
-        item._localeId = null;
-      }
-    } else {
-      item = existingItems[0] as Record<string, any>;
-      // Merge in the locale row (or prefill from default) for localized flat globals.
-      if (isLocalized && localesTable && currentLocale) {
-        const fkField = `${slug}_id`;
-        const localeRows = await db
-          .select()
-          .from(localesTable)
-          .where(and(eq(localesTable[fkField], item.id), eq(localesTable.locale, currentLocale)))
-          .limit(1);
-        if (localeRows.length > 0) {
-          const { id: localeRowId, [fkField]: _ignored, ...localeContent } = localeRows[0] as any;
-          item = { ...item, ...localeContent, _localeId: localeRowId, locale: currentLocale };
-        } else if (currentLocale !== defaultLocale) {
-          const defaultRows = await db
-            .select()
-            .from(localesTable)
-            .where(
-              and(
-                eq(localesTable[fkField], item.id),
-                eq(localesTable.locale, defaultLocale as string)
-              )
-            )
-            .limit(1);
-          if (defaultRows.length > 0) {
-            const {
-              id: defaultRowId,
-              [fkField]: _ignored,
-              ...defaultContent
-            } = defaultRows[0] as any;
-            item = {
-              ...item,
-              ...defaultContent,
-              _localeId: null,
-              locale: currentLocale,
-              _localePrefilledFrom: defaultLocale
-            };
-            prefillFromLocaleRowId = defaultRowId as string;
-          } else {
-            item._localeId = null;
-            item.locale = currentLocale;
-          }
-        } else {
-          item._localeId = null;
-          item.locale = currentLocale;
-        }
-      }
+    }
+    await db.insert(globalTable).values(defaultItem);
+    item = defaultItem;
+    isNewItem = true;
+    if (isLocalized && currentLocale) {
+      item.locale = currentLocale;
+      item._localeId = null;
     }
   } else {
-    // Repeatable: try to get the specific item by ID, then by slug for
-    // pretty-URL support (e.g. /sailor/globals/menus/main-menu).
-    let existingItems = await db
-      .select()
-      .from(globalTable)
-      .where(eq((globalTable as any).id, itemId))
-      .limit(1);
-
-    if (existingItems.length === 0 && itemId !== 'new') {
-      let resolvedId: string | null = null;
-      if (isLocalized && localesTable) {
-        const row = await db
-          .select({ id: (localesTable as any)[`${slug}_id`] })
-          .from(localesTable)
-          .where(eq((localesTable as any).slug, itemId))
-          .limit(1);
-        resolvedId = (row[0]?.id as string) ?? null;
-      } else if ((globalTable as any).slug) {
-        const row = await db
-          .select({ id: (globalTable as any).id })
-          .from(globalTable)
-          .where(eq((globalTable as any).slug, itemId))
-          .limit(1);
-        resolvedId = (row[0]?.id as string) ?? null;
-      }
-      if (resolvedId) {
-        itemId = resolvedId;
-        existingItems = await db
-          .select()
-          .from(globalTable)
-          .where(eq((globalTable as any).id, itemId))
-          .limit(1);
-      }
-    }
-
-    if (existingItems.length === 0) {
-      isNewItem = true;
-      const defaultTitle = `New ${globalDefinition.name.singular}`;
-      const statusDefault = (globalDefinition.fields as any)?.status?.default ?? 'published';
-      // Generate a real UUID for new repeatable items so the create→save
-      // round-trip doesn't persist the literal 'new' route param as the
-      // row's id. Flat globals are intentionally keyed by `slug` (single
-      // row per slug), so they bypass this — `isFlat` is handled above
-      // and `itemId === slug` for that branch.
-      const newId = !isFlat && itemId === 'new' ? randomUUID() : itemId;
-      item = {
-        id: newId,
-        title: defaultTitle,
-        status: statusDefault,
-        created_at: getCurrentTimestamp(),
-        updated_at: getCurrentTimestamp()
-      };
-      if (isLocalized && currentLocale) {
-        item.locale = currentLocale;
-        item._localeId = null;
-      }
-    } else {
-      item = existingItems[0] as Record<string, any>;
-
-      if (isLocalized && localesTable && currentLocale) {
-        const fkField = `${slug}_id`;
-        const localeRows = await db
-          .select()
-          .from(localesTable)
-          .where(and(eq(localesTable[fkField], item.id), eq(localesTable.locale, currentLocale)))
-          .limit(1);
-        if (localeRows.length > 0) {
-          const { id: localeRowId, [fkField]: _ignored, ...localeContent } = localeRows[0] as any;
-          item = { ...item, ...localeContent, _localeId: localeRowId, locale: currentLocale };
-        } else if (currentLocale !== defaultLocale) {
-          const defaultRows = await db
-            .select()
-            .from(localesTable)
-            .where(
-              and(
-                eq(localesTable[fkField], item.id),
-                eq(localesTable.locale, defaultLocale as string)
-              )
-            )
-            .limit(1);
-          if (defaultRows.length > 0) {
-            const {
-              id: defaultRowId,
-              [fkField]: _ignored,
-              ...defaultContent
-            } = defaultRows[0] as any;
-            item = {
-              ...item,
-              ...defaultContent,
-              _localeId: null,
-              locale: currentLocale,
-              _localePrefilledFrom: defaultLocale
-            };
-            prefillFromLocaleRowId = defaultRowId as string;
-          } else {
-            item._localeId = null;
-            item.locale = currentLocale;
-          }
-        } else {
-          item._localeId = null;
-          item.locale = currentLocale;
-        }
-      }
+    isNewItem = true;
+    const statusDefault = (globalDefinition.fields as any)?.status?.default ?? 'published';
+    // A real UUID, so saving doesn't persist the literal 'new' route param
+    item = {
+      id: itemId === 'new' ? randomUUID() : itemId,
+      title: `New ${globalDefinition.name.singular}`,
+      status: statusDefault,
+      created_at: getCurrentTimestamp(),
+      updated_at: getCurrentTimestamp()
+    };
+    if (isLocalized && currentLocale) {
+      item.locale = currentLocale;
+      item._localeId = null;
     }
   }
 
-  // entityId for child loads. For localized: prefer the locale row id; fall
-  // back to prefill source row id; fall back to main id.
-  const entityIdForChildren = (item as any)._localeId ?? prefillFromLocaleRowId ?? item.id;
+  // Child data hangs off the Owner: the translation when localized (the
+  // default locale's when pre-filling)
+  const entityIdForChildren = resolved?.ownerId ?? item.id;
 
   const tagFieldNames = Object.entries(globalDefinition.fields)
     .filter(([, def]) => (def as any).type === 'tags')
@@ -413,13 +281,10 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
 
   // Translated locales for the switcher
   let translatedLocales: string[] = [];
-  if (isLocalized && localesTable && !isNewItem) {
-    const fkField = `${slug}_id`;
-    const rows = await db
-      .select({ locale: localesTable.locale })
-      .from(localesTable)
-      .where(eq(localesTable[fkField], item.id));
-    translatedLocales = rows.map((r: any) => r.locale as string);
+  if (isLocalized && !isNewItem) {
+    translatedLocales = ((await translationsOf('global', slug, [item.id])).get(item.id) ?? []).map(
+      (t) => t.locale
+    );
   }
 
   return {

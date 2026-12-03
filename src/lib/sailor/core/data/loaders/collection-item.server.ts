@@ -28,6 +28,7 @@ import { randomUUID } from 'crypto';
 import { reidNestedRows, reidRows } from '../i18n-prefill.server';
 import { loadReverseRelations } from '../../../utils/data/loaders/reverse-loader';
 import { fieldsOf } from '../../content/definitions';
+import { labelsOf, resolveItem, translationsOf } from '../../content/rows.server';
 
 export interface LoadCollectionItemOptions {
   slug: string;
@@ -164,9 +165,6 @@ export async function loadCollectionItem(
   // through the existing loaders so each tag/relation/array/file/block query
   // targets the right scope.
   const isLocalized = (fieldConfigurations as any).collections?.[slug]?.localized === true;
-  const localesTable = isLocalized
-    ? (schema[`collection_${slug}_locales` as keyof typeof schema] as any)
-    : null;
   const { locales: contentLocales, defaultLocale } = getContentSettings();
 
   if (isLocalized && (!contentLocales || contentLocales.length === 0 || !defaultLocale)) {
@@ -179,50 +177,40 @@ export async function loadCollectionItem(
   const currentLocale: string | null = isLocalized ? locale || defaultLocale || null : null;
   const availableLocales = isLocalized ? (contentLocales as string[]) : [];
 
-  // Resolve the route param: try as an id first (UUIDs), then fall back to
-  // slug lookup so pretty URLs like /collections/posts/fixed-audit-post
-  // work alongside /collections/posts/<uuid>. For localized collections the
-  // slug lives on the `_locales` sibling — join to find it. Both URL forms
-  // continue to work post-resolve (no auto-canonicalization).
-  let existingItems = await db
-    .select()
-    .from(collectionTable)
-    .where(eq((collectionTable as any).id, itemId))
-    .limit(1);
-
-  if (existingItems.length === 0 && itemId !== 'new') {
-    let resolvedId: string | null = null;
-    if (isLocalized && localesTable) {
-      const row = await db
-        .select({ id: (localesTable as any)[`${slug}_id`] })
-        .from(localesTable)
-        .where(eq((localesTable as any).slug, itemId))
-        .limit(1);
-      resolvedId = (row[0]?.id as string) ?? null;
-    } else if ((collectionTable as any).slug) {
-      const row = await db
-        .select({ id: (collectionTable as any).id })
-        .from(collectionTable)
-        .where(eq((collectionTable as any).slug, itemId))
-        .limit(1);
-      resolvedId = (row[0]?.id as string) ?? null;
-    }
-    if (resolvedId) {
-      itemId = resolvedId;
-      existingItems = await db
-        .select()
-        .from(collectionTable)
-        .where(eq((collectionTable as any).id, itemId))
-        .limit(1);
-    }
-  }
+  // The route param is an id or, for pretty URLs, a slug. Soft-deleted items
+  // load too, so the editor can offer to restore them; a missing translation
+  // opens pre-filled from the default locale.
+  const resolved =
+    itemId === 'new'
+      ? null
+      : ((await resolveItem(
+          'collection',
+          slug,
+          { id: itemId },
+          {
+            locale: currentLocale,
+            missing: 'prefill',
+            deleted: 'include'
+          }
+        )) ??
+        (await resolveItem(
+          'collection',
+          slug,
+          { slug: itemId },
+          {
+            locale: currentLocale,
+            missing: 'prefill',
+            deleted: 'include'
+          }
+        )));
+  if (resolved) itemId = resolved.itemId;
 
   let page: Record<string, any>;
   let isNewItem = false;
   const blocks: any[] = [];
   const blockGroups: any[] = [];
 
-  if (existingItems.length === 0) {
+  if (!resolved) {
     isNewItem = true;
     const defaultTitle = `New ${collectionDefinition.name.singular}`;
     // Generate the row's eventual UUID upfront so the client submits a real
@@ -261,59 +249,13 @@ export async function loadCollectionItem(
       page.locale = currentLocale;
     }
   } else {
-    page = existingItems[0] as Record<string, any>;
+    page = resolved.row as Record<string, any>;
 
-    // For localized: merge in the `_locales` row for the active locale, with
-    // prefill from default-locale (clone-on-create UX) when the requested
-    // locale has no row yet.
-    let prefillFromLocaleRowId: string | null = null;
-    if (isLocalized && localesTable && currentLocale) {
-      const fkField = `${slug}_id`;
-      const localeRows = await db
-        .select()
-        .from(localesTable)
-        .where(and(eq(localesTable[fkField], itemId), eq(localesTable.locale, currentLocale)))
-        .limit(1);
-      if (localeRows.length > 0) {
-        const localeRow = localeRows[0] as Record<string, any>;
-        const { id: localeRowId, [fkField]: _ignored, ...localeContent } = localeRow;
-        page = { ...page, ...localeContent, _localeId: localeRowId, locale: currentLocale };
-      } else if (currentLocale !== defaultLocale) {
-        const defaultRows = await db
-          .select()
-          .from(localesTable)
-          .where(
-            and(eq(localesTable[fkField], itemId), eq(localesTable.locale, defaultLocale as string))
-          )
-          .limit(1);
-        if (defaultRows.length > 0) {
-          const defaultRow = defaultRows[0] as Record<string, any>;
-          const { id: defaultRowId, [fkField]: _ignored, ...defaultContent } = defaultRow;
-          page = {
-            ...page,
-            ...defaultContent,
-            _localeId: null,
-            locale: currentLocale,
-            _localePrefilledFrom: defaultLocale
-          };
-          prefillFromLocaleRowId = defaultRowId as string;
-        } else {
-          page._localeId = null;
-          page.locale = currentLocale;
-        }
-      } else {
-        page._localeId = null;
-        page.locale = currentLocale;
-      }
-    }
-
-    // Child tables anchor on `collection_<slug>` for both modes. For
-    // localized items the FK columns point at the `_locales` row id —
-    // surfaced as `_localeId` on the page. When prefilling a brand-new
-    // translation we read from the default-locale row's id.
+    // Child tables anchor on `collection_<slug>`, keyed on the Owner: the
+    // translation when localized (the default locale's when pre-filling).
     const tablePrefix = `collection_${slug}`;
     const junctionPrefix = slug;
-    const entityId = (page as any)._localeId ?? prefillFromLocaleRowId ?? itemId;
+    const entityId = resolved.ownerId ?? itemId;
 
     // Load tags
     try {
@@ -375,31 +317,20 @@ export async function loadCollectionItem(
           const targetIds = relationResult.rows.map((row: any) => row.target_id);
 
           if (targetIds.length > 0) {
-            let targetTable: string;
-            if (targetGlobal) {
-              targetTable = `global_${targetGlobal}`;
-            } else if (targetCollection) {
-              targetTable = `collection_${targetCollection}`;
-            } else {
+            const target = targetGlobal
+              ? (['global', targetGlobal] as const)
+              : targetCollection
+                ? (['collection', targetCollection] as const)
+                : null;
+            if (!target) {
               page[fieldName] = JSON.stringify(targetIds);
               continue;
             }
-
-            const targetResult = await db.run(
-              sql`SELECT id, title FROM ${sql.identifier(targetTable)} WHERE id IN (${sql.join(
-                targetIds.map((tid: any) => sql`${tid}`),
-                sql`, `
-              )})`
-            );
-
-            // `IN (...)` returns rows in whatever order the planner likes, so
-            // re-project onto `targetIds` to keep the junction's order.
-            const byId = new Map(
-              targetResult.rows.map((row: any) => [row.id, { id: row.id, title: row.title }])
-            );
+            // Keep the junction's order; deleted targets drop out
+            const labels = await labelsOf(target[0], target[1], targetIds);
             page[fieldName] = targetIds
-              .map((tid: any) => byId.get(tid))
-              .filter((item: any) => item !== undefined);
+              .filter((tid: string) => labels.has(tid))
+              .map((tid: string) => ({ id: tid, title: labels.get(tid)!.title }));
           } else {
             page[fieldName] = [];
           }
@@ -427,8 +358,7 @@ export async function loadCollectionItem(
       }
     }
 
-    // Load file fields for collection (loader honors page._localeId for parent_id)
-    await loadFileFields(page, collectionDefinition.fields, tablePrefix);
+    await loadFileFields(page, collectionDefinition.fields, tablePrefix, entityId);
 
     // Files nested inside array items: separate pass per row.
     for (const [fieldName, fieldDef] of Object.entries(collectionDefinition.fields)) {
@@ -588,14 +518,11 @@ export async function loadCollectionItem(
   // cross-locale revisions stream below. One query, two consumers.
   let translatedLocales: string[] = [];
   let localeRowMap: Map<string, string> = new Map(); // entity_id → locale
-  if (isLocalized && !isNewItem && localesTable) {
+  if (isLocalized && !isNewItem) {
     try {
-      const rows = await db
-        .select({ id: (localesTable as any).id, locale: localesTable.locale })
-        .from(localesTable)
-        .where(eq(localesTable[`${slug}_id`], itemId));
-      translatedLocales = rows.map((r: any) => r.locale as string);
-      localeRowMap = new Map(rows.map((r: any) => [r.id as string, r.locale as string]));
+      const rows = (await translationsOf('collection', slug, [itemId])).get(itemId) ?? [];
+      translatedLocales = rows.map((r) => r.locale);
+      localeRowMap = new Map(rows.map((r) => [r.localeId, r.locale]));
     } catch (err) {
       log.warn('Failed to load translated locales', { slug, id: itemId, err });
     }

@@ -19,6 +19,7 @@ import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import type { Pagination } from '../../types';
 import { fieldsOf } from '../../content/definitions';
+import { resolveItem } from '../../content/rows.server';
 
 export interface LoadGlobalsForListOptions {
   slug: string;
@@ -82,6 +83,8 @@ export async function loadGlobalsForList(
 
   let items: any[] = [];
   let existingData: any = {};
+  // The flat global's Owner: its translation (the default locale's when pre-filling)
+  let flatOwner: string | null = null;
   let pagination: Pagination | null = null;
 
   const isFlat = globalDefinition.dataType === 'flat';
@@ -117,68 +120,20 @@ export async function loadGlobalsForList(
 
   if (isFlat) {
     if (globalTable) {
-      let result: any[] = await db
-        .select()
-        .from(globalTable)
-        .where(and(eq((globalTable as any).id, slug), liveOnly(globalTable)))
-        .limit(1);
-
-      // Localized flat globals: JOIN the locale row. If the row for the
-      // current locale doesn't exist, try the default locale as a prefill
-      // (clone-on-create UX) — same as collections.
-      if (result.length > 0 && isLocalized && localesTable && currentLocale) {
-        const fkField = `${slug}_id`;
-        const localeRows = await db
-          .select()
-          .from(localesTable)
-          .where(
-            and(eq(localesTable[fkField], result[0].id), eq(localesTable.locale, currentLocale))
-          )
-          .limit(1);
-        if (localeRows.length > 0) {
-          const { id: localeRowId, [fkField]: _ignored, ...localeContent } = localeRows[0] as any;
-          result[0] = {
-            ...result[0],
-            ...localeContent,
-            _localeId: localeRowId,
-            locale: currentLocale
-          };
-        } else if (currentLocale !== defaultLocale) {
-          const defaultRows = await db
-            .select()
-            .from(localesTable)
-            .where(
-              and(
-                eq(localesTable[fkField], result[0].id),
-                eq(localesTable.locale, defaultLocale as string)
-              )
-            )
-            .limit(1);
-          if (defaultRows.length > 0) {
-            const {
-              id: _defaultId,
-              [fkField]: _ignored,
-              ...defaultContent
-            } = defaultRows[0] as any;
-            result[0] = {
-              ...result[0],
-              ...defaultContent,
-              _localeId: null,
-              locale: currentLocale,
-              _localePrefilledFrom: defaultLocale
-            };
-          } else {
-            result[0] = { ...result[0], _localeId: null, locale: currentLocale };
-          }
-        } else {
-          result[0] = { ...result[0], _localeId: null, locale: currentLocale };
-        }
-      }
+      // A missing translation opens pre-filled from the default locale
+      const resolved = await resolveItem(
+        'global',
+        slug,
+        {},
+        { locale: currentLocale, missing: 'prefill' }
+      );
+      flatOwner = resolved?.ownerId ?? null;
+      const result: any[] = resolved ? [resolved.row] : [];
 
       if (result.length > 0) {
         existingData = result[0];
 
-        const entityIdForChildren = (existingData as any)._localeId ?? existingData.id;
+        const entityIdForChildren = flatOwner ?? existingData.id;
 
         // Load array field data from relational tables. Tables live under
         // `<prefix>_<field>`; for localized globals the `global_id` FK
@@ -355,7 +310,7 @@ export async function loadGlobalsForList(
             .orderBy(asc((relationTable as any).global_id), asc((relationTable as any).sort));
 
           if (isFlat) {
-            const matchId = (existingData as any)._localeId ?? existingData.id;
+            const matchId = flatOwner ?? existingData.id;
             existingData[fieldName] = relResult.filter((row: any) => row.global_id === matchId);
           } else {
             const relData = relResult || [];
@@ -429,7 +384,8 @@ export async function loadGlobalsForList(
     if ((fieldDef as any).relation?.type !== 'many-to-many') continue;
 
     const owners = isFlat ? [existingData] : items;
-    const ownerId = (owner: any) => owner._localeId ?? owner.id;
+    const ownerId = (owner: any) =>
+      isFlat ? (flatOwner ?? owner.id) : (owner._localeId ?? owner.id);
     const ownerIds = owners.map(ownerId).filter(Boolean);
     const byOwner = await loadJunctionValuesForOwners(
       slug,
@@ -480,7 +436,7 @@ export async function loadGlobalsForList(
             .orderBy(asc((fileTable as any).parent_id), asc((fileTable as any).sort));
 
           if (isFlat) {
-            const matchId = (existingData as any)._localeId ?? existingData.id;
+            const matchId = flatOwner ?? existingData.id;
             const filteredFiles = fileResult.filter((row: any) => row.parent_id === matchId);
             const fileId = filteredFiles.length > 0 ? filteredFiles[0].file_id : '';
             existingData[fieldName] = fileId;
@@ -521,7 +477,7 @@ export async function loadGlobalsForList(
   // pass it as `_localeId`).
   const taggableType = tablePrefix;
   if (isFlat && existingData) {
-    const matchId = (existingData as any)._localeId ?? existingData.id;
+    const matchId = flatOwner ?? existingData.id;
     const tags = matchId ? await TagService.getTagsForEntity(taggableType, matchId) : [];
     Object.entries(globalDefinition.fields).forEach(([fieldName, fieldDef]) => {
       if ((fieldDef as any).type === 'tags') {

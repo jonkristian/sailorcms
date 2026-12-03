@@ -1,5 +1,6 @@
 import { db } from 'sailorcms/core/db/index.server';
 import { sql, ne, eq, and, asc, desc, count, inArray, type SQL } from 'drizzle-orm';
+import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import {
   loadBlocksForCollection,
@@ -499,21 +500,7 @@ async function _loadCollectionImpl<T extends CollectionTypes = CollectionTypes>(
 
     // Handle single item queries
     if (isSingleQuery) {
-      if (isLocalized) {
-        return await handleSingleLocalizedCollectionItem<T>(collectionSlug, {
-          itemSlug,
-          itemId,
-          status,
-          includeBlocks,
-          includeBreadcrumbs,
-          includeAuthors,
-          includeTranslations,
-          user,
-          locale,
-          fallback
-        });
-      }
-      return await handleSingleCollectionItem<T>(table, collectionSlug, {
+      return await handleSingleCollectionItem<T>(collectionSlug, {
         itemSlug,
         itemId,
         status,
@@ -521,7 +508,8 @@ async function _loadCollectionImpl<T extends CollectionTypes = CollectionTypes>(
         includeBreadcrumbs,
         includeAuthors,
         includeTranslations,
-        user
+        locale,
+        fallback
       });
     }
 
@@ -581,10 +569,18 @@ async function _loadCollectionImpl<T extends CollectionTypes = CollectionTypes>(
 }
 
 /**
- * Handle single collection item query
+ * One collection item by id or slug. For a localized collection the item is
+ * the requested locale's translation merged onto the main row, with:
+ *
+ *   - `_localeId`: the translation row id, which child data hangs off
+ *   - `locale`: the locale that backed the row
+ *   - `isFallback` + `requestedLocale` (when falling back): the default
+ *     locale's row stood in for a missing translation
+ *
+ * `item.id` is always the **main** row id, so it can be passed back to other
+ * utilities (`getCollections({ itemId })`) whatever the language.
  */
 async function handleSingleCollectionItem<T extends CollectionTypes = CollectionTypes>(
-  table: any,
   collectionSlug: string,
   options: {
     itemSlug?: string;
@@ -594,178 +590,28 @@ async function handleSingleCollectionItem<T extends CollectionTypes = Collection
     includeBreadcrumbs: boolean;
     includeAuthors: boolean;
     includeTranslations: boolean;
-    user?: User | null;
-  }
-): Promise<CollectionsSingleResult<T>> {
-  const {
-    itemSlug,
-    itemId,
-    status,
-    includeBlocks,
-    includeBreadcrumbs,
-    includeAuthors,
-    includeTranslations,
-    user
-  } = options;
-
-  const whereConditions = [liveOnly(table)];
-
-  if (itemSlug) {
-    whereConditions.push(eq((table as any).slug, itemSlug));
-  }
-  if (itemId) {
-    whereConditions.push(eq((table as any).id, itemId));
-  }
-
-  if (status !== 'all') {
-    whereConditions.push(eq((table as any).status, status));
-  }
-
-  const whereClause = whereConditions.length > 1 ? and(...whereConditions) : whereConditions[0];
-  const result = await db.select().from(table).where(whereClause).limit(1);
-
-  if (result.length === 0) {
-    return null;
-  }
-
-  const item = await enrichCollectionItem(result[0], collectionSlug, {
-    includeBlocks,
-    includeBreadcrumbs,
-    includeAuthors,
-    includeTranslations,
-    status: status as RelationStatus
-  });
-
-  return item as CollectionsSingleResult<T>;
-}
-
-/**
- * Handle single-item query for a localized collection.
- *
- * Storage shape: `collection_<slug>` holds identity (id, author, created_at,
- * deleted_at, deleted_by) and `collection_<slug>_locales` holds editable
- * content per locale, joined on `<slug>_id`. We JOIN them, resolve the
- * requested locale (with fallback to defaultLocale when allowed), and return
- * a flattened item shaped like a non-localized read with two extra fields:
- *
- *   - `_localeId`: the `_locales` row id. Loaders use this for junction
- *     `parent_id` queries (junctions FK to `_locales.id` for localized
- *     collections — see Phase 1b generator).
- *   - `locale`: the resolved locale code that backed this row.
- *   - `isFallback` (optional, `true`): set when the row came from the
- *     default locale because the requested one had no translation.
- *   - `requestedLocale` (optional): what the caller asked for, when
- *     `isFallback` is set — pair them to render banners like
- *     "Translation for {requestedLocale} pending".
- *
- * `item.id` is always the **main** row id so consumers can pass it back to
- * other utilities (`getCollections({ itemId })`) language-agnostically.
- */
-async function handleSingleLocalizedCollectionItem<T extends CollectionTypes = CollectionTypes>(
-  collectionSlug: string,
-  options: {
-    itemSlug?: string;
-    itemId?: string;
-    status: string;
-    includeBlocks: boolean | 'grouped';
-    includeBreadcrumbs: boolean;
-    includeAuthors: boolean;
-    includeTranslations: boolean;
-    user?: User | null;
     locale?: string;
     fallback?: 'default' | 'strict';
   }
 ): Promise<CollectionsSingleResult<T>> {
-  const {
-    itemSlug,
-    itemId,
-    status,
-    includeBlocks,
-    includeBreadcrumbs,
-    includeAuthors,
-    includeTranslations,
-    locale,
-    fallback
-  } = options;
+  const { itemSlug, itemId, status, locale, fallback } = options;
+  const resolved = await resolveItem(
+    'collection',
+    collectionSlug,
+    { id: itemId, slug: itemSlug },
+    {
+      locale,
+      status,
+      missing: fallback === 'strict' ? 'strict' : fallback === 'default' ? 'fallback' : undefined
+    }
+  );
+  if (!resolved) return null;
 
-  const mainTableName = `collection_${collectionSlug}`;
-  const localesTableName = `${mainTableName}_locales`;
-  const mainTable = (schema as any)[mainTableName];
-  const localesTable = (schema as any)[localesTableName];
-
-  if (!mainTable || !localesTable) {
-    console.error(
-      `Localized collection '${collectionSlug}' is missing tables ('${mainTableName}' / '${localesTableName}'). Run 'npx sailor db:update'.`
-    );
-    return null;
-  }
-
-  const { defaultLocale, fallback: settingsFallback } = getContentSettingsInternal();
-  const fallbackMode = fallback ?? settingsFallback;
-  const requestedLocale = locale ?? defaultLocale;
-
-  if (!requestedLocale) {
-    console.error(
-      `getCollections('${collectionSlug}', ...): no locale resolved. Pass { locale } or set content.i18n.default in templates/settings.ts.`
-    );
-    return null;
-  }
-
-  const fkField = `${collectionSlug}_id`;
-
-  const runQuery = async (resolveLocale: string) => {
-    const conditions = [liveOnly(mainTable), eq(localesTable.locale, resolveLocale)];
-    if (itemSlug) conditions.push(eq(localesTable.slug, itemSlug));
-    if (itemId) conditions.push(eq(mainTable.id, itemId));
-    if (status !== 'all') conditions.push(eq(localesTable.status, status));
-
-    return db
-      .select({ main: mainTable, locale: localesTable })
-      .from(mainTable)
-      .innerJoin(localesTable, eq(localesTable[fkField], mainTable.id))
-      .where(and(...conditions))
-      .limit(1);
-  };
-
-  let rows = await runQuery(requestedLocale);
-  let fellBack = false;
-
-  if (
-    rows.length === 0 &&
-    fallbackMode === 'default' &&
-    defaultLocale &&
-    requestedLocale !== defaultLocale
-  ) {
-    rows = await runQuery(defaultLocale);
-    fellBack = rows.length > 0;
-  }
-
-  if (rows.length === 0) return null;
-
-  const row = rows[0] as any;
-  const mainRow = row.main;
-  const localeRow = row.locale;
-
-  // Flatten: main provides identity (id, author, created_at, deleted_*);
-  // locale provides everything editable. Drop the locale row's own id and
-  // back-reference fkField so they don't leak into the user-facing shape —
-  // `_localeId` exposes the locale row id explicitly for loaders.
-  const { id: localeRowId, [fkField]: _ignoredFk, ...localeContent } = localeRow;
-  const flat: any = {
-    ...mainRow,
-    ...localeContent,
-    _localeId: localeRowId
-  };
-  if (fellBack) {
-    flat.isFallback = true;
-    flat.requestedLocale = requestedLocale;
-  }
-
-  const item = await enrichCollectionItem(flat, collectionSlug, {
-    includeBlocks,
-    includeBreadcrumbs,
-    includeAuthors,
-    includeTranslations,
+  const item = await enrichCollectionItem(resolved.row, collectionSlug, {
+    includeBlocks: options.includeBlocks,
+    includeBreadcrumbs: options.includeBreadcrumbs,
+    includeAuthors: options.includeAuthors,
+    includeTranslations: options.includeTranslations,
     status: status as RelationStatus
   });
 

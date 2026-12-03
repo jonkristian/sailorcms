@@ -11,7 +11,9 @@ import { childTableName } from '../../utils/string';
 export async function loadFileFields(
   item: any,
   fields: Record<string, any>,
-  tablePrefix: string
+  tablePrefix: string,
+  /** The Owner the files hang off; defaults to `item._localeId ?? item.id`. */
+  ownerId?: string
 ): Promise<void> {
   for (const [fieldName, fieldDef] of Object.entries(fields)) {
     if ((fieldDef as any).type === 'file') {
@@ -26,7 +28,7 @@ export async function loadFileFields(
         // Relation tables are snake_cased by the generator — a camelCase field
         // key (coverMobile) maps to collection_x_cover_mobile, not _coverMobile.
         const fileTableName = childTableName(tablePrefix, fieldName);
-        const parentId = item._localeId ?? item.id;
+        const parentId = ownerId ?? item._localeId ?? item.id;
         const fileResult = await db.run(
           sql`SELECT file_id FROM ${sql.identifier(fileTableName)}
               WHERE parent_id = ${parentId} AND parent_type IN ('collection', 'global', 'block')
