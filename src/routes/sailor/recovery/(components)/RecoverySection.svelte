@@ -11,6 +11,10 @@
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
+  import { refreshAll } from '$app/navigation';
+  import { toast } from 'sailorcms/core/ui/toast';
+  import { pluralize } from 'sailorcms/utils/ui/text';
   import { m } from '$sailor/i18n';
 
   type Item = {
@@ -31,19 +35,25 @@
     hasPreviousPage: boolean;
   };
 
-  /** A recovery screen: the deleted items of one type, to restore or delete for good. */
+  type Result = { success: boolean };
+
+  /**
+   * A recovery screen: the deleted items of one type, to restore or delete for
+   * good. `restore` and `purge` act on one item; this does the asking, the
+   * batching and the reporting.
+   */
   let {
     title,
     description,
     pagination,
     titleColumnLabel = m.recovery_col_title(),
-    labels = { singular: 'item', plural: 'items' },
+    labels = { singular: m.common_item_singular(), plural: m.common_item_plural() },
     items,
     canRestore,
     canPurge,
     showPreview = false,
-    onRestore,
-    onPurge
+    restore,
+    purge
   }: {
     title: string;
     description: string;
@@ -54,9 +64,57 @@
     canRestore: boolean;
     canPurge: boolean;
     showPreview?: boolean;
-    onRestore: (ids: string[]) => Promise<void> | void;
-    onPurge: (items: Array<{ id: string; title: string }>) => void;
+    restore: (id: string) => Promise<Result>;
+    purge: (id: string) => Promise<Result>;
   } = $props();
+
+  /** Run on each id; how many worked and how many didn't. */
+  async function each(ids: string[], act: (id: string) => Promise<Result>) {
+    const results = await Promise.all(ids.map((id) => act(id).catch(() => ({ success: false }))));
+    const ok = results.filter((r) => r.success).length;
+    return { ok, failed: results.length - ok };
+  }
+
+  const itemsLabel = (count: number) => pluralize(count, labels.singular, labels.plural);
+
+  async function onRestore(ids: string[]) {
+    if (!ids.length) return;
+    const { ok, failed } = await each(ids, restore);
+    if (ok && !failed) toast.success(m.toast_items_restored({ count: ok, items: itemsLabel(ok) }));
+    else if (ok) toast.error(m.toast_restore_partial({ ok, failed }));
+    else toast.error(m.toast_restore_failed());
+    await refreshAll();
+  }
+
+  let purging = $state<Array<{ id: string; title: string }>>([]);
+  let purgeOpen = $state(false);
+  let purgeBusy = $state(false);
+
+  function onPurge(picked: Array<{ id: string; title: string }>) {
+    if (!picked.length) return;
+    purging = picked;
+    purgeOpen = true;
+  }
+
+  async function confirmPurge() {
+    purgeBusy = true;
+    try {
+      const { ok, failed } = await each(
+        purging.map((item) => item.id),
+        purge
+      );
+      if (ok && !failed) {
+        toast.success(m.toast_items_permanent_deleted({ count: ok, items: itemsLabel(ok) }));
+      } else if (ok) toast.error(m.toast_delete_partial({ ok, failed }));
+      else toast.error(m.toast_permanent_delete_failed());
+      selection.clearSelection();
+      await refreshAll();
+      purgeOpen = false;
+      purging = [];
+    } finally {
+      purgeBusy = false;
+    }
+  }
 
   // Recovery section is mounted under `/sailor/recovery/{collections,globals}/[slug]`
   // — opt into pathname-based selection reset so switching `[slug]` clears.
@@ -157,3 +215,13 @@
     {/snippet}
   </DataTable>
 </div>
+
+<DeleteDialog
+  bind:open={purgeOpen}
+  itemCount={purging.length || 1}
+  {labels}
+  itemName={purging.length === 1 ? purging[0].title : ''}
+  onConfirm={confirmPurge}
+  isLoading={purgeBusy}
+  permanent
+/>
