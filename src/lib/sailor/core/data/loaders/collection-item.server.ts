@@ -526,13 +526,9 @@ export async function loadCollectionItem(
   }
 
   // Prefill-from-default-locale clones content as a starting draft for the
-  // new translation. The save path uses `INSERT OR REPLACE` keyed on row id,
-  // so reusing the default-locale's ids would re-point existing rows at the
-  // new locale on save (moving the block off the source translation instead
-  // of cloning it). Assign fresh UUIDs here so the save inserts new rows and
-  // the source translation keeps its own. Done in the loader (not by
-  // dropping ids and letting the persister fill in) so the form has stable
-  // keys for {#each} / drag-reorder between load and save.
+  // new translation. Fresh ids make the save insert copies for the new
+  // translation, and give the form stable keys for {#each} / drag-reorder
+  // between load and save.
   if ((page as any)._localePrefilledFrom) {
     // Re-ID groups first and build an old→new map so child blocks can repoint
     // their group_id to the freshly-cloned group rows.

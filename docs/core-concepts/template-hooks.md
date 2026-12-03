@@ -123,4 +123,4 @@ Keep hook bodies fast or push them to a queue. A 2-second `sendMail` adds 2 seco
 | Admin global save (`saveGlobal`, every data type) | Same, for globals                                   |
 | `createGlobalItem` (public-endpoint utility)      | `afterCreate` only; `user: null`                    |
 
-Recovery routes (restore, hard delete) and bulk imports (WordPress import) **do not** fire hooks — they bypass the persisters by design. If you need to react to a WordPress import, run a post-import script.
+Recovery routes (restore, hard delete) and bulk imports (WordPress import) **do not** fire hooks — they bypass the save path by design. If you need to react to a WordPress import, run a post-import script.

@@ -52,6 +52,7 @@ For UI-facing changes, run the dev server and exercise the feature; `npm test` c
 
 - **Schema workflow:** edit `templates/` → run `npx sailor db:update`. `generated/` and `drizzle/` are gitignored (each install generates its own), so only the template change is committed. Do **not** write Drizzle schema or migrations by hand.
 - **Table naming** lives in `core/content/storage.ts`, shared by the generator and the runtime. Change names there, never inline.
+- **Saving content** goes through the save module: `saveEntity` / `saveMany` in `core/content/save.ts` (the app's instance is `save.server.ts`), for collections, globals and blocks alike. Admin remote functions call it; don't write content tables from routes.
 - **Tests:** `npm test` (vitest) runs against the fixture project in `tests/fixtures/project`. After changing the generator or the fixture templates, run `npm run test:fixtures` and commit the regenerated fixture files.
 - **Remote functions** have non-trivial call-context rules (`.run()` vs awaiting directly differs between server load, universal load, components, and event handlers). Check `src/lib/sailor/remote/*.remote.ts` for established patterns before adding one.
 - **Experimental features are intentionally on** (`sveltekit({...})` in `vite.config.ts`): `experimental.remoteFunctions` and `compilerOptions.experimental.async` (the latter is required because SvelteKit remote functions use `hydratable()` internally — turning it off makes `query()` / `command()` throw `experimental_async_required` at runtime). Don't "fix" them off.

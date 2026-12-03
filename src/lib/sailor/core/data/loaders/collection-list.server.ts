@@ -153,7 +153,7 @@ function resolveRelationOrderBy(
 /**
  * `ownerIdKey` is which id on each item the junction's owner column holds. For a
  * localized collection that is the `_locales` row, not the main row — the same
- * thing `resolveRelationFilter` returns and the item persister writes. Reading
+ * thing `resolveRelationFilter` returns and the save module writes. Reading
  * these with the main row id matched nothing, so every `showInTable`
  * many-to-many column came back empty for localized collections.
  */

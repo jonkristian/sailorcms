@@ -233,55 +233,6 @@ export function generateSlug(
 }
 
 /**
- * Sanitizes ID values to prevent orphaned records and invalid references
- * Converts invalid values (empty strings, '[]', etc.) to null
- * Validates UUID format for non-null values
- * @param value - The ID value to sanitize (parent_id, relation IDs, etc.)
- * @returns A valid UUID string or null
- */
-export function sanitizeId(value: any): string | null {
-  // Handle falsy values and common invalid strings
-  if (!value || value === '' || value === '[]' || value === 'null' || value === 'undefined') {
-    return null;
-  }
-
-  // For non-string values, convert to string first
-  const stringValue = String(value);
-
-  // Check if it's a valid UUID format (supports both v4 and other versions)
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-  if (uuidRegex.test(stringValue)) {
-    return stringValue;
-  }
-
-  // Invalid format, treat as null to prevent orphaned records
-  return null;
-}
-
-/**
- * Normalizes relation field inputs to extract IDs from objects or arrays
- * Handles common patterns like {id: "uuid"} or [{id: "uuid"}] or "uuid"
- * @param key - The field key (used to check if it's a relation field)
- * @param value - The input value to normalize
- * @returns The normalized ID value or the original value if not a relation field
- */
-export function normalizeRelationId(key: string, value: any): any {
-  if (!key.endsWith('_id')) return value;
-
-  if (value && typeof value === 'object' && 'id' in value) {
-    return (value as any).id ?? null;
-  }
-
-  if (Array.isArray(value) && value.length > 0) {
-    const first = value[0] as any;
-    return typeof first === 'object' ? (first?.id ?? null) : (first ?? null);
-  }
-
-  return value ?? null;
-}
-
-/**
  * Helper to parse JSON values or return original string
  * Useful for settings where values might be stored as JSON strings
  */

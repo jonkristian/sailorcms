@@ -73,8 +73,8 @@ export class CollectionGenerator {
    *
    * Child tables (arrays, files, m2m junctions) keep the same names as
    * non-localized — no `_locales` segment in their names. Their `parent_id` /
-   * `collection_id` columns reference `_locales.id` at runtime; the loaders /
-   * persisters resolve that via `_localeId`.
+   * `collection_id` columns reference `_locales.id` at runtime; the loaders
+   * and the save module resolve that via `_localeId`.
    */
   generateLocalizedTables(collectionSlug, definition, coreFields) {
     const tables = [];

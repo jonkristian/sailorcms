@@ -398,15 +398,10 @@ export async function loadGlobalItem(opts: LoadGlobalItemOptions): Promise<LoadG
   // not own. Status 'all' so the editor shows drafts too.
   await loadReverseRelations(item, globalDefinition.fields ?? {}, 'all');
 
-  // Localized-prefill path: array/file rows just loaded came from the
-  // source-locale's `_locales.id` and still carry their original row ids.
-  // On save, the persister would `INSERT OR REPLACE` those rows under the
-  // new translation's `_locales.id` — moving them off the source (or
-  // producing duplicates depending on FK shape). Assign fresh UUIDs so the
-  // save treats each row as a new insert and the source translation keeps
-  // its own. Done in the loader (not by dropping ids and letting the
-  // persister fill in) so the form has stable keys for {#each} between
-  // load and save.
+  // Localized-prefill path: array rows just loaded belong to the source
+  // translation. Fresh ids make the save insert copies for the new
+  // translation, and give the form stable keys for {#each} between load and
+  // save.
   if ((item as any)._localePrefilledFrom) {
     for (const [fieldName, fieldDef] of Object.entries(globalDefinition.fields)) {
       const fd: any = fieldDef;
