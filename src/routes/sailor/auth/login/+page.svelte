@@ -18,7 +18,8 @@
   // Only known notices, so a link can't put its own text on the sign-in page
   const notices: Record<string, () => string> = {
     'account-created': m.auth_signup_account_created,
-    'password-reset': m.auth_reset_success_message
+    'password-reset': m.auth_reset_success_message,
+    'registration-closed': m.auth_registration_closed
   };
   const notice = $derived(notices[page.url.searchParams.get('message') ?? '']?.());
 

@@ -1194,5 +1194,6 @@
   "error_failed_title": "This page couldn’t load",
   "error_failed_text": "Something went wrong while loading it. Reloading usually fixes it.",
   "error_reload": "Reload",
-  "error_reference": "Reference: {id}"
+  "error_reference": "Reference: {id}",
+  "auth_registration_closed": "New accounts aren’t open on this site. Ask an admin to invite you."
 }

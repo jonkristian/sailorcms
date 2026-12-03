@@ -1194,5 +1194,6 @@
   "error_failed_title": "Siden kunne ikke lastes",
   "error_failed_text": "Noe gikk galt under lasting. Last inn på nytt, så ordner det seg som regel.",
   "error_reload": "Last inn på nytt",
-  "error_reference": "Referanse: {id}"
+  "error_reference": "Referanse: {id}",
+  "auth_registration_closed": "Det er ikke mulig å opprette nye kontoer her. Be en administrator om å invitere deg."
 }
