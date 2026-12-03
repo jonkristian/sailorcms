@@ -21,6 +21,8 @@ export interface UserPreferences {
   nav_expanded?: boolean;
   /** Whether the list of the collection's items is open beside the editor. */
   items_panel?: boolean;
+  /** Whether the page route (block outline) shows beside the editor; shown unless false. */
+  page_route?: boolean;
   /** Per list (`global_faq`, `collection_pages`), the items turned from how it starts. */
   folds?: Record<string, string[]>;
   // Future: theme override, default landing page, etc.

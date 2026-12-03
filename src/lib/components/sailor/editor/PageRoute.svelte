@@ -1,5 +1,7 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
+  import X from '@lucide/svelte/icons/x';
+  import IconAction from './IconAction.svelte';
   import CountPill from '../CountPill.svelte';
   import { m } from '$sailor/i18n';
   import { keyLabel } from 'sailorcms/core/ui/keys';
@@ -23,6 +25,7 @@
     onOpen,
     onInsert,
     onMove,
+    onClose,
     tools
   }: {
     stops: RouteStop[];
@@ -33,6 +36,8 @@
     onInsert: (index: number, outside?: boolean) => void;
     /** Move a block before or after a stop or group, or first into a group. */
     onMove?: (id: string, target: string, where: 'before' | 'after' | 'into') => void;
+    /** Hides the route; adds a close button beside its title. */
+    onClose?: () => void;
     /** Controls beside the route's title, e.g. removing the focused blocks. */
     tools?: Snippet;
   } = $props();
@@ -253,6 +258,9 @@
       </p>
     </div>
     {@render tools?.()}
+    {#if onClose}
+      <IconAction icon={X} label={m.editor_route_hide()} onclick={onClose} />
+    {/if}
   </div>
 
   <!-- One route line with every block numbered on it. A group is a tinted box around

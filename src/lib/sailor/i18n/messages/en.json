@@ -764,6 +764,8 @@
   "toast_home_set": "Home page set",
   "toast_home_unset": "No longer the home page",
   "toast_home_failed": "Couldn't change the home page",
+  "editor_route_show": "Show page route",
+  "editor_route_hide": "Hide page route",
   "editor_route_title": "Page route",
   "editor_route_hint": "Click a block to edit only that one.",
   "editor_route_focusing": "Editing {count} of {total}",

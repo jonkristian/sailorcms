@@ -55,6 +55,7 @@
   import { tick, untrack } from 'svelte';
   import Kbd from 'sailorcms/components/sailor/Kbd.svelte';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
+  import ListTree from '@lucide/svelte/icons/list-tree';
   import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
   import HeaderActionButton from 'sailorcms/components/sailor/HeaderActionButton.svelte';
   import ItemsPanel from 'sailorcms/components/sailor/editor/ItemsPanel.svelte';
@@ -457,6 +458,17 @@
 
   // Blocks in display order (groups flattened away), as the route and focus mode see them
   const orderedBlocks = $derived(dragDropData.filter((item) => item.kind !== 'group'));
+
+  // The page route beside the editor: worth showing once there are blocks to move
+  // between, and hidden on request, remembered per user. Hiding it ends any focus,
+  // which only the route can clear.
+  const routeUseful = $derived(data.hasBlocks && orderedBlocks.length > 1);
+  const routeOpen = $derived(routeUseful && uiPreference('page_route') !== false);
+
+  function toggleRoute() {
+    if (routeOpen) focus.clear();
+    setUiPreference('page_route', !routeOpen);
+  }
   const blockById = $derived(new Map(orderedBlocks.map((item) => [item.id, item])));
 
   // With blocks, the main fields become the first stop on the page, a "Details" card
@@ -983,6 +995,14 @@
         pressed={itemsOpen || itemsSheet}
         onclick={toggleItems}
       />
+      {#if routeUseful && !itemsOpen}
+        <HeaderActionButton
+          icon={ListTree}
+          title={routeOpen ? m.editor_route_hide() : m.editor_route_show()}
+          pressed={routeOpen}
+          onclick={toggleRoute}
+        />
+      {/if}
       <!-- In the header, not over the page, so it never pushes the blocks down -->
       {#if data.hasBlocks && stops.length}
         <HeaderActionButton
@@ -1015,7 +1035,7 @@
     {/snippet}
   </Header>
   <div class="flex flex-col gap-6 px-6 md:flex-row xl:gap-10">
-    {#if itemsOpen || (data.hasBlocks && stops.length)}
+    {#if itemsOpen || routeOpen}
       <!-- One width for the outline and the items list, so switching doesn't move the page -->
       <aside class="hidden w-64 shrink-0 xl:block">
         <div
@@ -1036,6 +1056,7 @@
               onOpen={openBlock}
               onInsert={(index, outside) => openPicker(index - offset, outside)}
               onMove={placeBlock}
+              onClose={toggleRoute}
               tools={blockTools}
             />
           {/if}

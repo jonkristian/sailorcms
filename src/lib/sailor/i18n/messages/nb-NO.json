@@ -764,6 +764,8 @@
   "toast_home_set": "Forsiden er endret",
   "toast_home_unset": "Ikke lenger forside",
   "toast_home_failed": "Kunne ikke endre forsiden",
+  "editor_route_show": "Vis sideoversikt",
+  "editor_route_hide": "Skjul sideoversikt",
   "editor_route_title": "Sideoversikt",
   "editor_route_hint": "Klikk en blokk for å redigere bare den.",
   "editor_route_focusing": "Redigerer {count} av {total}",
