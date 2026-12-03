@@ -9,37 +9,12 @@
 // reindex pass).
 
 import { sql, eq, and } from 'drizzle-orm';
-import { pathToFileURL } from 'url';
-import { existsSync, readdirSync } from 'fs';
+import { existsSync } from 'fs';
 import path from 'path';
 import { createCliDbOrFail, getConsumerSchemaOrFail } from '../utils.js';
+import { loadTemplates } from './templates.js';
 
 const TEXT_FIELD_TYPES = new Set(['string', 'text', 'textarea', 'wysiwyg', 'email', 'link']);
-
-// Scan each template file directly instead of going through the barrel's
-// `index.ts` — Node's strict ESM resolver doesn't rewrite `./posts` to
-// `./posts.ts` inside the barrel, so importing files one-by-one avoids the
-// broken intermediate re-exports.
-async function loadDefinitionsFromDir(dir) {
-  if (!existsSync(dir)) return {};
-  const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'index.ts');
-  const defs = {};
-  for (const file of files) {
-    const mod = await import(pathToFileURL(path.join(dir, file)).href);
-    for (const exp of Object.values(mod)) {
-      if (
-        exp &&
-        typeof exp === 'object' &&
-        typeof exp.slug === 'string' &&
-        exp.fields &&
-        typeof exp.fields === 'object'
-      ) {
-        defs[exp.slug] = exp;
-      }
-    }
-  }
-  return defs;
-}
 
 async function loadConsumerTemplates(targetDir) {
   const base = path.join(targetDir, 'src', 'lib', 'sailor', 'templates');
@@ -48,10 +23,8 @@ async function loadConsumerTemplates(targetDir) {
       'Sailor templates not found at src/lib/sailor/templates. Run "npx sailor core:init" first.'
     );
   }
-  return {
-    collectionDefinitions: await loadDefinitionsFromDir(path.join(base, 'collections')),
-    globalDefinitions: await loadDefinitionsFromDir(path.join(base, 'globals'))
-  };
+  const { collections, globals } = await loadTemplates(targetDir);
+  return { collectionDefinitions: collections, globalDefinitions: globals };
 }
 
 function collectTextFieldNames(fields) {

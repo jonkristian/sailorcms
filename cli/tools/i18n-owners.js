@@ -7,9 +7,8 @@
 // left behind).
 
 import path from 'path';
-import { existsSync } from 'fs';
-import { pathToFileURL } from 'url';
 import { sql } from 'drizzle-orm';
+import { loadTemplates, typescriptImporter } from './templates.js';
 
 let modules = null;
 
@@ -28,14 +27,6 @@ async function contentModules() {
     modules = { storage, effectiveFields };
   }
   return modules;
-}
-
-async function typescriptImporter() {
-  if (process.versions.bun || process.env.TSX) {
-    return (file) => import(pathToFileURL(file).href);
-  }
-  const { tsImport } = await import('tsx/esm/api');
-  return (file) => tsImport(pathToFileURL(file).href, import.meta.url);
 }
 
 async function tableExists(db, name) {
@@ -278,10 +269,7 @@ export async function deleteOwned(db, kind, slug, template, ownerIds, blocks = {
   }
 }
 
-/** Every block template in the project, by slug, from `templates/blocks/index.ts`. */
+/** Every block template in the project, by slug. */
 export async function loadBlockTemplates(targetDir) {
-  const index = path.join(targetDir, 'src', 'lib', 'sailor', 'templates', 'blocks', 'index.ts');
-  if (!existsSync(index)) return {};
-  const load = await typescriptImporter();
-  return (await load(index)).blockDefinitions ?? {};
+  return (await loadTemplates(targetDir)).blocks;
 }

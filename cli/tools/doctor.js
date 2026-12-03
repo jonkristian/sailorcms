@@ -6,7 +6,7 @@
 // user passes --fix. Reports are read-only by default.
 import fs from 'fs-extra';
 import path from 'path';
-import { existsSync, readdirSync } from 'fs';
+import { existsSync } from 'fs';
 import { pathToFileURL } from 'url';
 import { sql } from 'drizzle-orm';
 import {
@@ -32,6 +32,7 @@ import {
 } from '../kit3.js';
 import { runAccountIssuerRepair, runCredentialAccountIdRepair } from './db-repair-accounts.js';
 import { countOnMain, moveToTranslation } from './i18n-owners.js';
+import { loadTemplates } from './templates.js';
 
 const SOURCE_EXTS = new Set(['.svelte', '.ts', '.js', '.tsx', '.jsx', '.mjs', '.cjs']);
 
@@ -542,30 +543,15 @@ async function checkDbLocked(targetDir) {
 const I18N_MAIN_KEEP = new Set(['id', 'created_at', 'deleted_at', 'deleted_by']);
 
 async function loadLocalizedEntities(targetDir) {
+  const { collections, globals } = await loadTemplates(targetDir);
   const out = [];
-  for (const kind of ['collection', 'global']) {
-    const dir = path.join(
-      targetDir,
-      'src',
-      'lib',
-      'sailor',
-      'templates',
-      kind === 'collection' ? 'collections' : 'globals'
-    );
-    if (!existsSync(dir)) continue;
-    const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'index.ts');
-    for (const file of files) {
-      const mod = await import(pathToFileURL(path.join(dir, file)).href);
-      for (const exp of Object.values(mod)) {
-        if (
-          exp &&
-          typeof exp === 'object' &&
-          typeof exp.slug === 'string' &&
-          exp.localized === true
-        ) {
-          out.push({ kind, slug: exp.slug, fields: exp.fields ?? {}, template: exp });
-        }
-      }
+  for (const [kind, defs] of [
+    ['collection', collections],
+    ['global', globals]
+  ]) {
+    for (const [slug, def] of Object.entries(defs)) {
+      if (def?.localized === true)
+        out.push({ kind, slug, fields: def.fields ?? {}, template: def });
     }
   }
   return out;
@@ -783,24 +769,10 @@ async function checkI18nOrphanLocales(targetDir) {
 // surfaces those mismatches (the fix — rewriting a PK + repointing child FKs —
 // is left manual).
 async function loadFlatGlobals(targetDir) {
-  const out = [];
-  const dir = path.join(targetDir, 'src', 'lib', 'sailor', 'templates', 'globals');
-  if (!existsSync(dir)) return out;
-  const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'index.ts');
-  for (const file of files) {
-    const mod = await import(pathToFileURL(path.join(dir, file)).href);
-    for (const exp of Object.values(mod)) {
-      if (
-        exp &&
-        typeof exp === 'object' &&
-        typeof exp.slug === 'string' &&
-        exp.dataType === 'flat'
-      ) {
-        out.push({ slug: exp.slug });
-      }
-    }
-  }
-  return out;
+  const { globals } = await loadTemplates(targetDir);
+  return Object.entries(globals)
+    .filter(([, def]) => def?.dataType === 'flat')
+    .map(([slug]) => ({ slug }));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

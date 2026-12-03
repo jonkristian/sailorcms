@@ -15,12 +15,13 @@
 // `_locales` row, and the child / taggables passes are no-ops once converted.
 
 import { randomUUID } from 'crypto';
-import { existsSync, readdirSync } from 'fs';
+import { existsSync } from 'fs';
 import { pathToFileURL } from 'url';
 import path from 'path';
 import { sql } from 'drizzle-orm';
 import { loadConsumerEnv } from '../utils.js';
-import { moveToTranslation } from './i18n-owners.js';
+import { loadTemplates } from './templates.js';
+import { deleteOwned, loadBlockTemplates, moveToMain, moveToTranslation } from './i18n-owners.js';
 
 async function openLibsqlClient(targetDir) {
   await loadConsumerEnv(targetDir);
@@ -43,23 +44,8 @@ async function loadSettings(targetDir) {
 }
 
 async function loadEntityDefinition(targetDir, kind, slug) {
-  const dir = path.join(
-    targetDir,
-    'src',
-    'lib',
-    'sailor',
-    'templates',
-    kind === 'collection' ? 'collections' : 'globals'
-  );
-  if (!existsSync(dir)) return null;
-  const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'index.ts');
-  for (const file of files) {
-    const mod = await import(pathToFileURL(path.join(dir, file)).href);
-    for (const exp of Object.values(mod)) {
-      if (exp && typeof exp === 'object' && exp.slug === slug) return exp;
-    }
-  }
-  return null;
+  const templates = await loadTemplates(targetDir);
+  return (kind === 'collection' ? templates.collections : templates.globals)[slug] ?? null;
 }
 
 async function tableColumns(db, tableName) {
@@ -213,4 +199,64 @@ export async function runI18nMigrations(targetDir, pendingMigrations) {
     );
     console.log('   Run `sailor doctor` to review vestigial content columns on main tables.');
   }
+}
+
+/**
+ * Turn localization off for entities whose template dropped `localized: true`.
+ * Runs while the transitional schema (full main + `_locales`) is applied:
+ * each item keeps one translation, whose values are copied onto its main row
+ * and whose arrays, files, relations, blocks, tags and revisions move there.
+ * The other translations are deleted with everything they own. The next
+ * migration drops `_locales`.
+ */
+export async function runUnlocalizeMigrations(targetDir, pending) {
+  if (!pending || pending.length === 0) return;
+  const db = await openLibsqlClient(targetDir);
+  if (!db) return;
+  const blocks = await loadBlockTemplates(targetDir);
+
+  for (const m of pending) {
+    const discardIds = Object.values(m.discarded).flat();
+    await deleteOwned(db, m.kind, m.slug, m.template, discardIds, blocks);
+    for (const id of discardIds) {
+      await db.run(sql`DELETE FROM ${sql.identifier(m.localesTable)} WHERE id = ${id}`);
+    }
+
+    const fk = `${m.slug}_id`;
+    const mainCols = await tableColumns(db, m.mainTable);
+    const skip = new Set(['id', fk, 'locale', 'created_at', 'deleted_at', 'deleted_by']);
+    const copyCols = (await tableColumns(db, m.localesTable)).filter(
+      (col) => mainCols.includes(col) && !skip.has(col)
+    );
+    for (const { mainId, translationId } of m.kept) {
+      if (copyCols.length === 0) break;
+      await db.run(
+        sql`UPDATE ${sql.identifier(m.mainTable)} SET ${sql.join(
+          copyCols.map(
+            (col) =>
+              sql`${sql.identifier(col)} = (SELECT ${sql.identifier(col)} FROM ${sql.identifier(m.localesTable)} WHERE id = ${translationId})`
+          ),
+          sql`, `
+        )} WHERE id = ${mainId}`
+      );
+    }
+    await moveToMain(
+      db,
+      m.kind,
+      m.slug,
+      m.template,
+      m.kept.map(({ mainId, translationId }) => [translationId, mainId])
+    );
+    console.log(
+      `  • ${m.kind}:${m.slug} — ${m.kept.length} item(s) back on ${m.mainTable}` +
+        (discardIds.length ? `, ${discardIds.length} other translation(s) deleted` : '')
+    );
+  }
+  console.log('   Run `npx sailor search:reindex` to rebuild the search index for them.');
+}
+
+/** `content.i18n.default` from the project's settings, or null. */
+export async function defaultLocaleOf(targetDir) {
+  const settings = await loadSettings(targetDir);
+  return settings.content?.i18n?.default ?? null;
 }

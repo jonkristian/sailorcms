@@ -6,8 +6,12 @@ import {
   runMigrations,
   stripLegacyDbScripts
 } from '../utils.js';
-import { detectLocalizedMigrations, printPendingMigrations } from './db-localize-detector.js';
-import { runI18nMigrations } from './db-i18n-migrator.js';
+import {
+  detectLocalizedMigrations,
+  detectUnlocalizeMigrations,
+  printPendingMigrations
+} from './db-localize-detector.js';
+import { defaultLocaleOf, runI18nMigrations, runUnlocalizeMigrations } from './db-i18n-migrator.js';
 import { execSync } from 'child_process';
 import { existsSync } from 'fs';
 import fs from 'fs-extra';
@@ -17,7 +21,11 @@ export function registerDbUpdate(program) {
   program
     .command('db:update')
     .description('Update local database schema from template changes')
-    .action(async () => {
+    .option(
+      '--discard-translations',
+      'When turning localization off, delete the translations that are not kept'
+    )
+    .action(async (options) => {
       try {
         const targetDir = process.cwd();
 
@@ -65,10 +73,32 @@ export function registerDbUpdate(program) {
           printPendingMigrations(pendingLocalizations);
         }
 
+        // Entities that dropped `localized: true` but still have `_locales`.
+        // Each item keeps one translation; deleting the rest needs consent.
+        const pendingUnlocalize =
+          (await detectUnlocalizeMigrations(targetDir, await defaultLocaleOf(targetDir))) ?? [];
+        const discarding = pendingUnlocalize.flatMap((m) =>
+          Object.entries(m.discarded).map(
+            ([locale, ids]) =>
+              `  • ${`${m.kind}:${m.slug}`.padEnd(32)} ${ids.length} '${locale}' translation(s)`
+          )
+        );
+        if (discarding.length > 0 && !options.discardTranslations) {
+          console.error(
+            '❌ Turning localization off keeps one translation per item, so these would be deleted:'
+          );
+          console.error(discarding.join('\n'));
+          console.error(
+            '   Back up first (`npx sailor db:backup`), then re-run with --discard-translations, or set `localized: true` back.'
+          );
+          process.exit(1);
+        }
+        const flipping = [...(pendingLocalizations ?? []), ...pendingUnlocalize];
+
         // ── Phase 1: transitional shape + data copy (only if flipping) ────
         // Skipped entirely in steady state — no flips means no phase 1 work.
-        if (pendingLocalizations && pendingLocalizations.length > 0) {
-          const transitionalSlugs = pendingLocalizations.map((m) => m.slug).join(',');
+        if (flipping.length > 0) {
+          const transitionalSlugs = flipping.map((m) => m.slug).join(',');
           process.env.SAILOR_TRANSITIONAL_LOCALIZED = transitionalSlugs;
           try {
             console.log('Phase 1/2: applying transitional schema for flipping entities…');
@@ -81,6 +111,7 @@ export function registerDbUpdate(program) {
             // _locales now exists with relaxed-full main still intact — copy
             // main rows over and re-point child tables. Idempotent.
             await runI18nMigrations(targetDir, pendingLocalizations);
+            await runUnlocalizeMigrations(targetDir, pendingUnlocalize);
           } finally {
             delete process.env.SAILOR_TRANSITIONAL_LOCALIZED;
           }

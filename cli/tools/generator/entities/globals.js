@@ -14,7 +14,9 @@ export class GlobalGenerator {
    * Generate all tables for a global definition
    */
   generateTables(globalSlug, definition, coreFields) {
-    if (definition.localized) {
+    // A transitional slug keeps the localized shape for one cycle in either
+    // direction, so the migrator can copy between main and `_locales`
+    if (definition.localized || this.transitionalLocalized.has(globalSlug)) {
       return this.generateLocalizedTables(globalSlug, definition, coreFields);
     }
 

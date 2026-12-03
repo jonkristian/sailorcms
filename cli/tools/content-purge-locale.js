@@ -11,45 +11,23 @@
 //
 // SQLite/libsql only — Postgres falls through with a clear message.
 
-import { existsSync, readdirSync } from 'fs';
+import { existsSync } from 'fs';
 import { pathToFileURL } from 'url';
 import path from 'path';
 import readline from 'readline';
 import { sql } from 'drizzle-orm';
 import { loadConsumerEnv } from '../utils.js';
 import { deleteOwned, loadBlockTemplates } from './i18n-owners.js';
-
-async function loadDefinitionsFromDir(dir) {
-  if (!existsSync(dir)) return {};
-  const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'index.ts');
-  const defs = {};
-  for (const file of files) {
-    const mod = await import(pathToFileURL(path.join(dir, file)).href);
-    for (const exp of Object.values(mod)) {
-      if (
-        exp &&
-        typeof exp === 'object' &&
-        typeof exp.slug === 'string' &&
-        exp.fields &&
-        typeof exp.fields === 'object'
-      ) {
-        defs[exp.slug] = exp;
-      }
-    }
-  }
-  return defs;
-}
+import { loadTemplates } from './templates.js';
 
 async function loadLocalizedEntities(targetDir) {
-  const base = path.join(targetDir, 'src', 'lib', 'sailor', 'templates');
-  const collections = await loadDefinitionsFromDir(path.join(base, 'collections'));
-  const globals = await loadDefinitionsFromDir(path.join(base, 'globals'));
+  const { collections, globals } = await loadTemplates(targetDir);
   const out = [];
   for (const [slug, def] of Object.entries(collections)) {
-    if (def.localized === true) out.push({ kind: 'collection', slug, template: def });
+    if (def?.localized === true) out.push({ kind: 'collection', slug, template: def });
   }
   for (const [slug, def] of Object.entries(globals)) {
-    if (def.localized === true) out.push({ kind: 'global', slug, template: def });
+    if (def?.localized === true) out.push({ kind: 'global', slug, template: def });
   }
   return out;
 }

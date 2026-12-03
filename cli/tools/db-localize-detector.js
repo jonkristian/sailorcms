@@ -7,43 +7,16 @@
 // Postgres is not yet supported — DATABASE_URL pointing at Postgres falls
 // through silently. SQLite/Turso (libsql) covers the dominant case for now.
 
-import { existsSync, readdirSync } from 'fs';
-import { pathToFileURL } from 'url';
-import path from 'path';
 import { sql } from 'drizzle-orm';
 import { loadConsumerEnv } from '../utils.js';
+import { loadTemplates } from './templates.js';
 
-async function loadDefinitionsFromDir(dir) {
-  if (!existsSync(dir)) return {};
-  const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'index.ts');
-  const defs = {};
-  for (const file of files) {
-    const mod = await import(pathToFileURL(path.join(dir, file)).href);
-    for (const exp of Object.values(mod)) {
-      if (
-        exp &&
-        typeof exp === 'object' &&
-        typeof exp.slug === 'string' &&
-        exp.fields &&
-        typeof exp.fields === 'object'
-      ) {
-        defs[exp.slug] = exp;
-      }
-    }
-  }
-  return defs;
-}
-
-async function loadLocalizedCollections(targetDir) {
-  const base = path.join(targetDir, 'src', 'lib', 'sailor', 'templates', 'collections');
-  const all = await loadDefinitionsFromDir(base);
-  return Object.fromEntries(Object.entries(all).filter(([, def]) => def.localized === true));
-}
-
-async function loadLocalizedGlobals(targetDir) {
-  const base = path.join(targetDir, 'src', 'lib', 'sailor', 'templates', 'globals');
-  const all = await loadDefinitionsFromDir(base);
-  return Object.fromEntries(Object.entries(all).filter(([, def]) => def.localized === true));
+/** Collection or global templates, by slug, that are (or aren't) localized. */
+async function templatesWhere(targetDir, group, localized) {
+  const all = (await loadTemplates(targetDir))[group];
+  return Object.fromEntries(
+    Object.entries(all).filter(([, def]) => (def?.localized === true) === localized)
+  );
 }
 
 /**
@@ -95,8 +68,8 @@ async function countRows(db, tableName) {
  * treat null as "skip" and proceed with the normal db:update flow.
  */
 export async function detectLocalizedMigrations(targetDir) {
-  const localizedCollections = await loadLocalizedCollections(targetDir);
-  const localizedGlobals = await loadLocalizedGlobals(targetDir);
+  const localizedCollections = await templatesWhere(targetDir, 'collections', true);
+  const localizedGlobals = await templatesWhere(targetDir, 'globals', true);
 
   if (
     Object.keys(localizedCollections).length === 0 &&
@@ -129,6 +102,49 @@ export async function detectLocalizedMigrations(targetDir) {
   for (const slug of Object.keys(localizedCollections)) await checkEntity('collection', slug);
   for (const slug of Object.keys(localizedGlobals)) await checkEntity('global', slug);
 
+  return needed;
+}
+
+/**
+ * Detect entities whose template no longer has `localized: true` but whose
+ * `_locales` table is still in the DB. Each item keeps one translation (the
+ * default locale's, else its first): returns `{ kind, slug, template,
+ * mainTable, localesTable, kept, discarded }`, where `discarded` counts the
+ * other translations, by locale.
+ *
+ * Returns `null` on Postgres (or when DATABASE_URL is unset).
+ */
+export async function detectUnlocalizeMigrations(targetDir, defaultLocale) {
+  const db = await openLibsqlClient(targetDir);
+  if (!db) return null;
+  const needed = [];
+  for (const kind of ['collection', 'global']) {
+    const group = kind === 'collection' ? 'collections' : 'globals';
+    for (const [slug, template] of Object.entries(await templatesWhere(targetDir, group, false))) {
+      const mainTable = `${kind}_${slug}`;
+      const localesTable = `${mainTable}_locales`;
+      if (!(await sqliteTableExists(db, localesTable))) continue;
+      const r = await db.run(
+        sql.raw(`SELECT id, "${slug}_id" AS main_id, locale FROM "${localesTable}" ORDER BY locale`)
+      );
+      const byItem = new Map();
+      for (const row of r.rows || []) {
+        if (!byItem.has(row.main_id)) byItem.set(row.main_id, []);
+        byItem.get(row.main_id).push(row);
+      }
+      const kept = [];
+      const discarded = {};
+      for (const [mainId, rows] of byItem) {
+        const keep = rows.find((row) => row.locale === defaultLocale) ?? rows[0];
+        kept.push({ mainId, translationId: keep.id });
+        for (const row of rows) {
+          if (row === keep) continue;
+          discarded[row.locale] = (discarded[row.locale] ?? []).concat(row.id);
+        }
+      }
+      needed.push({ kind, slug, template, mainTable, localesTable, kept, discarded });
+    }
+  }
   return needed;
 }
 

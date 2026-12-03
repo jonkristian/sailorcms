@@ -33,7 +33,7 @@ export const settings: SailorSettings = {
 - If `content.i18n.locales` is unset, Paraglide's `locales` are used.
 - If `content.i18n.default` is unset, Paraglide's `baseLocale` is used.
 - Adding a locale to `content.i18n.locales` is a settings change only — no schema migration. Existing items gain support for the new locale; editors translate one at a time, prefilled from the default.
-- Removing a locale is also a settings change — existing `_locales` rows for the removed locale stay in the DB (data-preservation default). Cleanup is queued for a future `sailor content:purge-locale <code>` CLI.
+- Removing a locale is also a settings change — existing `_locales` rows for the removed locale stay in the DB (data-preservation default). To delete them, run `npx sailor content:purge-locale <code>`, which also deletes what those translations own (arrays, files, relations, blocks, tags, revisions).
 
 ---
 
@@ -65,7 +65,8 @@ What this changes:
 - The generator emits a `collection_posts_locales` sibling table holding every editable field, plus `slug`, `status`, `updated_at`, `last_modified_by`. One row per `(item, locale)`.
 - File / relation / tag junctions point at `_locales.id` rather than `main.id` — each translation owns its own selections.
 - Block tables stay single-language. On first save of a translation, blocks are deep-cloned from the source translation so each language gets independent block instances.
-- Run `npx sailor db:update` once after flipping the flag. For an existing populated entity, the auto-migrator copies main rows into `_locales` at the default locale and re-points child-table FKs.
+- Run `npx sailor db:update` once after flipping the flag. For an existing populated entity, the auto-migrator copies main rows into `_locales` at the default locale and moves arrays, files, relations, blocks, tags and revisions onto those translations.
+- Turning localization off again works the same way: remove `localized: true` and run `npx sailor db:update`. Each item keeps one translation (the default locale's, or its only one), which moves back onto the main row. When items have other translations, `db:update` lists them and stops; back up, then re-run with `--discard-translations` to delete them.
 
 Collections / globals without `localized: true` are unchanged — single-language, no `_locales` sibling.
 
@@ -546,6 +547,6 @@ The `Sitemap:` line is stamped absolute (robots.txt requires it). `allow` / `dis
 
 - **Flat globals** (`dataType: 'flat'`) aren't localized — open an issue if you have a use case (the core mechanism would work; we deferred to keep v1 scope tight).
 - **Core `files` and `tags` tables** stay single-language. Per-usage `alt_override` on file junctions is per-locale already (junction FKs to `_locales.id`); tag selections are per-locale too. What's not yet translatable: file metadata in the media library (`alt`, `title`, `description`) and tag labels themselves. `files_locales` / `tags_locales` are queued.
-- **Removing a locale** doesn't auto-purge `_locales` rows for that locale — run `npx sailor content:purge-locale <code>` (destructive; prompts to confirm). `npx sailor doctor` surfaces orphan codes under the `i18n:orphan-locales` check.
+- **Removing a locale** doesn't auto-purge `_locales` rows for that locale — run `npx sailor content:purge-locale <code>` (destructive; prompts to confirm; deletes what the translations own too). `npx sailor doctor` surfaces orphan codes under the `i18n:orphan-locales` check, and content an earlier flip left on the main row under `i18n:content-on-main`.
 - **Staleness indicator** — comparing each translation's `updated_at` against the default-locale row's `updated_at` to flag "may need update" siblings in the locale switcher — queued.
 - **Cross-locale revisions UI** — revisions are correctly scoped per translation; the History dialog shows one stream at a time. Per-item history is split across N translations; merging chronologically with locale labels is queued.

@@ -14,7 +14,9 @@ export class CollectionGenerator {
    * Generate all tables for a collection definition
    */
   generateTables(collectionSlug, definition, coreFields) {
-    if (definition.localized) {
+    // A transitional slug keeps the localized shape for one cycle in either
+    // direction, so the migrator can copy between main and `_locales`
+    if (definition.localized || this.transitionalLocalized.has(collectionSlug)) {
       return this.generateLocalizedTables(collectionSlug, definition, coreFields);
     }
 
