@@ -1,44 +1,61 @@
-// SvelteKit remote functions for individual collection items.
-//
-// Thin wrapper around the `saveCollectionItem` persister — auth and request
-// context (locals.user, permissions) are resolved here, then the save itself
-// runs in the data-layer primitive. Localized vs non-localized branching
-// lives in the persister, not here.
+// SvelteKit remote functions for individual collection items. Saves go to the
+// save module (`core/content/save.server.ts`).
 
 import { command, getRequestEvent } from '$app/server';
-import { saveCollectionItem as saveCollectionItemPersister } from 'sailorcms/core/data/persisters/collection-item.server';
+import { can } from 'sailorcms/core/security.server';
+import { saveEntity, savedRow } from 'sailorcms/core/content/save.server';
+import { TagService } from 'sailorcms/core/services/tag.server';
+import { taggableType } from 'sailorcms/core/content/storage';
 
 /**
- * Save collection item (create or update). Routes through the
- * `saveCollectionItem` persister in `core/data/persisters/`.
+ * Save a collection item: create or update, with its arrays, files,
+ * relations, tags, blocks and block groups. Fields left out of `data` are not
+ * touched. Returns the saved row and tags so the editor can pick up values
+ * the save changed, such as a de-duplicated slug.
  */
-export const saveCollectionItem = command(
+export const saveCollection = command(
   'unchecked',
   async ({
     collectionSlug,
     itemId,
-    formData
+    data,
+    locale
   }: {
     collectionSlug: string;
     itemId: string;
-    formData: Record<string, any>;
+    data: Record<string, unknown>;
+    /** For localized collections: the translation to write. Defaults to the default locale. */
+    locale?: string;
   }) => {
     const { locals } = getRequestEvent();
-
-    // Resolve permissions once and pass through — the persister is a data
-    // primitive and doesn't reach into request locals.
-    const [canCreate, canUpdate] = await Promise.all([
-      locals.security.hasPermission('create', 'content'),
-      locals.security.hasPermission('update', 'content')
+    if (!locals.user?.id) return { success: false as const, error: 'Unauthorized' };
+    const [create, update] = await Promise.all([
+      can('create', 'content'),
+      can('update', 'content')
     ]);
+    if (!create && !update) return { success: false as const, error: 'Forbidden' };
 
-    return await saveCollectionItemPersister({
-      collectionSlug,
-      itemId,
-      formData,
-      user: locals.user ?? null,
-      canCreate,
-      canUpdate
+    const result = await saveEntity({
+      kind: 'collection',
+      slug: collectionSlug,
+      id: itemId,
+      data,
+      locale,
+      user: locals.user,
+      allow: { create, update }
     });
+    if (!result.success) return result;
+
+    const item = await savedRow({
+      kind: 'collection',
+      slug: collectionSlug,
+      itemId: result.itemId,
+      entityId: result.entityId
+    });
+    const tags = await TagService.getTagsForEntity(
+      taggableType('collection', collectionSlug),
+      result.entityId
+    );
+    return { ...result, item, tags };
   }
 );

@@ -1,6 +1,6 @@
 // Collection-item loader for the admin edit page.
 //
-// Mirror of `core/data/persisters/collection-item.server.ts` on the read side.
+// The read side of the save module (`core/content/save.ts`).
 // Loads a single collection item with all its child data — tags, relations,
 // arrays, files, blocks — plus author user details, revisions, and locale
 // switcher inputs for localized collections. Routes consume this and add
@@ -15,7 +15,7 @@ import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { getCurrentTimestamp } from '../../utils/date';
 import { TagService } from '../../services/tag.server';
-import { loadBlockFields } from '../../content/blocks.server';
+import { loadBlockFields } from './blocks';
 import { blockGroupsEnabled } from '$sailor/generated/block-groups';
 import { loadFileFields } from './file-loader';
 import { loadFileFields as loadNestedFileFields } from '../../../utils/data/loaders/file-loader';

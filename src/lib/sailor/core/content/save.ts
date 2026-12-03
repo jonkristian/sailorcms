@@ -21,6 +21,7 @@ import {
   ownerId,
   storageKind,
   taggableType,
+  unwrapId,
   type EntityKind,
   type FieldConfig
 } from './storage';
@@ -119,7 +120,13 @@ class SaveError extends Error {
 export function createSaveModule(deps: SaveDeps) {
   const { db, schema } = deps;
 
-  const table = (name: string): Loose => schema[name];
+  // Tables by their database name; a few export under another key (`blockGroups`)
+  const byName = new Map<string, Loose>();
+  for (const value of Object.values(schema)) {
+    const name = value?.[Symbol.for('drizzle:Name')];
+    if (typeof name === 'string') byName.set(name, value);
+  }
+  const table = (name: string): Loose => byName.get(name);
   const hasColumn = (t: Loose, column: string): boolean =>
     !!t && typeof t === 'object' && column in t && !!t[column]?.name;
 
@@ -135,7 +142,7 @@ export function createSaveModule(deps: SaveDeps) {
     const data = input.data ?? {};
     const allow = input.allow ?? { create: true, update: true };
     if (!user?.id) throw new SaveError('Unauthorized');
-    if (kind !== 'global') throw new SaveError(`Saving ${kind}s is not supported yet`);
+    if (kind === 'block') return writeStandaloneBlock(tx, input);
 
     const definition = definitionOf(kind, slug);
     const fields: Record<string, FieldConfig> = definition.fields ?? {};
@@ -154,19 +161,12 @@ export function createSaveModule(deps: SaveDeps) {
     const locale = locales ? input.locale || deps.defaultLocale?.() || null : null;
     if (locales && !locale) throw new SaveError(`No locale given for '${slug}' and no default set`);
 
-    // Split the submission into row columns and everything stored elsewhere
-    const columns: Record<string, unknown> = {};
-    const children: [string, FieldConfig, unknown][] = [];
-    for (const [name, raw] of Object.entries(data)) {
-      const field = fields[name];
-      if (!field || SYSTEM_COLUMNS.has(name)) continue;
-      const value = normalizeInput(field, raw);
-      if (storageKind(field) === 'column') columns[name] = value;
-      else children.push([name, field, value]);
-    }
+    const { columns, children } = split(fields, data);
     if (typeof columns.slug === 'string') columns.slug = slugify(columns.slug);
     if (columns.sort === null) delete columns.sort;
-    if (columns.author === null || columns.author === '') delete columns.author;
+    if ('author' in columns) columns.author = unwrapId(columns.author);
+    if (columns.author === null) delete columns.author;
+    if ('parent_id' in columns) columns.parent_id = unwrapId(columns.parent_id);
     if (columns.parent_id === itemId) columns.parent_id = null;
 
     const now = new Date();
@@ -276,6 +276,35 @@ export function createSaveModule(deps: SaveDeps) {
 
     // Child values hang off the Owner: the translation when localized
     const owner = ownerId(itemId, locales ? entityId : null);
+    await writeChildren(tx, kind, slug, owner, itemId, children, now);
+
+    if (kind === 'collection') {
+      // Groups first, so blocks can follow a group that got a fresh id
+      const groupIds = Array.isArray(data.blockGroups)
+        ? await writeGroups(tx, owner, data.blockGroups as Loose[], now)
+        : new Map<string, string>();
+      if (Array.isArray(data.blocks)) {
+        await writeBlocks(tx, owner, data.blocks as Loose[], groupIds, now, user);
+      }
+    }
+
+    return { kind, slug, itemId, entityId, locale, created, data, user };
+  }
+
+  /**
+   * Write the values stored outside the entity's row: arrays, files,
+   * junctions and tags keyed on `owner`, reverse fields on `targetId`.
+   */
+  async function writeChildren(
+    tx: Loose,
+    kind: EntityKind,
+    slug: string,
+    owner: string,
+    targetId: string,
+    children: [string, FieldConfig, unknown][],
+    now: Date
+  ): Promise<void> {
+    const mainName = mainTable(kind, slug);
     for (const [name, field, value] of children) {
       switch (storageKind(field)) {
         case 'array':
@@ -315,12 +344,266 @@ export function createSaveModule(deps: SaveDeps) {
           break;
         case 'reverse':
           // This item is the junction's target, which is always a main row id
-          await writeReverse(tx, field, itemId, value as string[], now);
+          await writeReverse(tx, field, targetId, value as string[], now);
           break;
       }
     }
+  }
 
-    return { kind, slug, itemId, entityId, locale, created, data, user };
+  /** Split submitted values into row columns and values stored elsewhere. */
+  function split(fields: Record<string, FieldConfig>, data: Record<string, unknown>) {
+    const columns: Record<string, unknown> = {};
+    const children: [string, FieldConfig, unknown][] = [];
+    for (const [name, raw] of Object.entries(data)) {
+      const field = fields[name];
+      if (!field || SYSTEM_COLUMNS.has(name)) continue;
+      const value = normalizeInput(field, raw);
+      if (storageKind(field) === 'column') columns[name] = value;
+      else children.push([name, field, value]);
+    }
+    return { columns, children };
+  }
+
+  /**
+   * Ids for submitted rows: a missing id, or one another owner's row already
+   * holds (a copied item, say), gets a fresh one. Returns the ids in order and
+   * the old-to-new mapping.
+   */
+  async function claimIds(
+    tx: Loose,
+    t: Loose,
+    owned: Set<string>,
+    submitted: (string | null)[]
+  ): Promise<{ ids: string[]; renamed: Map<string, string> }> {
+    const foreign = submitted.filter((id): id is string => !!id && !owned.has(id));
+    const taken = new Set<string>(
+      foreign.length
+        ? (await tx.select({ id: t.id }).from(t).where(inArray(t.id, foreign))).map(
+            (r: Loose) => r.id
+          )
+        : []
+    );
+    const renamed = new Map<string, string>();
+    const ids = submitted.map((id) => {
+      const next = !id || taken.has(id) ? generateUUID() : id;
+      if (id) renamed.set(id, next);
+      return next;
+    });
+    return { ids, renamed };
+  }
+
+  const idOf = (row: Loose): string | null =>
+    row && typeof row.id === 'string' && row.id ? row.id : null;
+
+  /** Bring a collection item's block groups in line with `groups`. Returns old-to-new ids. */
+  async function writeGroups(
+    tx: Loose,
+    owner: string,
+    groups: Loose[],
+    now: Date
+  ): Promise<Map<string, string>> {
+    const t = table('block_groups');
+    if (!t) return new Map();
+    const rows = groups.filter((group) => group && typeof group === 'object');
+    const existing: Loose[] = await tx
+      .select({ id: t.id })
+      .from(t)
+      .where(eq(t.collection_id, owner));
+    const owned = new Set<string>(existing.map((row) => row.id));
+    const { ids, renamed } = await claimIds(tx, t, owned, rows.map(idOf));
+    const kept = new Set(ids);
+    const gone = [...owned].filter((id) => !kept.has(id));
+    if (gone.length) await tx.delete(t).where(inArray(t.id, gone));
+
+    for (const [i, group] of rows.entries()) {
+      const values: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(group)) {
+        if (SYSTEM_COLUMNS.has(key) || key === 'collection_id' || value === undefined) continue;
+        if (hasColumn(t, key)) values[key] = value;
+      }
+      values.sort = Number.isFinite(Number(group.sort)) ? Number(group.sort) : i;
+      values.updated_at = now;
+      if (owned.has(ids[i])) {
+        await tx.update(t).set(values).where(eq(t.id, ids[i]));
+      } else {
+        await tx.insert(t).values({ ...values, id: ids[i], collection_id: owner, created_at: now });
+      }
+    }
+    return renamed;
+  }
+
+  /**
+   * Bring a collection item's blocks in line with `blocks`, matched by id
+   * across every block type: blocks that are gone are deleted with their
+   * arrays, files, relations and tags.
+   */
+  async function writeBlocks(
+    tx: Loose,
+    owner: string,
+    blocks: Loose[],
+    groupIds: Map<string, string>,
+    now: Date,
+    user: SaveUser
+  ): Promise<void> {
+    const types = deps.definitions.blocks ?? {};
+    const submitted = blocks.filter(
+      (block) =>
+        block &&
+        typeof block.blockType === 'string' &&
+        types[block.blockType] &&
+        table(mainTable('block', block.blockType))
+    );
+
+    for (const type of Object.keys(types)) {
+      const t = table(mainTable('block', type));
+      if (!t || !hasColumn(t, 'collection_id')) continue;
+      const existing: Loose[] = await tx
+        .select({ id: t.id })
+        .from(t)
+        .where(eq(t.collection_id, owner));
+      const owned = new Set<string>(existing.map((row) => row.id));
+      const mine = submitted.filter((block) => block.blockType === type);
+      const { ids } = await claimIds(tx, t, owned, mine.map(idOf));
+      const kept = new Set(ids);
+      await deleteBlocks(
+        tx,
+        type,
+        [...owned].filter((id) => !kept.has(id))
+      );
+
+      for (const [i, block] of mine.entries()) {
+        const group = typeof block.group_id === 'string' ? block.group_id : null;
+        await writeBlock(
+          tx,
+          type,
+          ids[i],
+          isRecord(block.content) ? block.content : {},
+          {
+            collection_id: owner,
+            group_id: group ? (groupIds.get(group) ?? group) : null,
+            sort: Number.isFinite(Number(block.sort))
+              ? Number(block.sort)
+              : submitted.indexOf(block)
+          },
+          owned.has(ids[i]),
+          now,
+          user
+        );
+      }
+    }
+  }
+
+  /** Write one block row and its child values. */
+  async function writeBlock(
+    tx: Loose,
+    type: string,
+    id: string,
+    content: Record<string, unknown>,
+    place: Record<string, unknown> | null,
+    exists: boolean,
+    now: Date,
+    user: SaveUser
+  ): Promise<void> {
+    const fields: Record<string, FieldConfig> = definitionOf('block', type).fields ?? {};
+    const t = table(mainTable('block', type));
+    const { columns, children } = split(fields, content);
+    delete columns.sort;
+    const values = { ...only(columns, t), ...(place ?? {}) };
+    if (hasColumn(t, 'updated_at')) values.updated_at = now;
+
+    if (exists) {
+      await tx.update(t).set(values).where(eq(t.id, id));
+    } else {
+      await tx.insert(t).values({
+        ...requiredBlanks(fields, t, values),
+        ...defaults(fields, t, user, values),
+        ...values,
+        id,
+        ...(hasColumn(t, 'created_at') ? { created_at: now } : {})
+      });
+    }
+    await writeChildren(tx, 'block', type, id, id, children, now);
+  }
+
+  /** Empty values for required block columns the submission left out. */
+  function requiredBlanks(
+    fields: Record<string, FieldConfig>,
+    t: Loose,
+    given: Record<string, unknown>
+  ): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [name, field] of Object.entries(fields)) {
+      if (!field?.required || name in given || SYSTEM_COLUMNS.has(name)) continue;
+      if (storageKind(field) !== 'column' || !hasColumn(t, name)) continue;
+      out[name] = field.type === 'boolean' ? false : field.type === 'number' ? 0 : '';
+    }
+    return out;
+  }
+
+  /** Delete blocks of one type with their arrays, files, relations and tags. */
+  async function deleteBlocks(tx: Loose, type: string, ids: string[]): Promise<void> {
+    const t = table(mainTable('block', type));
+    if (!t || ids.length === 0) return;
+    const blockMain = mainTable('block', type);
+    for (const [name, field] of Object.entries(definitionOf('block', type).fields ?? {})) {
+      const storage = storageKind(field as FieldConfig);
+      if (storage === 'array') {
+        const rowsTable = childTable(blockMain, name);
+        const rows = table(rowsTable);
+        if (!rows) continue;
+        const below: Loose[] = await tx
+          .select({ id: rows.id })
+          .from(rows)
+          .where(inArray(rows[ownerColumn('block')], ids));
+        await deleteRows(
+          tx,
+          rowsTable,
+          (field as FieldConfig).items?.properties ?? {},
+          below.map((row) => row.id)
+        );
+      } else if (storage === 'file') {
+        const files = table(childTable(blockMain, name));
+        if (files) await tx.delete(files).where(inArray(files.parent_id, ids));
+      } else if (storage === 'junction') {
+        const j = table(junctionTable(type, name, field as FieldConfig));
+        if (j) await tx.delete(j).where(inArray(j[ownerColumn('block')], ids));
+      } else if (storage === 'tags') {
+        const taggables = table('taggables');
+        await tx
+          .delete(taggables)
+          .where(
+            and(
+              eq(taggables.taggable_type, taggableType('block', type)),
+              inArray(taggables.taggable_id, ids)
+            )
+          );
+      }
+    }
+    await tx.delete(t).where(inArray(t.id, ids));
+  }
+
+  /** A block saved on its own: it must exist, and keeps its place. */
+  async function writeStandaloneBlock(tx: Loose, input: SaveInput): Promise<SavedEntity> {
+    const { slug, user } = input;
+    definitionOf('block', slug);
+    const t = table(mainTable('block', slug));
+    const id = input.id;
+    const [existing] = id ? await tx.select({ id: t.id }).from(t).where(eq(t.id, id)).limit(1) : [];
+    if (!existing) throw new SaveError('Blocks are created with their collection item');
+    if (input.allow && !input.allow.update) {
+      throw new SaveError('You do not have permission to update content');
+    }
+    await writeBlock(tx, slug, existing.id, input.data ?? {}, null, true, new Date(), user);
+    return {
+      kind: 'block',
+      slug,
+      itemId: existing.id,
+      entityId: existing.id,
+      locale: null,
+      created: false,
+      data: input.data ?? {},
+      user
+    };
   }
 
   /** `values` limited to columns `t` has. */
@@ -376,22 +659,7 @@ export function createSaveModule(deps: SaveDeps) {
     const existing: Loose[] = await tx.select({ id: t.id }).from(t).where(eq(t[ownerCol], owner));
     const owned = new Set<string>(existing.map((row) => row.id));
 
-    // An id held by another owner's row (a copied item, say) gets a fresh one
-    const submitted = rows.map((row) => (typeof row.id === 'string' && row.id ? row.id : null));
-    const foreign = submitted.filter((id): id is string => !!id && !owned.has(id));
-    const taken = new Set<string>(
-      foreign.length
-        ? (await tx.select({ id: t.id }).from(t).where(inArray(t.id, foreign))).map(
-            (r: Loose) => r.id
-          )
-        : []
-    );
-    const renamed = new Map<string, string>();
-    const ids = submitted.map((id) => {
-      const next = !id || taken.has(id) ? generateUUID() : id;
-      if (id) renamed.set(id, next);
-      return next;
-    });
+    const { ids, renamed } = await claimIds(tx, t, owned, rows.map(idOf));
     const kept = new Set(ids);
 
     await deleteRows(
@@ -728,4 +996,8 @@ export function describeFailure(error: unknown): { error: string; field?: string
     return { error: 'Referenced item no longer exists.' };
   }
   return { error: error instanceof Error ? error.message : 'Failed to save' };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }

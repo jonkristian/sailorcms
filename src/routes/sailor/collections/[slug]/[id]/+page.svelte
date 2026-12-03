@@ -44,7 +44,7 @@
   import OverlayLoader from 'sailorcms/components/sailor/OverlayLoader.svelte';
   import { headerRevisions } from 'sailorcms/core/ui/header-revisions.svelte';
   import type { FlatItem } from 'sailorcms/components/sailor/dnd/types.ts';
-  import { saveCollectionItem } from './data.remote';
+  import { saveCollection } from './data.remote';
   import { restoreCollectionItem } from '../../data.remote.js';
   import { goto, refreshAll } from '$app/navigation';
   import { AlertTriangle, RotateCcw } from '@lucide/svelte';
@@ -192,10 +192,11 @@
     if (submitting) return false;
     submitting = true;
     try {
-      const result = await saveCollectionItem({
+      const result = await saveCollection({
         collectionSlug: data.slug,
         itemId: data.page.id,
-        formData: snapshot as Record<string, any>
+        data: snapshot as Record<string, any>,
+        locale: data.currentLocale ?? undefined
       });
       if (!result.success) {
         toast.error(result.error || m.revisions_restore_failed());
@@ -285,10 +286,11 @@
       }
 
       // Call remote function
-      const result = await saveCollectionItem({
+      const result = await saveCollection({
         collectionSlug: data.slug,
         itemId: data.page.id,
-        formData: formPayload
+        data: formPayload,
+        locale: data.currentLocale ?? undefined
       });
 
       if (result.success) {

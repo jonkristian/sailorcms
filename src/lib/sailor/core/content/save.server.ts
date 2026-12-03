@@ -70,11 +70,16 @@ async function afterSave(saved: SavedEntity): Promise<void> {
   }
 }
 
-/** The saved item as hooks see it: the main row with its translation merged in. */
-async function savedRow({ kind, slug, itemId, entityId, locale }: SavedEntity) {
+/** A saved item's row as the editor and hooks see it: the main row with its translation merged in. */
+export async function savedRow({
+  kind,
+  slug,
+  itemId,
+  entityId
+}: Pick<SavedEntity, 'kind' | 'slug' | 'itemId' | 'entityId'>) {
   const main = tables[mainTable(kind, slug)];
   const [mainRow] = await db.select().from(main).where(eq(main.id, itemId)).limit(1);
-  if (!locale) return mainRow;
+  if (entityId === itemId) return mainRow;
   const locales = tables[localesTable(kind, slug)];
   const [localeRow] = await db.select().from(locales).where(eq(locales.id, entityId)).limit(1);
   return localeRow ? { ...mainRow, ...localeRow, id: itemId, _localeId: entityId } : mainRow;
