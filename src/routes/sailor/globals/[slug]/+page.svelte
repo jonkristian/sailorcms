@@ -1,9 +1,8 @@
 <script lang="ts">
   import PrefillNotice from 'sailorcms/components/sailor/PrefillNotice.svelte';
   import type { PageData } from './$types';
-  import { toast, toastResult } from 'sailorcms/core/ui/toast';
+  import { toast } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
-  import { pluralize } from 'sailorcms/utils/ui/text';
   import { goto } from '$app/navigation';
   import { refreshAll } from '$app/navigation';
   import { TableView, RepeatableNestedView, RepeatableInlineView } from '../(components)';
@@ -14,7 +13,7 @@
   import { FoldState, parentIds } from 'sailorcms/components/sailor/fold-state.svelte';
   import { untrack } from 'svelte';
   import { generateUUID } from 'sailorcms/core/utils/common';
-  import { deleteGlobalItem, reorderGlobalItems, saveGlobal } from '../data.remote.js';
+  import { reorderGlobalItems, saveGlobal } from '../data.remote.js';
   import OverlayLoader from 'sailorcms/components/sailor/OverlayLoader.svelte';
 
   const { data }: { data: PageData } = $props();
@@ -68,65 +67,6 @@
   let submitting = $state(false);
 
   let canCreate = $derived(data.permissions.globals.create);
-
-  // Handle delete item
-  async function handleDelete(itemId: string) {
-    try {
-      const result = await deleteGlobalItem({
-        globalSlug: data.global.slug,
-        itemId: itemId
-      });
-
-      if (toastResult(result, m.toast_item_deleted, m.toast_delete_item_failed)) {
-        // Refresh the page data to reflect the changes
-        await refreshAll();
-      }
-    } catch (error) {
-      toast.error(m.toast_delete_item_failed());
-    }
-  }
-
-  // Handle bulk delete (without individual confirmations)
-  async function handleBulkDelete(itemIds: string[]) {
-    try {
-      const results = [];
-
-      // Delete each item without individual confirmations
-      for (const itemId of itemIds) {
-        const result = await deleteGlobalItem({
-          globalSlug: data.global.slug,
-          itemId: itemId
-        });
-
-        results.push({
-          id: itemId,
-          success: result.success,
-          error: result.success ? null : result.error
-        });
-      }
-
-      const successCount = results.filter((r) => r.success).length;
-      const errorCount = results.filter((r) => !r.success).length;
-
-      if (successCount > 0) {
-        toast.success(
-          m.toast_items_deleted_count({
-            count: successCount,
-            items: pluralize(successCount, m.common_item_singular(), m.common_item_plural())
-          })
-        );
-        await refreshAll();
-      }
-
-      if (errorCount > 0) {
-        const firstError =
-          results.find((r) => !r.success)?.error || m.toast_delete_some_items_failed();
-        toast.error(firstError);
-      }
-    } catch (error) {
-      toast.error(m.toast_delete_some_items_failed());
-    }
-  }
 
   async function handleReorder(newItems: any[]) {
     try {
@@ -244,8 +184,6 @@
             global={data.global}
             {items}
             onAddNew={handleAddNew}
-            onDelete={handleDelete}
-            onBulkDelete={handleBulkDelete}
             sortable={!!data.global.options?.sortable}
             nestable={!!data.global.options?.nestable}
             onReorder={handleReorder}
@@ -282,8 +220,6 @@
             global={data.global}
             {items}
             onAddNew={handleAddNew}
-            onDelete={handleDelete}
-            onBulkDelete={handleBulkDelete}
             sortable={!!data.global.options?.sortable}
             onReorder={handleReorder}
             pagination={data.pagination}
@@ -294,8 +230,6 @@
             global={data.global}
             {items}
             onAddNew={handleAddNew}
-            onDelete={handleDelete}
-            onBulkDelete={handleBulkDelete}
             sortable={!!data.global.options?.sortable}
             onReorder={handleReorder}
             pagination={data.pagination}

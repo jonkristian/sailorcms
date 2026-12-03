@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { deleteItems } from './delete-items';
   import FieldRenderer from 'sailorcms/components/sailor/fields/FieldRenderer.svelte';
   import { toast, requirePermission } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
-  import { pluralize } from 'sailorcms/utils/ui/text';
   import { refreshAll } from '$app/navigation';
   import { generateUUID } from 'sailorcms/core/utils/common';
   import NestedList from 'sailorcms/components/sailor/dnd/NestedList.svelte';
@@ -14,12 +14,7 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
-  import {
-    saveGlobals,
-    deleteGlobalItem,
-    reorderGlobalItems,
-    updateGlobalItemStatus
-  } from '../data.remote.js';
+  import { saveGlobals, reorderGlobalItems, updateGlobalItemStatus } from '../data.remote.js';
 
   let {
     global,
@@ -158,45 +153,14 @@
     }
   }
 
-  // Handle item removal from Blocks component
-  function handleRemoveItem(nodeId: string) {
-    handleDeleteItem(nodeId);
-  }
+  const handleRemoveItem = (nodeId: string) => handleBulkDelete([nodeId]);
 
-  // Handle bulk delete from Blocks component
+  /** Unsaved rows only need forgetting; saved ones are deleted on the server first. */
   async function handleBulkDelete(nodeIds: string[]) {
     if (!requirePermission(canDelete, m.toast_perm_delete_items)) return;
-
-    try {
-      for (const nodeId of nodeIds) {
-        const item = localItems.find((item) => item.id === nodeId);
-        if (!item) continue;
-
-        if (isSaved(item.id)) {
-          const result = await deleteGlobalItem({
-            globalSlug: global.slug,
-            itemId: item.id
-          });
-
-          if (!result.success) {
-            throw new Error(result.error || m.toast_delete_item_failed());
-          }
-        }
-
-        forget(nodeId);
-      }
-
-      toast.success(
-        m.toast_items_deleted_count({
-          count: nodeIds.length,
-          items: pluralize(nodeIds.length, m.common_item_singular(), m.common_item_plural())
-        })
-      );
-      await refreshAll();
-    } catch (error) {
-      console.error('Error deleting items:', error);
-      toast.error(m.toast_delete_some_items_failed());
-    }
+    const saved = nodeIds.filter((id) => isSaved(id));
+    if (saved.length && !(await deleteItems(global.slug, saved))) return;
+    for (const id of nodeIds) forget(id);
   }
 
   // Add new item
@@ -238,37 +202,6 @@
 
     edit(newItem);
     fold.open(newItem.id);
-  }
-
-  // Handle item deletion from Blocks component
-  async function handleDeleteItem(nodeId: string) {
-    if (!requirePermission(canDelete, m.toast_perm_delete_items)) return;
-
-    const item = localItems.find((item) => item.id === nodeId);
-    if (!item) return;
-
-    // The item is "saved" if it exists on the server-loaded items prop —
-    // ignore the id shape (legacy rows persisted with temp- prefixes).
-    try {
-      if (isSaved(item.id)) {
-        const result = await deleteGlobalItem({
-          globalSlug: global.slug,
-          itemId: item.id
-        });
-
-        if (!result.success) {
-          throw new Error(result.error || m.toast_delete_item_failed());
-        }
-      }
-
-      forget(nodeId);
-
-      toast.success(m.toast_item_deleted());
-      await refreshAll();
-    } catch (error) {
-      console.error('Error deleting item:', error);
-      toast.error(m.toast_delete_item_failed());
-    }
   }
 
   function handleFieldChange(itemId: string, fieldKey: string, value: any) {

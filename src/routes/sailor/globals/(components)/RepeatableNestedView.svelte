@@ -2,9 +2,8 @@
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Plus } from '@lucide/svelte';
-  import { toast, toastResult } from 'sailorcms/core/ui/toast';
+  import { toast } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
-  import { pluralize } from 'sailorcms/utils/ui/text';
   import { refreshAll } from '$app/navigation';
   import EditModal from './EditModal.svelte';
   import NestedList from 'sailorcms/components/sailor/dnd/NestedList.svelte';
@@ -13,7 +12,8 @@
   import DraggableCard from 'sailorcms/components/sailor/DraggableCard.svelte';
   import { relationBadges, relationCounts } from 'sailorcms/core/ui/relation-badge';
   import { generateUUID } from 'sailorcms/core/utils/common';
-  import { reorderGlobalItems, deleteGlobalItem } from '../data.remote.js';
+  import { reorderGlobalItems } from '../data.remote.js';
+  import { deleteItems } from './delete-items';
 
   let {
     global,
@@ -130,50 +130,8 @@
     }
   }
 
-  // Handle delete item
-  async function handleDelete(itemId: string) {
-    try {
-      const result = await deleteGlobalItem({
-        globalSlug: global.slug,
-        itemId: itemId
-      });
-
-      if (toastResult(result, m.toast_item_deleted, m.toast_delete_item_failed)) {
-        // Refresh the page data to reflect the changes
-        await refreshAll();
-      }
-    } catch (error) {
-      toast.error(m.toast_delete_item_failed());
-    }
-  }
-
-  // Handle bulk delete (without individual confirmations)
-  async function handleBulkDelete(itemIds: string[]) {
-    try {
-      // Delete each item without individual confirmations
-      for (const itemId of itemIds) {
-        const result = await deleteGlobalItem({
-          globalSlug: global.slug,
-          itemId: itemId
-        });
-
-        if (!result.success) {
-          throw new Error(result.error || m.toast_delete_item_failed());
-        }
-      }
-
-      toast.success(
-        m.toast_items_deleted_count({
-          count: itemIds.length,
-          items: pluralize(itemIds.length, m.common_item_singular(), m.common_item_plural())
-        })
-      );
-      // Refresh the page data to reflect the changes
-      await refreshAll();
-    } catch (error) {
-      toast.error(m.toast_delete_some_items_failed());
-    }
-  }
+  const handleDelete = (id: string) => deleteItems(global.slug, [id]);
+  const handleBulkDelete = (ids: string[]) => deleteItems(global.slug, ids);
 
   // Close modal
   function closeModal() {

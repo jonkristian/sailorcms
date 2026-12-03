@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { deleteItems } from './delete-items';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import type { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
@@ -23,8 +24,6 @@
     global,
     items,
     onAddNew,
-    onDelete,
-    onBulkDelete,
     sortable = false,
     nestable = false,
     onReorder,
@@ -35,8 +34,6 @@
     global: any;
     items: any[];
     onAddNew?: () => void;
-    onDelete: (itemId: string) => void;
-    onBulkDelete?: (itemIds: string[]) => void;
     sortable?: boolean;
     /** Render the parent/child tree rather than a flat list. `DataTable` builds
      *  it from `parent_id`; without this a nestable global loses its hierarchy. */
@@ -55,20 +52,10 @@
   // transitions.
   const selection = useBulkSelection(() => items, { resetOnPathnameChange: true });
 
-  // Create custom delete handler that uses the provided onDelete/onBulkDelete functions
-  async function handleCustomDelete(itemIds: string[]) {
-    if (onBulkDelete && itemIds.length > 1) {
-      await onBulkDelete(itemIds);
-    } else {
-      // Delete each item individually
-      for (const itemId of itemIds) {
-        await onDelete(itemId);
-      }
-    }
-  }
-
   const bulkDelete = useBulkDelete({
-    customDeleteHandler: handleCustomDelete,
+    customDeleteHandler: async (ids) => {
+      if (!(await deleteItems(global.slug, ids))) throw new Error('not deleted');
+    },
     onSuccess: () => {
       selection.clearSelection();
     }

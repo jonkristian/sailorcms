@@ -12,7 +12,7 @@ import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { can } from 'sailorcms/core/security.server';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { db } from 'sailorcms/core/db/index.server';
-import { eq, sql, and } from 'drizzle-orm';
+import { eq, sql, and, inArray, isNull } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { getCurrentTimestampSeconds } from 'sailorcms/core/utils/date';
@@ -213,63 +213,37 @@ export const removeGlobalItemTags = command(
 );
 
 /**
- * Delete a global item
+ * Delete global items (soft: they go to Recovery). One permission check and
+ * one write for any number of them.
  */
-export const deleteGlobalItem = command(
+export const deleteGlobalItems = command(
   'unchecked',
-  async ({ globalSlug, itemId }: { globalSlug: string; itemId: string }) => {
+  async ({ globalSlug, itemIds }: { globalSlug: string; itemIds: string[] }) => {
     const { locals } = getRequestEvent();
-
-    if (!locals.user?.id) {
-      return { success: false, error: 'Unauthorized' };
+    if (!locals.user?.id) return { success: false, error: 'Unauthorized' };
+    if (!globalSlug || !itemIds?.length) {
+      return { success: false, error: 'Global slug and item ids are required' };
     }
-
-    if (!globalSlug || !itemId) {
-      return { success: false, error: 'Global slug and item ID are required' };
+    if (!(await locals.security.hasPermission('delete', 'content'))) {
+      return {
+        success: false,
+        error: 'Access denied: You do not have permission to delete content'
+      };
     }
+    const table = (schema as any)[`global_${globalSlug}`];
+    if (!table) return { success: false, error: `Global table for '${globalSlug}' not found` };
 
     try {
-      const globalTable = schema[`global_${globalSlug}` as keyof typeof schema];
-      if (!globalTable) {
-        return { success: false, error: `Global table for '${globalSlug}' not found` };
-      }
-
-      // Get the item to check permissions
-      const item = await db
-        .select()
-        .from(globalTable)
-        .where(eq((globalTable as any).id, itemId))
-        .limit(1);
-
-      if (item.length === 0) {
-        return { success: false, error: 'Item not found' };
-      }
-
-      // Check delete permissions
-      const canDelete = await locals.security.hasPermission('delete', 'content');
-
-      if (!canDelete) {
-        return {
-          success: false,
-          error: 'Access denied: You do not have permission to delete content'
-        };
-      }
-
-      // Soft-delete: keep the row, mark it. Restore via the recovery view.
+      const now = new Date();
       await db
-        .update(globalTable)
-        .set({
-          deleted_at: new Date(),
-          deleted_by: locals.user?.id ?? null,
-          updated_at: new Date()
-        } as any)
-        .where(eq((globalTable as any).id, itemId));
-      await SearchIndexService.onDeleteSafe('global', globalSlug, itemId);
-
+        .update(table)
+        .set({ deleted_at: now, deleted_by: locals.user.id, updated_at: now })
+        .where(and(inArray(table.id, itemIds), isNull(table.deleted_at)));
+      for (const id of itemIds) await SearchIndexService.onDeleteSafe('global', globalSlug, id);
       return { success: true };
     } catch (error) {
-      log.error('Error deleting global item', {}, error as Error);
-      return { success: false, error: 'Failed to delete item' };
+      log.error('Error deleting global items', { globalSlug }, error as Error);
+      return { success: false, error: 'Failed to delete items' };
     }
   }
 );
