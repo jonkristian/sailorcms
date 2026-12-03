@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import { untrack } from 'svelte';
@@ -316,19 +317,24 @@
                 {/each}
               </Select.Content>
             </Select.Root>
-            <nav class="bg-muted flex rounded-lg p-0.5" aria-label={m.collections_layout()}>
-              {#each [{ value: 'grid', icon: LayoutGrid, label: m.media_view_grid() }, { value: 'table', icon: Table2, label: m.media_view_table() }] as option (option.value)}
-                <a
-                  href={withParams(page.url, { view: option.value === 'table' ? 'table' : null })}
-                  aria-current={view === option.value ? 'page' : undefined}
-                  aria-label={option.label}
-                  title={option.label}
-                  class="text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground flex size-8 items-center justify-center rounded-md aria-[current=page]:shadow-sm"
-                >
-                  <option.icon class="size-4" />
-                </a>
-              {/each}
-            </nav>
+            <SegmentedControl
+              options={[
+                {
+                  value: 'grid',
+                  icon: LayoutGrid,
+                  label: m.media_view_grid(),
+                  href: withParams(page.url, { view: null })
+                },
+                {
+                  value: 'table',
+                  icon: Table2,
+                  label: m.media_view_table(),
+                  href: withParams(page.url, { view: 'table' })
+                }
+              ]}
+              value={view}
+              label={m.collections_layout()}
+            />
           </div>
         {/snippet}
       </BulkActionsBar>
@@ -447,24 +453,12 @@
       </Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-col gap-4">
-      <div class="bg-muted flex rounded-lg p-0.5 text-sm font-semibold" role="radiogroup">
-        {#each tagModes as mode (mode.value)}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={tagsMode === mode.value}
-            class={[
-              'flex-1 rounded-md py-1.5',
-              tagsMode === mode.value
-                ? 'bg-background shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            ]}
-            onclick={() => (tagsMode = mode.value)}
-          >
-            {mode.label}
-          </button>
-        {/each}
-      </div>
+      <SegmentedControl
+        options={tagModes}
+        value={tagsMode}
+        onChange={(next) => (tagsMode = next)}
+        label={m.media_tags_dialog_title()}
+      />
       <TagsInput
         value={tagsPicked}
         scope="media"

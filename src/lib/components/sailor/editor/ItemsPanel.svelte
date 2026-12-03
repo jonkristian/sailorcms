@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import X from '@lucide/svelte/icons/x';
@@ -102,27 +103,15 @@
       class="min-w-0 flex-1 bg-transparent text-sm outline-none"
     />
   </label>
-  <div
-    class="bg-muted flex rounded-lg p-0.5 text-[13px] font-semibold"
-    role="radiogroup"
-    aria-label={m.editor_items_which()}
-  >
-    {#each [false, true] as on (on)}
-      {@const active = !!itemList.relatedTo === on}
-      <button
-        type="button"
-        role="radio"
-        aria-checked={active}
-        class={[
-          'flex-1 rounded-md py-1',
-          active ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
-        ]}
-        onclick={() => showRelated(on)}
-      >
-        {on ? m.editor_items_related() : m.editor_items_recent()}
-      </button>
-    {/each}
-  </div>
+  <SegmentedControl
+    options={[
+      { value: false, label: m.editor_items_recent() },
+      { value: true, label: m.editor_items_related() }
+    ]}
+    value={!!itemList.relatedTo}
+    onChange={showRelated}
+    label={m.editor_items_which()}
+  />
   {#if itemList.relatedTo}
     <p class="text-muted-foreground text-xs">{m.editor_related_hint()}</p>
     <ol

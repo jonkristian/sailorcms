@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import { getHomePage } from 'sailorcms/remote/collections.remote.js';
@@ -516,19 +517,24 @@
               </Select.Content>
             </Select.Root>
             {#if nestable}
-              <nav class="bg-muted flex rounded-lg p-0.5" aria-label={m.collections_layout()}>
-                {#each [{ list: false, icon: ListTree, label: m.collections_layout_tree() }, { list: true, icon: List, label: m.collections_layout_list() }] as option (option.label)}
-                  <a
-                    href={layoutHref(option.list)}
-                    aria-current={flat === option.list ? 'page' : undefined}
-                    aria-label={option.label}
-                    title={option.label}
-                    class="text-muted-foreground hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground flex size-8 items-center justify-center rounded-md aria-[current=page]:shadow-sm"
-                  >
-                    <option.icon class="size-4" />
-                  </a>
-                {/each}
-              </nav>
+              <SegmentedControl
+                options={[
+                  {
+                    value: false,
+                    icon: ListTree,
+                    label: m.collections_layout_tree(),
+                    href: layoutHref(false)
+                  },
+                  {
+                    value: true,
+                    icon: List,
+                    label: m.collections_layout_list(),
+                    href: layoutHref(true)
+                  }
+                ]}
+                value={flat}
+                label={m.collections_layout()}
+              />
             {/if}
           </div>
         {/snippet}

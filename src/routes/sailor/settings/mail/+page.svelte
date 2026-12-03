@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { untrack } from 'svelte';
@@ -169,24 +170,15 @@
   <SettingsCard>
     <SettingRow label={m.settings_mail_driver_label()} hint={m.settings_mail_driver_hint()}>
       {#if data.driverNames.length <= 3}
-        <div class="bg-muted flex rounded-lg p-0.5 text-sm font-semibold" role="radiogroup">
-          {#each data.driverNames as name (name)}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={form.driver === name}
-              class={[
-                'flex-1 rounded-md py-1.5',
-                form.driver === name
-                  ? 'bg-background shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              ]}
-              onclick={() => (form.driver = name)}
-            >
-              {name === 'smtp' ? 'SMTP' : name.charAt(0).toUpperCase() + name.slice(1)}
-            </button>
-          {/each}
-        </div>
+        <SegmentedControl
+          options={data.driverNames.map((name: string) => ({
+            value: name,
+            label: name === 'smtp' ? 'SMTP' : name.charAt(0).toUpperCase() + name.slice(1)
+          }))}
+          value={form.driver}
+          onChange={(next) => (form.driver = next)}
+          label={m.settings_mail_driver_label()}
+        />
       {:else}
         <Select.Root
           type="single"
@@ -405,22 +397,16 @@
                   emails skip the toggle since there's nothing to render
                   differently from source.
                 -->
-                <div class="bg-muted flex rounded-md p-0.5 text-xs">
-                  <button
-                    type="button"
-                    class={`rounded px-2 py-0.5 ${bodyView === 'preview' ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
-                    onclick={() => (bodyView = 'preview')}
-                  >
-                    {m.mail_outbox_body_preview()}
-                  </button>
-                  <button
-                    type="button"
-                    class={`rounded px-2 py-0.5 ${bodyView === 'source' ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
-                    onclick={() => (bodyView = 'source')}
-                  >
-                    {m.mail_outbox_body_source()}
-                  </button>
-                </div>
+                <SegmentedControl
+                  size="sm"
+                  options={[
+                    { value: 'preview', label: m.mail_outbox_body_preview() },
+                    { value: 'source', label: m.mail_outbox_body_source() }
+                  ]}
+                  value={bodyView}
+                  onChange={(next) => (bodyView = next)}
+                  label={m.mail_outbox_body_preview()}
+                />
               {/if}
             </div>
 
