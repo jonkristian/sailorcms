@@ -1,8 +1,8 @@
 // `sailor content:purge-locale <code>` — destructive cleanup for a locale
 // that was removed from `content.i18n.locales`. Deletes every `_locales` row
-// matching that code across localized collections + globals, then sweeps the
-// polymorphic side tables (`taggables`, `search_index`, `search_index_fts`)
-// that point at the now-orphaned rows.
+// matching that code across localized collections + globals, with everything
+// those rows own (arrays, files, relations, blocks, tags, revisions), and the
+// search index rows for the locale.
 //
 // Why this exists: removing a locale from settings is data-preserving on
 // purpose (you might be reconfiguring). When you actually want the data gone,
@@ -17,6 +17,7 @@ import path from 'path';
 import readline from 'readline';
 import { sql } from 'drizzle-orm';
 import { loadConsumerEnv } from '../utils.js';
+import { deleteOwned, loadBlockTemplates } from './i18n-owners.js';
 
 async function loadDefinitionsFromDir(dir) {
   if (!existsSync(dir)) return {};
@@ -45,10 +46,10 @@ async function loadLocalizedEntities(targetDir) {
   const globals = await loadDefinitionsFromDir(path.join(base, 'globals'));
   const out = [];
   for (const [slug, def] of Object.entries(collections)) {
-    if (def.localized === true) out.push({ kind: 'collection', slug });
+    if (def.localized === true) out.push({ kind: 'collection', slug, template: def });
   }
   for (const [slug, def] of Object.entries(globals)) {
-    if (def.localized === true) out.push({ kind: 'global', slug });
+    if (def.localized === true) out.push({ kind: 'global', slug, template: def });
   }
   return out;
 }
@@ -100,7 +101,7 @@ export function registerContentPurgeLocale(program) {
   program
     .command('content:purge-locale <code>')
     .description(
-      'Delete every translation row (and orphan tags/search rows) for a locale code. Use after removing the locale from content.i18n.locales.'
+      'Delete every translation for a locale code, with everything it owns. Use after removing the locale from content.i18n.locales.'
     )
     .option('-y, --yes', 'Skip the confirmation prompt')
     .option(
@@ -149,7 +150,7 @@ export function registerContentPurgeLocale(program) {
 
       // First pass: enumerate what we'd delete, so the operator sees the
       // blast radius before confirming.
-      const plan = []; // { kind, slug, localesTable, taggableType, ids }
+      const plan = []; // { kind, slug, template, localesTable, ids }
       for (const e of entities) {
         const prefix = e.kind === 'collection' ? 'collection_' : 'global_';
         const localesTable = `${prefix}${e.slug}_locales`;
@@ -159,7 +160,6 @@ export function registerContentPurgeLocale(program) {
         plan.push({
           ...e,
           localesTable,
-          taggableType: `${prefix}${e.slug}`.replace(/_$/, ''),
           ids
         });
       }
@@ -193,9 +193,8 @@ export function registerContentPurgeLocale(program) {
       }
       console.log('');
       console.log(
-        '  Cascade: tag rows (taggables) pointing at the purged _locales ids will also be removed.'
+        '  Along with everything those translations own: arrays, files, relations, blocks, tags and revisions.'
       );
-      console.log('  File junctions and array-row tables with ON DELETE CASCADE clean themselves.');
       console.log('');
 
       if (!options.yes) {
@@ -206,23 +205,14 @@ export function registerContentPurgeLocale(program) {
         }
       }
 
-      // Deletes. taggables first (uses captured ids), then _locales, then
-      // search_index + FTS. taggables is polymorphic — no FK cascade — so we
-      // sweep it explicitly per entity.
-      let taggableDeleted = 0;
+      // What the translations own first (keyed on their ids), then the
+      // translations, then search_index + FTS.
       let localeRowsDeleted = 0;
       let searchRowsDeleted = 0;
+      const blocks = await loadBlockTemplates(targetDir);
 
       for (const p of plan) {
-        if (await tableExists(db, 'taggables')) {
-          const idList = p.ids.map((id) => `'${String(id).replace(/'/g, "''")}'`).join(',');
-          const tr = await db.run(
-            sql.raw(
-              `DELETE FROM taggables WHERE taggable_type = '${p.taggableType.replace(/'/g, "''")}' AND taggable_id IN (${idList})`
-            )
-          );
-          taggableDeleted += Number(tr.rowsAffected ?? 0);
-        }
+        await deleteOwned(db, p.kind, p.slug, p.template, p.ids, blocks);
         const dr = await db.run(
           sql.raw(`DELETE FROM "${p.localesTable}" WHERE locale = '${locale.replace(/'/g, "''")}'`)
         );
@@ -249,8 +239,7 @@ export function registerContentPurgeLocale(program) {
 
       console.log('');
       console.log('✅ Purge complete:');
-      console.log(`   ${localeRowsDeleted} translation row(s)`);
-      console.log(`   ${taggableDeleted} tag link(s)`);
+      console.log(`   ${localeRowsDeleted} translation row(s), with what they owned`);
       console.log(`   ${searchRowsDeleted} search_index row(s)`);
       console.log('');
       console.log(
