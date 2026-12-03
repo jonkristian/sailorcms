@@ -4,6 +4,7 @@
   import { m } from '$sailor/i18n';
   import { getStatusBadge } from 'sailorcms/core/ui/status-badge';
   import { languageName } from 'sailorcms/core/ui/language-name';
+  import LanguageMenu from './LanguageMenu.svelte';
   import StatusDot from '../StatusDot.svelte';
 
   /**
@@ -61,35 +62,7 @@
   {/if}
   {#if current && locales.length > 1}
     {@render sep()}
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        class="text-foreground hover:text-primary flex items-center gap-1 font-semibold"
-        title={m.editor_language_label()}
-      >
-        {languageName(current)}<ChevronDown class="size-3.5" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" class="w-60">
-        <DropdownMenu.Label>{m.editor_language_label()}</DropdownMenu.Label>
-        {#each locales as code (code)}
-          {@const todo = missing.includes(code)}
-          <DropdownMenu.Item>
-            {#snippet child({ props })}
-              <a
-                href="?locale={code}"
-                {...props}
-                aria-current={code === current ? 'page' : undefined}
-                class={[props.class as string, code === current && 'font-semibold']}
-              >
-                <span class="flex-1">{languageName(code)}</span>
-                {#if todo}
-                  <span class="text-warning text-xs">{m.editor_language_todo()}</span>
-                {/if}
-              </a>
-            {/snippet}
-          </DropdownMenu.Item>
-        {/each}
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+    <LanguageMenu {locales} {current} {translated} />
     {#if missing.length === 1}
       <span class="text-warning">
         {m.editor_language_missing_one({ name: languageName(missing[0]) })}

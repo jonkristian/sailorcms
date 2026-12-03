@@ -245,6 +245,7 @@ interface SitemapUrlEntry {
 
 interface CollectionItemForSitemap {
   slug?: string | null;
+  status?: string | null;
   updated_at?: Date | string | null;
   translations?: Array<{
     locale: string;
@@ -257,13 +258,19 @@ interface CollectionItemForSitemap {
 async function readCollectionForSitemap(
   collection: SitemapCollectionEntry
 ): Promise<CollectionItemForSitemap[]> {
+  // Every status: a translated item is listed when any translation is
+  // published (decided per translation below), whatever its default
+  // language's status. Plain items need to be published themselves.
   const result = await getCollections(collection.slug, {
-    status: 'published',
+    status: 'all',
     includeTranslations: true,
     includeBlocks: false,
     limit: collection.limit ?? 50000
   });
-  return (result as { items: CollectionItemForSitemap[] }).items ?? [];
+  const items = (result as { items: CollectionItemForSitemap[] }).items ?? [];
+  return items.filter((item) =>
+    item.translations?.length ? true : !item.status || item.status === 'published'
+  );
 }
 
 function itemToUrlEntries(

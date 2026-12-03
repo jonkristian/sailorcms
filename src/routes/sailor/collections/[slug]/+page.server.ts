@@ -28,7 +28,8 @@ export const load = async ({ params, locals, url }: any) => {
       relationRecursive: url.searchParams.get('relationRecursive') === '1',
       status: url.searchParams.get('status') ?? undefined,
       untranslated: url.searchParams.get('view') === 'untranslated',
-      flat: url.searchParams.get('layout') === 'list'
+      flat: url.searchParams.get('layout') === 'list',
+      locale: url.searchParams.get('locale') ?? undefined
     });
   } catch (err) {
     // A `redirect()` or `error()` thrown deeper is a deliberate response, not a
@@ -57,6 +58,7 @@ export const load = async ({ params, locals, url }: any) => {
     pagination: loaded.pagination,
     statusCounts: loaded.statusCounts,
     locales: loaded.locales,
+    currentLocale: loaded.currentLocale,
     untranslatedCount: loaded.untranslatedCount,
     permissions
   };

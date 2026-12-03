@@ -1,9 +1,8 @@
 // Collection-list loader for the admin list page.
 //
-// Reads paginated items for a collection (localized + non-localized). For
-// localized collections, JOINs the `_locales` table at the project's default
-// locale so editable fields (title, slug, status, sort, parent_id) come
-// through. Per-locale switching in the list itself is a polish step.
+// Reads paginated items for a collection. A localized collection lists each
+// item in the chosen language, or in the default language when it has no
+// translation yet (flagged `isFallback`).
 //
 // Returns a flat row shape the existing Svelte components (TableView,
 // RepeatableNestedView, etc.) consume without changes.
@@ -11,9 +10,7 @@
 import { db } from '../../db/index.server';
 import { eq, desc, asc, count, and, or, sql, inArray } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
-import { fieldConfigurations } from '$sailor/generated/fields';
 import { getContentSettings } from '../../settings/i18n';
-import { liveOnly } from '../../db/soft-delete';
 import type { Pagination } from '../../types';
 import { log } from '../../utils/logger';
 import { loadReverseRelationsForOwners } from '../../../utils/data/loaders/reverse-loader';
@@ -24,6 +21,7 @@ import {
 } from '../../../utils/data/loaders/relation-filter';
 import { getAllDescendantItems } from '../../../utils/data/collections';
 import { fieldsOf } from '../../content/definitions';
+import { listSource, translationsOf } from '../../content/rows.server';
 
 /**
  * Attach many-to-many values for any field the template marks `showInTable`.
@@ -61,36 +59,6 @@ async function resolveListRelationFilter(
     log.warn(`Relation filter on '${slug}.${options.relationField}' failed`, { error: err });
     return [];
   }
-}
-
-/**
- * The `ORDER BY` for a requested sort, or a fallback when the column does not
- * exist.
- *
- * `sortBy` arrives from a query parameter, so it can name anything — a
- * `showInTable` relation, or a typo. Passing a missing column straight into
- * `asc()` builds an `ORDER BY` with a null chunk that fails at execution, which
- * surfaced as a 500 on the collection list for any bad `?sortBy=`.
- *
- * Candidate tables are tried in order: a localized collection prefers its
- * `_locales` row and falls back to main for identity-only columns like
- * `created_at`.
- */
-function resolveOrderBy(
-  sortBy: string,
-  sortOrder: 'asc' | 'desc',
-  fallbackColumn: any,
-  ...candidates: any[]
-) {
-  // `Object.hasOwn`, not a truthiness check: `sortBy` comes from a query
-  // parameter, and every object inherits `constructor`, `toString` and friends.
-  // A truthy lookup on those returns a function, which then reaches `asc()` and
-  // fails at execution — the same 500 this guard exists to prevent.
-  const column = candidates
-    .map((table) => (table && Object.hasOwn(table, sortBy) ? table[sortBy] : undefined))
-    .find(Boolean);
-  if (!column) return desc(fallbackColumn);
-  return sortOrder === 'asc' ? asc(column) : desc(column);
 }
 
 /**
@@ -211,6 +179,8 @@ export interface LoadCollectionListOptions {
   untranslated?: boolean;
   /** List a nesting collection flat, without its tree. */
   flat?: boolean;
+  /** For localized collections: the language to list in. Defaults to the default locale. */
+  locale?: string;
 }
 
 export interface LoadCollectionListResult {
@@ -230,6 +200,8 @@ export interface LoadCollectionListResult {
   statusCounts: Record<string, number>;
   /** The content languages, for a localized collection; each item then lists its `locales`. */
   locales: string[];
+  /** The language listed, for a localized collection. */
+  currentLocale: string | null;
   /** How many items are still missing a content language, with the search and filters applied. */
   untranslatedCount: number;
 }
@@ -314,452 +286,147 @@ export async function loadCollectionList(
     throw err;
   }
 
-  const isLocalized = (fieldConfigurations as any).collections?.[slug]?.localized === true;
-
-  if (isLocalized) {
-    return await loadLocalizedList({
-      slug,
-      collectionType,
-      collectionTable,
-      options,
-      // The relation filter reads `relationField` / `relationValue` off the
-      // caller's options, which is a different object from the parsed
-      // collection-type `options` above.
-      opts,
-      page,
-      pageSize,
-      searchQuery,
-      sortBy,
-      sortOrder,
-      status,
-      untranslated,
-      nested
-    });
+  const source = listSource('collection', slug, {
+    locale: opts.locale,
+    missing: 'fallback',
+    status: 'all'
+  });
+  if (!source) {
+    const err = new Error(`Collection '${slug}' not found`) as Error & { notFound?: boolean };
+    err.notFound = true;
+    throw err;
   }
+  const { main, column } = source;
+  const localized = source.localized;
 
-  // ── Non-localized path ────────────────────────────────────────────────
-  const whereConditions: any[] = [liveOnly(collectionTable)];
+  // The list shows each item in the chosen language, or the default
+  // language's version when it has none yet (flagged `isFallback`)
+  const conditions: any[] = [...source.where];
 
+  // The junction's owners are translations when localized, as `ownerId` is
   const relationMatches = await resolveListRelationFilter(slug, opts);
   if (relationMatches) {
-    whereConditions.push(
-      relationMatches.length > 0
-        ? inArray((collectionTable as any).id, relationMatches)
-        : sql`1 = 0`
+    conditions.push(
+      relationMatches.length > 0 ? inArray(source.ownerId, relationMatches) : sql`1 = 0`
     );
   }
 
-  if (searchQuery) {
-    whereConditions.push(
+  const titleColumn = column('title');
+  const slugColumn = column('slug');
+  if (searchQuery && (titleColumn || slugColumn)) {
+    conditions.push(
       or(
-        sql`lower(${(collectionTable as any).title}) like lower(${`%${searchQuery}%`})`,
-        sql`lower(${(collectionTable as any).slug}) like lower(${`%${searchQuery}%`})`
+        ...[titleColumn, slugColumn]
+          .filter(Boolean)
+          .map((c) => sql`lower(${c}) like lower(${`%${searchQuery}%`})`)
       )
     );
   }
 
-  const statusColumn = (collectionTable as any).status;
+  const statusColumn = column('status');
   const statusCounts = await countByStatus(
     statusColumn,
-    () => db.select({ status: statusColumn, total: count() }).from(collectionTable),
-    whereConditions
+    () => source.from({ status: statusColumn, total: count() }),
+    conditions
   );
-  if (status && statusColumn) whereConditions.push(eq(statusColumn, status));
 
-  // For nestable collections, only paginate top-level items (parent_id is
-  // null, empty string, or invalid values like '[]'). When searching or
-  // narrowing by status, we want every match regardless of hierarchy.
-  if (nested) {
-    whereConditions.push(
-      or(
-        sql`${(collectionTable as any).parent_id} IS NULL`,
-        sql`${(collectionTable as any).parent_id} = ''`,
-        sql`${(collectionTable as any).parent_id} = '[]'`
-      )
-    );
+  const locales = localized ? (getContentSettings().locales ?? []) : [];
+  const missingLanguage = localized ? missingLanguageSql(slug, main.id) : null;
+  let untranslatedCount = 0;
+  if (missingLanguage) {
+    const [row] = await source.from({ total: count() }).where(and(...conditions, missingLanguage));
+    untranslatedCount = Number(row?.total || 0);
   }
 
-  const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
+  if (status && statusColumn) conditions.push(eq(statusColumn, status));
+  if (untranslated && missingLanguage) conditions.push(missingLanguage);
 
-  const selectShape = {
-    id: (collectionTable as any).id,
-    title: (collectionTable as any).title,
-    slug: (collectionTable as any).slug,
-    status: (collectionTable as any).status,
-    updated_at: (collectionTable as any).updated_at,
-    created_at: (collectionTable as any).created_at,
-    sort: (collectionTable as any).sort,
-    parent_id: (collectionTable as any).parent_id,
-    author: (collectionTable as any).author,
+  // A nestable collection paginates its top level, then loads the tree under it
+  const parentColumn = column('parent_id');
+  if (nested && parentColumn) {
+    conditions.push(
+      or(sql`${parentColumn} IS NULL`, sql`${parentColumn} = ''`, sql`${parentColumn} = '[]'`)
+    );
+  }
+  const where = and(...conditions);
+
+  const selection = {
+    id: main.id,
+    ownerId: source.ownerId,
+    isFallback: source.isFallback,
+    title: titleColumn ?? sql`NULL`,
+    slug: slugColumn ?? sql`NULL`,
+    status: statusColumn ?? sql`NULL`,
+    updated_at: column('updated_at') ?? main.created_at,
+    created_at: main.created_at,
+    sort: column('sort') ?? sql`0`,
+    parent_id: parentColumn ?? sql`NULL`,
+    author: main.author ?? sql`NULL`,
     author_name: schema.users.name,
     author_email: schema.users.email
   };
+  const listQuery = () =>
+    source.from(selection).leftJoin(schema.users, eq(main.author ?? sql`NULL`, schema.users.id));
 
-  const baseQuery = () =>
-    db
-      .select(selectShape)
-      .from(collectionTable)
-      .leftJoin(schema.users, eq((collectionTable as any).author, schema.users.id));
-
-  let items: any[];
-  let totalItems: number;
-  let totalPages: number;
-  let validPage: number;
-
-  if (nested) {
-    // Paginate top-level items, then fetch all descendants for those items
-    // (recursive, breadth-first).
-    const [countResult, topLevelResult] = await Promise.all([
-      db.select({ total: count() }).from(collectionTable).where(whereClause),
-      baseQuery()
-        .where(whereClause)
-        .orderBy(
-          ...(resolveRelationOrderBy(
-            slug,
-            collectionType.fields,
-            sortBy,
-            sortOrder as 'asc' | 'desc',
-            (collectionTable as any).id
-          ) ?? [
-            resolveOrderBy(
-              sortBy,
-              sortOrder as 'asc' | 'desc',
-              (collectionTable as any).created_at,
-              collectionTable
-            )
-          ])
-        )
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-    ]);
-
-    totalItems = Number(countResult[0]?.total || 0);
-    totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-    validPage = totalPages > 0 ? Math.min(page, totalPages) : 1;
-
-    if (topLevelResult.length > 0) {
-      const topLevelIds = topLevelResult.map((item: any) => item.id);
-      const allDescendants: any[] = [];
-      let currentLevelIds = [...topLevelIds];
-
-      while (currentLevelIds.length > 0) {
-        const childrenResult = await baseQuery()
-          .where(
-            and(
-              liveOnly(collectionTable),
-              inArray((collectionTable as any).parent_id, currentLevelIds)
-            )
-          )
-          .orderBy(asc((collectionTable as any).sort));
-
-        if (childrenResult.length === 0) break;
-
-        allDescendants.push(...childrenResult);
-        currentLevelIds = childrenResult.map((item: any) => item.id);
-      }
-
-      items = [...topLevelResult, ...allDescendants];
-    } else {
-      items = topLevelResult;
-    }
-  } else {
-    // Flat pagination for non-nestable collections (or nestable + search).
-    const [countResult, result] = await Promise.all([
-      db.select({ total: count() }).from(collectionTable).where(whereClause),
-      baseQuery()
-        .where(whereClause)
-        .orderBy(
-          ...(resolveRelationOrderBy(
-            slug,
-            collectionType.fields,
-            sortBy,
-            sortOrder as 'asc' | 'desc',
-            (collectionTable as any).id
-          ) ?? [
-            resolveOrderBy(
-              sortBy,
-              sortOrder as 'asc' | 'desc',
-              (collectionTable as any).created_at,
-              collectionTable
-            )
-          ])
-        )
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-    ]);
-
-    totalItems = Number(countResult[0]?.total || 0);
-    totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-    validPage = totalPages > 0 ? Math.min(page, totalPages) : 1;
-    items = result;
-  }
-
-  await attachTableRelations(slug, collectionType.fields ?? {}, items);
-  await loadReverseRelationsForOwners(items, collectionType.fields ?? {}, 'all');
-
-  return {
-    collectionType,
-    items,
-    statusCounts,
-    locales: [],
-    untranslatedCount: 0,
-    pagination: {
-      page: validPage,
-      pageSize,
-      totalItems,
-      totalPages,
-      hasNextPage: validPage < totalPages,
-      hasPreviousPage: validPage > 1
-    } as Pagination
-  };
-}
-
-/**
- * Localized variant: JOINs `<slug>_locales` at the project's default locale.
- * `id` + `author` + `created_at` come from main; everything else comes from
- * locales (title, slug, status, sort, parent_id, updated_at). Returns the
- * same flat row shape so the Svelte components stay unchanged.
- *
- * v1 limitation: only the default locale's row is shown per item.
- */
-async function loadLocalizedList({
-  slug,
-  collectionType,
-  collectionTable,
-  options,
-  opts,
-  page,
-  pageSize,
-  searchQuery,
-  sortBy,
-  sortOrder,
-  status,
-  untranslated,
-  nested
-}: {
-  slug: string;
-  collectionType: LoadCollectionListResult['collectionType'];
-  collectionTable: any;
-  options: any;
-  opts: LoadCollectionListOptions;
-  page: number;
-  pageSize: number;
-  searchQuery: string;
-  sortBy: string;
-  sortOrder: string;
-  status: string;
-  untranslated: boolean;
-  nested: boolean;
-}): Promise<LoadCollectionListResult> {
-  const localesTable = schema[`collection_${slug}_locales` as keyof typeof schema] as any;
-  if (!localesTable) {
-    throw new Error(
-      `Localized collection '${slug}' missing locales table — run 'npx sailor db:update'`
-    );
-  }
-
-  const { defaultLocale } = getContentSettings();
-  if (!defaultLocale) {
-    throw new Error(
-      `Localized collection '${slug}' needs content.i18n.default set in templates/settings.ts`
-    );
-  }
-
-  const fkField = `${slug}_id`;
-
-  // WHERE: soft-delete on main, locale match on locales. Search and
-  // parent-null filter both target locales (slug/title/parent_id live there).
-  const localizedRelationMatches = await resolveListRelationFilter(slug, opts);
-
-  const whereConditions: any[] = [
-    liveOnly(collectionTable),
-    eq(localesTable.locale, defaultLocale)
-  ];
-
-  // The junction's owner column holds the `_locales` row id for a localized
-  // collection, which is what `resolveRelationFilter` returns, so this filters
-  // against `_locales.id` rather than the main row.
-  if (localizedRelationMatches) {
-    whereConditions.push(
-      localizedRelationMatches.length > 0
-        ? inArray(localesTable.id, localizedRelationMatches)
-        : sql`1 = 0`
-    );
-  }
-
-  if (searchQuery) {
-    whereConditions.push(
-      or(
-        sql`lower(${localesTable.title}) like lower(${`%${searchQuery}%`})`,
-        sql`lower(${localesTable.slug}) like lower(${`%${searchQuery}%`})`
-      )
-    );
-  }
-
-  const statusCounts = await countByStatus(
-    localesTable.status,
-    () =>
-      db
-        .select({ status: localesTable.status, total: count() })
-        .from(collectionTable)
-        .innerJoin(localesTable, eq(localesTable[fkField], (collectionTable as any).id)),
-    whereConditions
-  );
-  const locales = getContentSettings().locales ?? [defaultLocale];
-  const missingLanguage = missingLanguageSql(slug, (collectionTable as any).id);
-  const [untranslatedRow] = await db
-    .select({ total: count() })
-    .from(collectionTable)
-    .innerJoin(localesTable, eq(localesTable[fkField], (collectionTable as any).id))
-    .where(and(...whereConditions, missingLanguage));
-  const untranslatedCount = Number(untranslatedRow?.total || 0);
-
-  if (status && localesTable.status) whereConditions.push(eq(localesTable.status, status));
-  if (untranslated) whereConditions.push(missingLanguage);
-
-  if (nested) {
-    whereConditions.push(
-      or(
-        sql`${localesTable.parent_id} IS NULL`,
-        sql`${localesTable.parent_id} = ''`,
-        sql`${localesTable.parent_id} = '[]'`
-      )
-    );
-  }
-
-  const whereClause = and(...whereConditions);
-
-  // Sort column: prefer `_locales` (canonical for localized columns), fall
-  // back to main for identity-only columns like `created_at`. Inverted from
-  // "main first" because doctor --fix drops shadowed main columns — Drizzle's
-  // schema view still lists them, so the old "main first" lookup resolved to
-  // a column that no longer exists in the DB.
+  const sortColumn = Object.hasOwn(selection, sortBy) ? column(sortBy) : null;
   const orderBy = resolveRelationOrderBy(
     slug,
     collectionType.fields,
     sortBy,
     sortOrder as 'asc' | 'desc',
-    localesTable.id
+    source.ownerId
   ) ?? [
-    resolveOrderBy(
-      sortBy,
-      sortOrder as 'asc' | 'desc',
-      (collectionTable as any).created_at,
-      localesTable,
-      collectionTable
-    )
+    sortColumn
+      ? sortOrder === 'asc'
+        ? asc(sortColumn)
+        : desc(sortColumn)
+      : desc(column('updated_at') ?? main.created_at)
   ];
 
-  const selectShape = {
-    id: (collectionTable as any).id,
-    // The junction's owner column for a localized collection, needed to attach
-    // many-to-many table columns. Not the row identity — that stays `id`.
-    locale_id: localesTable.id,
-    title: localesTable.title,
-    slug: localesTable.slug,
-    status: localesTable.status,
-    updated_at: localesTable.updated_at,
-    created_at: (collectionTable as any).created_at,
-    sort: localesTable.sort,
-    parent_id: localesTable.parent_id,
-    author: (collectionTable as any).author,
-    author_name: schema.users.name,
-    author_email: schema.users.email
-  };
+  const [countResult, topLevel] = await Promise.all([
+    source.from({ total: count() }).where(where),
+    listQuery()
+      .where(where)
+      .orderBy(...orderBy)
+      .limit(pageSize)
+      .offset((page - 1) * pageSize)
+  ]);
+  const totalItems = Number(countResult[0]?.total || 0);
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const validPage = Math.min(page, totalPages);
 
-  const baseQuery = () =>
-    db
-      .select(selectShape)
-      .from(collectionTable)
-      .innerJoin(localesTable, eq(localesTable[fkField], (collectionTable as any).id))
-      .leftJoin(schema.users, eq((collectionTable as any).author, schema.users.id));
-
-  let items: any[];
-  let totalItems: number;
-  let totalPages: number;
-  let validPage: number;
-
-  if (nested) {
-    const [countResult, topLevelResult] = await Promise.all([
-      db
-        .select({ total: count() })
-        .from(collectionTable)
-        .innerJoin(localesTable, eq(localesTable[fkField], (collectionTable as any).id))
-        .where(whereClause),
-      baseQuery()
-        .where(whereClause)
-        .orderBy(...orderBy)
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-    ]);
-
-    totalItems = Number(countResult[0]?.total || 0);
-    totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-    validPage = totalPages > 0 ? Math.min(page, totalPages) : 1;
-
-    if (topLevelResult.length > 0) {
-      const topLevelIds = topLevelResult.map((item: any) => item.id);
-      const allDescendants: any[] = [];
-      let currentLevelIds = [...topLevelIds];
-
-      while (currentLevelIds.length > 0) {
-        const childrenResult = await baseQuery()
-          .where(
-            and(
-              liveOnly(collectionTable),
-              eq(localesTable.locale, defaultLocale),
-              inArray(localesTable.parent_id, currentLevelIds)
-            )
-          )
-          .orderBy(asc(localesTable.sort));
-
-        if (childrenResult.length === 0) break;
-
-        allDescendants.push(...childrenResult);
-        currentLevelIds = childrenResult.map((item: any) => item.id);
-      }
-
-      items = [...topLevelResult, ...allDescendants];
-    } else {
-      items = topLevelResult;
+  let items: any[] = topLevel;
+  if (nested && parentColumn && topLevel.length > 0) {
+    const descendants: any[] = [];
+    let level = topLevel.map((item: any) => item.id);
+    while (level.length > 0) {
+      const children = await listQuery()
+        .where(and(...source.where, inArray(parentColumn, level)))
+        .orderBy(asc(column('sort') ?? main.id));
+      if (children.length === 0) break;
+      descendants.push(...children);
+      level = children.map((item: any) => item.id);
     }
-  } else {
-    const [countResult, result] = await Promise.all([
-      db
-        .select({ total: count() })
-        .from(collectionTable)
-        .innerJoin(localesTable, eq(localesTable[fkField], (collectionTable as any).id))
-        .where(whereClause),
-      baseQuery()
-        .where(whereClause)
-        .orderBy(...orderBy)
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-    ]);
-
-    totalItems = Number(countResult[0]?.total || 0);
-    totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-    validPage = totalPages > 0 ? Math.min(page, totalPages) : 1;
-    items = result;
+    items = [...topLevel, ...descendants];
   }
 
-  await attachTableRelations(slug, collectionType.fields ?? {}, items, 'locale_id');
+  for (const item of items) {
+    item._localeId = localized ? item.ownerId : undefined;
+    item.isFallback = Number(item.isFallback) === 1;
+  }
+  await attachTableRelations(slug, collectionType.fields ?? {}, items, 'ownerId');
   await loadReverseRelationsForOwners(items, collectionType.fields ?? {}, 'all');
 
   // The languages each item has, for the list's language column
-  if (items.length) {
-    const rows = await db
-      .select({ id: localesTable[fkField], locale: localesTable.locale })
-      .from(localesTable)
-      .where(
-        inArray(
-          localesTable[fkField],
-          items.map((item: any) => item.id)
-        )
-      );
-    const byItem = new Map<string, string[]>();
-    for (const row of rows) byItem.set(row.id, [...(byItem.get(row.id) ?? []), row.locale]);
-    for (const item of items) item.locales = byItem.get(item.id) ?? [];
+  if (localized && items.length) {
+    const translations = await translationsOf(
+      'collection',
+      slug,
+      items.map((item: any) => item.id)
+    );
+    for (const item of items) {
+      item.locales = (translations.get(item.id) ?? []).map((t) => t.locale);
+    }
   }
 
   return {
@@ -767,6 +434,7 @@ async function loadLocalizedList({
     items,
     statusCounts,
     locales,
+    currentLocale: source.locale,
     untranslatedCount,
     pagination: {
       page: validPage,

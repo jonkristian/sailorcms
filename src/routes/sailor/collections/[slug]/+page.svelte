@@ -32,6 +32,7 @@
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import { languageName } from 'sailorcms/core/ui/language-name';
+  import LanguageMenu from 'sailorcms/components/sailor/editor/LanguageMenu.svelte';
   import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
   import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
   import { formatRelativeTime } from 'sailorcms/core/utils/date';
@@ -284,8 +285,13 @@
     { key: 'updated_at', label: m.collections_col_edited(), sortable: true, width: 130 }
   ]);
 
+  // Items open in the language the list shows
+  const itemHref = (id: string) =>
+    `/sailor/collections/${data.collectionType.slug}/${id}` +
+    (languages.length && data.currentLocale ? `?locale=${data.currentLocale}` : '');
+
   function handleEdit(id: string) {
-    goto(`/sailor/collections/${data.collectionType.slug}/${id}`);
+    goto(itemHref(id));
   }
 
   async function handleReorder(newItems: any[]) {
@@ -346,7 +352,8 @@
       const result = await updateCollectionItemsStatus({
         collectionSlug: data.collectionType.slug,
         itemIds: selection.selectedItems,
-        status
+        status,
+        locale: data.currentLocale ?? undefined
       });
       if (
         toastResult(
@@ -400,13 +407,17 @@
       expandCollapseAction={(open) => fold.setAll(open)}
     >
       {#snippet eyebrow()}
-        <span class="text-muted-foreground text-sm">
+        <span class="text-muted-foreground flex items-center gap-2 text-sm">
           {pagination.totalItems}
           {pluralize(
             pagination.totalItems,
             data.collectionType.name.singular,
             data.collectionType.name.plural
           ).toLowerCase()}
+          {#if languages.length > 1 && data.currentLocale}
+            <span aria-hidden="true">/</span>
+            <LanguageMenu locales={languages} current={data.currentLocale} />
+          {/if}
         </span>
       {/snippet}
     </Header>
@@ -547,12 +558,17 @@
           {#if column.key === 'title'}
             <span class="flex min-w-0 items-center gap-2">
               <a
-                href="/sailor/collections/{data.collectionType.slug}/{item.id}"
+                href={itemHref(item.id)}
                 class="hover:text-primary block truncate font-medium"
                 title={item.title || item.name || item.id}
               >
                 {item.title || item.name || item.id}
               </a>
+              {#if item.isFallback && data.currentLocale}
+                <span class="text-warning shrink-0 text-xs">
+                  {m.collections_language_missing({ language: languageName(data.currentLocale) })}
+                </span>
+              {/if}
               {#if homeId === item.id}
                 <Badge variant="secondary" class="shrink-0">{m.editor_home_label()}</Badge>
               {/if}

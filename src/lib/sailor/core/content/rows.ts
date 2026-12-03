@@ -112,7 +112,10 @@ export function createRowResolver(deps: RowDeps) {
     if (typeof name === 'string') byName.set(name, value);
   }
   const table = (name: string): Loose => byName.get(name);
-  const has = (t: Loose, column: string): boolean => !!t && !!t[column]?.name;
+  // `Object.hasOwn`: column names can come from query parameters, and every
+  // object inherits `constructor` and friends
+  const has = (t: Loose, column: string): boolean =>
+    !!t && Object.hasOwn(t, column) && !!t[column]?.name;
 
   /** The tables behind an entity, or null when its definition or tables are missing. */
   function tablesOf(kind: ContentKind, slug: string) {

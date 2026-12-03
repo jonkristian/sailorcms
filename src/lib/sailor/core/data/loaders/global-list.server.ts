@@ -11,7 +11,6 @@ import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { TagService } from '../../services/tag.server';
 import { toSnakeCase } from '../../utils/string';
-import { liveOnly } from '../../db/soft-delete';
 import { loadJunctionValuesForOwners } from './junction-values.server';
 import { loadReverseRelationsForOwners } from '../../../utils/data/loaders/reverse-loader';
 import { loadFileFields } from '../../../utils/data/loaders/file-loader';
@@ -19,7 +18,7 @@ import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import type { Pagination } from '../../types';
 import { fieldsOf } from '../../content/definitions';
-import { resolveItem } from '../../content/rows.server';
+import { hydrate, listSource, resolveItem } from '../../content/rows.server';
 
 export interface LoadGlobalsForListOptions {
   slug: string;
@@ -189,82 +188,33 @@ export async function loadGlobalsForList(
       }
     }
   } else {
-    // Repeatable. Localized JOINs `_locales` for default locale.
-    if (globalTable) {
+    // Repeatable: each item in the chosen language, or in the default
+    // language when it has none yet (flagged `isFallback`)
+    const source = listSource('global', slug, { locale: currentLocale, missing: 'fallback' });
+    if (source) {
       try {
-        if (isLocalized && localesTable && currentLocale) {
-          const fkField = `${slug}_id`;
-          const flatSelect = {
-            id: (globalTable as any).id,
-            created_at: (globalTable as any).created_at,
-            deleted_at: (globalTable as any).deleted_at,
-            title: localesTable.title,
-            slug: localesTable.slug,
-            status: localesTable.status,
-            sort: localesTable.sort,
-            parent_id: localesTable.parent_id,
-            updated_at: localesTable.updated_at,
-            _localeId: localesTable.id
-          };
-          const baseQuery = () =>
-            db
-              .select(flatSelect)
-              .from(globalTable)
-              .innerJoin(localesTable, eq(localesTable[fkField], (globalTable as any).id))
-              .where(and(liveOnly(globalTable), eq(localesTable.locale, currentLocale)));
-          const sortCol = localesTable.sort ?? (globalTable as any).created_at;
+        const { main, column } = source;
+        const where = and(...source.where);
+        const listed = () =>
+          source
+            .from({ id: main.id, ownerId: source.ownerId, isFallback: source.isFallback })
+            .where(where)
+            .orderBy(asc(column('sort') ?? main.created_at), desc(main.created_at));
 
-          if (usesTableView) {
-            const page = Math.max(1, opts.page ?? 1);
-            const pageSize = Math.max(1, Math.min(100, opts.pageSize ?? 20));
-            const [countResult, result] = await Promise.all([
-              db
-                .select({ total: count() })
-                .from(globalTable)
-                .innerJoin(localesTable, eq(localesTable[fkField], (globalTable as any).id))
-                .where(and(liveOnly(globalTable), eq(localesTable.locale, currentLocale))),
-              baseQuery()
-                .orderBy(asc(sortCol), desc((globalTable as any).created_at))
-                .limit(pageSize)
-                .offset((page - 1) * pageSize)
-            ]);
-            const totalItems = Number(countResult[0]?.total || 0);
-            const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-            const validPage = totalPages > 0 ? Math.min(page, totalPages) : 1;
-            items = result || [];
-            pagination = {
-              page: validPage,
-              pageSize,
-              totalItems,
-              totalPages,
-              hasNextPage: validPage < totalPages,
-              hasPreviousPage: validPage > 1
-            };
-          } else {
-            items =
-              (await baseQuery().orderBy(asc(sortCol), desc((globalTable as any).created_at))) ||
-              [];
-          }
-        } else if (usesTableView) {
-          const page = Math.max(1, opts.page ?? 1);
+        let page: Array<{ id: string; ownerId: string; isFallback: unknown }>;
+        if (usesTableView) {
+          const pageNumber = Math.max(1, opts.page ?? 1);
           const pageSize = Math.max(1, Math.min(100, opts.pageSize ?? 20));
-
           const [countResult, result] = await Promise.all([
-            db.select({ total: count() }).from(globalTable).where(liveOnly(globalTable)),
-            db
-              .select()
-              .from(globalTable)
-              .where(liveOnly(globalTable))
-              .orderBy(asc((globalTable as any).sort), desc((globalTable as any).created_at))
+            source.from({ total: count() }).where(where),
+            listed()
               .limit(pageSize)
-              .offset((page - 1) * pageSize)
+              .offset((pageNumber - 1) * pageSize)
           ]);
-
           const totalItems = Number(countResult[0]?.total || 0);
           const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-          const validPage = totalPages > 0 ? Math.min(page, totalPages) : 1;
-
-          items = result || [];
+          const validPage = Math.min(pageNumber, totalPages);
+          page = result;
           pagination = {
             page: validPage,
             pageSize,
@@ -274,14 +224,10 @@ export async function loadGlobalsForList(
             hasPreviousPage: validPage > 1
           };
         } else {
-          // Nestable / inline repeatable: load the full set
-          const result = await db
-            .select()
-            .from(globalTable)
-            .where(liveOnly(globalTable))
-            .orderBy(asc((globalTable as any).sort), desc((globalTable as any).created_at));
-          items = result || [];
+          // Nestable / inline views render the whole set
+          page = await listed();
         }
+        items = await hydrate('global', slug, page, currentLocale);
       } catch (err) {
         log.warn(`Could not load items for ${slug}`, { slug, error: err });
         items = [];
@@ -507,6 +453,7 @@ export async function loadGlobalsForList(
         .where(eq(localesTable[fkField], slug));
       translatedLocales = rows.map((r: any) => r.locale as string);
     } else {
+      // A list has no single item to be missing a language, so nothing is marked
       translatedLocales = availableLocales;
     }
   }
