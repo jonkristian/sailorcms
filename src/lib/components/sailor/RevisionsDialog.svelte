@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import './RevisionsDialog.css';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
@@ -259,11 +260,9 @@
         {/if}
         <Button onclick={handleRestore} disabled={restoring || restoreLocaleMismatch}>
           {#if restoring}
-            <div
-              class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-            ></div>
+            <WakeLoader label={m.revisions_restore_button()} />
           {:else}
-            <RotateCcw class="mr-1 h-4 w-4" />
+            <RotateCcw />
           {/if}
           {m.revisions_restore_button()}
         </Button>

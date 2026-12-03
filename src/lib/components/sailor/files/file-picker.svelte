@@ -1,9 +1,10 @@
 <script lang="ts">
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import FileTile from './FileTile.svelte';
   import { browser } from '$app/env';
   import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Search, LoaderCircle, ChevronLeft, ChevronRight, X, Upload } from '@lucide/svelte';
+  import { Search, ChevronLeft, ChevronRight, X, Upload } from '@lucide/svelte';
   import { cn } from 'sailorcms/utils/shadcn.js';
   import * as Table from 'sailorcms/components/ui/table/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
@@ -223,9 +224,9 @@
               onclick={handleFileInput}
             >
               {#if uploads.busy}
-                <LoaderCircle class="h-4 w-4 animate-spin" />
+                <WakeLoader label={m.overlay_loading()} />
               {:else}
-                <Upload class="h-4 w-4" />
+                <Upload />
               {/if}
               <span>{multiple ? m.file_picker_upload_many() : m.file_picker_upload_one()}</span>
             </Button>
@@ -367,7 +368,7 @@
         <div class="flex min-w-0 flex-1 flex-col">
           {#if loading}
             <div class="flex flex-1 items-center justify-center">
-              <LoaderCircle class="text-muted-foreground h-6 w-6 animate-spin" />
+              <WakeLoader class="text-muted-foreground size-6" />
             </div>
           {:else if files.length === 0}
             <div class="text-muted-foreground flex flex-1 items-center justify-center text-sm">

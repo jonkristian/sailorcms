@@ -1,8 +1,8 @@
 <script lang="ts">
+  import ClearButton from 'sailorcms/components/sailor/ClearButton.svelte';
   import { Calendar } from 'sailorcms/components/ui/calendar/index.js';
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Calendar as CalendarIcon, X } from '@lucide/svelte';
+  import { Calendar as CalendarIcon } from '@lucide/svelte';
   import {
     CalendarDate,
     type DateValue,
@@ -83,15 +83,11 @@
       <span class="truncate {calendarValue ? '' : 'text-muted-foreground'}">{displayLabel}</span>
     </Popover.Trigger>
     {#if calendarValue}
-      <button
-        type="button"
+      <ClearButton
+        label={m.date_field_clear()}
         onclick={clear}
-        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 outline-none focus-visible:ring-2"
-        title={m.date_field_clear()}
-        aria-label={m.date_field_clear()}
-      >
-        <X class="size-3.5" />
-      </button>
+        class="absolute top-1/2 right-2 -translate-y-1/2"
+      />
     {/if}
   </div>
   <Popover.Content class="w-auto p-0" align="start">

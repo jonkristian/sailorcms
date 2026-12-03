@@ -1,7 +1,8 @@
 <script lang="ts">
+  import ClearButton from 'sailorcms/components/sailor/ClearButton.svelte';
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
-  import { X, ChevronsUpDown, Check } from '@lucide/svelte';
+  import { ChevronsUpDown, Check } from '@lucide/svelte';
   import { cn } from 'sailorcms/utils/shadcn.js';
   import {
     searchRelationOptions,
@@ -189,15 +190,11 @@
       <ChevronsUpDown class="size-4 shrink-0 opacity-50" />
     </Popover.Trigger>
     {#if selectedItems.length > 0 && !readonly}
-      <button
-        type="button"
+      <ClearButton
+        label={m.relation_clear_selection()}
         onclick={() => onChange('')}
-        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-8 -translate-y-1/2 rounded p-0.5 outline-none focus-visible:ring-2"
-        title={m.relation_clear_selection()}
-        aria-label={m.relation_clear_selection()}
-      >
-        <X class="size-3.5" />
-      </button>
+        class="absolute top-1/2 right-8 -translate-y-1/2"
+      />
     {/if}
   </div>
   <Popover.Content id={contentId} class="w-(--bits-popover-anchor-width) p-0" align="start">

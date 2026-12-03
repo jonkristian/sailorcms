@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { fieldLabel } from 'sailorcms/core/content/display';
   const {
     field,
@@ -190,13 +191,11 @@
         </InputGroup.Root>
       {:else if field.type === 'wysiwyg' && wysiwygModule}
         {#await wysiwygModule}
-          <div class="flex items-center justify-center rounded-lg border p-8">
-            <div class="flex items-center gap-2">
-              <div
-                class="border-primary h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
-              ></div>
-              {m.field_wysiwyg_loading()}
-            </div>
+          <div
+            class="text-muted-foreground flex items-center justify-center gap-2 rounded-lg border p-8 text-sm"
+          >
+            <WakeLoader label={m.field_wysiwyg_loading()} />
+            {m.field_wysiwyg_loading()}
           </div>
         {:then m}
           <m.default

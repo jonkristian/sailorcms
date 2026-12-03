@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { onMount, untrack } from 'svelte';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
@@ -258,11 +259,9 @@
       {/if}
       <Button onclick={handleSave} disabled={saving || !file}>
         {#if saving}
-          <div
-            class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-          ></div>
+          <WakeLoader label={m.media_edit_save()} />
         {:else}
-          <Save class="mr-2 h-4 w-4" />
+          <Save />
         {/if}
         {m.media_edit_save()}
       </Button>

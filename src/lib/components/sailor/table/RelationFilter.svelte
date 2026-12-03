@@ -1,10 +1,11 @@
 <script lang="ts">
+  import ClearButton from 'sailorcms/components/sailor/ClearButton.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { ChevronDown, Check, X } from '@lucide/svelte';
+  import { ChevronDown, Check } from '@lucide/svelte';
   import { searchRelationOptions } from 'sailorcms/remote/relations.remote.js';
   import { m } from '$sailor/i18n';
 
@@ -153,16 +154,11 @@
     <!-- A sibling, not nested in the trigger: a button inside a button is
          invalid and unreachable by keyboard. -->
     {#if activeLabel}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        class="text-muted-foreground hover:text-destructive h-9 w-9"
-        aria-label={m.collections_filter_relation_clear()}
+      <ClearButton
+        label={m.collections_filter_relation_clear()}
         onclick={() => apply(null, null)}
-      >
-        <X class="h-3.5 w-3.5" />
-      </Button>
+        class="mx-2"
+      />
     {/if}
   </div>
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import {
     Crop,
@@ -224,9 +225,7 @@
       <p class="text-muted-foreground text-sm">{m.image_editor_load_failed()}</p>
     {:else}
       {#if !editor.image}
-        <div
-          class="h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent"
-        ></div>
+        <WakeLoader class="size-6" />
       {/if}
       <div
         bind:this={frame}
