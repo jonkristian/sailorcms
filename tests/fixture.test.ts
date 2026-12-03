@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
-import { createFixtureDb, fieldConfigurations } from './helpers/fixture';
+import { getTableConfig } from 'drizzle-orm/sqlite-core';
+import { createFixtureDb, fieldConfigurations, schema } from './helpers/fixture';
 
 describe('fixture project', () => {
   it('creates every generated table in a fresh database', async () => {
@@ -24,5 +25,14 @@ describe('fixture project', () => {
   it('exposes the fixture field definitions', () => {
     expect(fieldConfigurations.collections.guides.localized).toBe(true);
     expect(fieldConfigurations.globals.nav.dataType).toBe('relational');
+  });
+
+  it('keeps a redeclared core field required in the schema, as fields.ts does', () => {
+    expect(fieldConfigurations.globals.topics.fields.title).toMatchObject({
+      label: 'Name',
+      required: true
+    });
+    const title = getTableConfig(schema.global_topics).columns.find((c) => c.name === 'title');
+    expect(title?.notNull).toBe(true);
   });
 });

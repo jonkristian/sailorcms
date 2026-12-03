@@ -12,6 +12,7 @@ export class ContentEntityGenerator {
     this.tableGen = tableGenerator;
     this.toSnakeCase = stringUtils.toSnakeCase;
     this.storage = stringUtils.storage;
+    this.effectiveFields = stringUtils.effectiveFields;
     // Slugs currently in the transitional (mid-flip) state: emit relaxed full
     // main + _locales for these. Others get steady-state (identity-only main).
     this.transitionalLocalized = opts.transitionalLocalized ?? new Set();
@@ -70,19 +71,12 @@ export class ContentEntityGenerator {
   }
 
   /**
-   * Core fields merged with the template's, the template's replacing core
-   * ones it redeclares:
-   * - collections: the core fields, plus SEO fields with `options.seo`
-   * - flat globals: `last_modified_by` only
-   * - other globals: the core fields
+   * The definition's effective fields (`effectiveFields`, as `fields.ts` holds
+   * them): core fields for the kind, with a redeclared core field adjusted
+   * rather than replaced, so it keeps its type and constraints.
    */
-  mergeFields(definition, coreFields) {
-    const { CORE_FIELDS, SEO_FIELDS } = coreFields;
-    if (this.kind === 'global' && definition.dataType === 'flat') {
-      return { last_modified_by: CORE_FIELDS.last_modified_by, ...definition.fields };
-    }
-    const seo = this.kind === 'collection' && definition.options?.seo ? SEO_FIELDS : {};
-    return { ...CORE_FIELDS, ...seo, ...(definition.fields || {}) };
+  mergeFields(definition) {
+    return this.effectiveFields(this.kind, definition);
   }
 
   /**

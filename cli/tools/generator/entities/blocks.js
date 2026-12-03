@@ -5,6 +5,7 @@ export class BlockGenerator {
     this.tableGen = tableGenerator;
     this.toSnakeCase = stringUtils.toSnakeCase;
     this.storage = stringUtils.storage;
+    this.effectiveFields = stringUtils.effectiveFields;
   }
 
   /**
@@ -203,15 +204,11 @@ export class BlockGenerator {
   }
 
   /**
-   * Merge core block fields with template fields
+   * The block's effective fields (`effectiveFields`, as `fields.ts` holds
+   * them): a redeclared core field is adjusted rather than replaced.
    */
-  mergeFields(definition, coreFields) {
-    const { BLOCK_CORE_FIELDS } = coreFields;
-
-    return {
-      ...BLOCK_CORE_FIELDS,
-      ...definition.fields
-    };
+  mergeFields(definition) {
+    return this.effectiveFields('block', definition);
   }
 
   /**

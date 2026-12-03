@@ -13,9 +13,20 @@ import {
 } from './db-localize-detector.js';
 import { defaultLocaleOf, runI18nMigrations, runUnlocalizeMigrations } from './db-i18n-migrator.js';
 import { execSync } from 'child_process';
+import { findConstraintConflicts, printConstraintConflicts } from './constraint-preflight.js';
 import { existsSync } from 'fs';
 import fs from 'fs-extra';
 import path from 'path';
+
+/** Apply pending migrations, unless rows would break the new constraints. */
+async function migrateChecked(targetDir) {
+  const conflicts = await findConstraintConflicts(targetDir);
+  if (conflicts.length > 0) {
+    printConstraintConflicts(conflicts);
+    process.exit(1);
+  }
+  await runMigrations(targetDir);
+}
 
 export function registerDbUpdate(program) {
   program
@@ -107,7 +118,7 @@ export function registerDbUpdate(program) {
               cwd: targetDir,
               stdio: 'inherit'
             });
-            await runMigrations(targetDir);
+            await migrateChecked(targetDir);
             // _locales now exists with relaxed-full main still intact — copy
             // main rows over and re-point child tables. Idempotent.
             await runI18nMigrations(targetDir, pendingLocalizations);
@@ -128,7 +139,7 @@ export function registerDbUpdate(program) {
           cwd: targetDir,
           stdio: 'inherit'
         });
-        await runMigrations(targetDir);
+        await migrateChecked(targetDir);
 
         const pkgSeeder = path.join(
           targetDir,

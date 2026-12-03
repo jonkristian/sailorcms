@@ -135,7 +135,7 @@ async function generateSchema() {
     adapter,
     { globalDefinitions, collectionDefinitions, blockDefinitions, groupFields, groupsEnabled },
     { CORE_FIELDS, BLOCK_CORE_FIELDS, SEO_FIELDS },
-    { toSnakeCase, storage },
+    { toSnakeCase, storage, effectiveFields },
     { transitionalLocalized }
   );
 

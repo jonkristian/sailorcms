@@ -474,7 +474,8 @@ export const fieldConfigurations = {
           "type": "string",
           "title": "Title",
           "required": true,
-          "core": true
+          "core": true,
+          "label": "Name"
         },
         "slug": {
           "type": "string",

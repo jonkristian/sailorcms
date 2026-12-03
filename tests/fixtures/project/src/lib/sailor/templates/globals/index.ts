@@ -50,6 +50,7 @@ export const globalDefinitions = {
     dataType: 'repeatable',
     options: { sortable: true, nestable: true },
     fields: {
+      title: { label: 'Name' },
       description: { type: 'text', label: 'Description' },
       image: { type: 'file', label: 'Image', items: { fileType: 'image' } },
       parent_id: {

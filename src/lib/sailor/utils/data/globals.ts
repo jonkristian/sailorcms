@@ -748,6 +748,18 @@ export async function globalTypeExists(globalType: string): Promise<boolean> {
   return availableTypes.includes(globalType);
 }
 
+/**
+ * A title for an item created without one, as a public form usually does:
+ * the template's `titleField` value, else its singular name. Every
+ * repeatable global has a required `title`.
+ */
+function fallbackTitle(def: any, data: Record<string, unknown>): string {
+  const field = def.options?.titleField;
+  const value = field ? data[field] : undefined;
+  if (typeof value === 'string' && value.trim()) return value;
+  return def.name?.singular ?? def.slug ?? 'Item';
+}
+
 export interface CreateGlobalItemOptions {
   /** Slug of a repeatable or relational global, e.g. `'submissions'`. */
   slug: string;
@@ -774,7 +786,8 @@ export interface CreateGlobalItemResult {
  * It saves the way the admin does: arrays, files, relations and tags are
  * written along with the item, localized globals get a translation, the item
  * is added to the search index and the template's `afterCreate` hook runs
- * (with `ctx.user` null when anonymous). Throws when the save fails, for
+ * (with `ctx.user` null when anonymous). Without a `title` in `data`, the item
+ * is titled by its `titleField` value, else the template's singular name. Throws when the save fails, for
  * instance when a required field is missing or `data.id` is already taken.
  *
  * Does NOT enforce the global's `access.roles` — this helper is intended for
@@ -812,7 +825,7 @@ export async function createGlobalItem(
     kind: 'global',
     slug,
     id: typeof data.id === 'string' && data.id ? data.id : generateUUID(),
-    data: { status, ...data },
+    data: { status, title: fallbackTitle(def, data), ...data },
     locale,
     user: authorId ? { id: authorId } : null,
     allow: { create: true, update: false }
