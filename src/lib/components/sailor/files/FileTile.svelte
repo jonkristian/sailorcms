@@ -12,7 +12,16 @@
 </script>
 
 <script lang="ts">
-  import { GripVertical, Copy, X, ImageOff, FileText, Video, RotateCcw } from '@lucide/svelte';
+  import {
+    GripVertical,
+    Copy,
+    X,
+    ImageOff,
+    FileText,
+    Video,
+    RotateCcw,
+    RefreshCw
+  } from '@lucide/svelte';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import { getImage } from 'sailorcms/core/files/file';
   import { m } from '$sailor/i18n';
@@ -35,6 +44,7 @@
     selectionActive = false,
     onSelect,
     onRemove,
+    onReplace,
     onCopy,
     onRestore,
     dragHandleAttributes = {},
@@ -50,12 +60,13 @@
     fit?: 'cover' | 'contain';
     /** Name non-image files under their icon. */
     label?: boolean;
-    controls?: ('select' | 'drag' | 'copy' | 'remove')[];
+    controls?: ('select' | 'drag' | 'replace' | 'copy' | 'remove')[];
     selected?: boolean;
     /** Keep the controls visible, e.g. while anything is selected. */
     selectionActive?: boolean;
     onSelect?: (checked: boolean) => void;
     onRemove?: () => void;
+    onReplace?: () => void;
     onCopy?: (name: string) => void;
     onRestore?: () => void;
     dragHandleAttributes?: Record<string, unknown>;
@@ -191,6 +202,20 @@
         >
           <GripVertical class="size-3" />
         </span>
+      {/if}
+      {#if controls.includes('replace')}
+        <button
+          type="button"
+          class="flex rounded p-1 text-white hover:bg-white/20"
+          aria-label={m.file_controls_replace()}
+          title={m.file_controls_replace()}
+          onclick={(e) => {
+            stop(e);
+            onReplace?.();
+          }}
+        >
+          <RefreshCw class="size-3" />
+        </button>
       {/if}
       {#if controls.includes('copy') && file?.name}
         <button

@@ -1,7 +1,7 @@
 <script lang="ts">
   import FileTile, { type TileFile } from 'sailorcms/components/sailor/files/FileTile.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Trash2, X } from '@lucide/svelte';
+  import { Trash2, X, Plus, ImagePlus, FilePlus } from '@lucide/svelte';
   import Grid from 'sailorcms/components/sailor/dnd/Grid.svelte';
   import { getFiles, restoreFile } from 'sailorcms/remote/files.remote.js';
   import { toast, toastResult } from 'sailorcms/core/ui/toast';
@@ -19,14 +19,28 @@
     ids,
     multiple = false,
     fileType = 'all',
-    onChange
+    onChange,
+    onAdd
   }: {
     ids: string[];
     multiple?: boolean;
     fileType?: 'image' | 'document' | 'all';
     /** Called with the new ids on remove or reorder; leave out to only show. */
     onChange?: (ids: string[]) => void;
+    /** Opens the picker; adds the add and replace affordances. */
+    onAdd?: () => void;
   } = $props();
+
+  const images = $derived(fileType === 'image');
+  const addLabel = $derived(
+    images
+      ? multiple
+        ? m.file_field_add_images()
+        : m.file_field_add_image()
+      : multiple
+        ? m.file_field_add_files()
+        : m.file_field_add_file()
+  );
 
   /** Picking several and removing them together pays off only in longer lists. */
   const BULK_FROM = 7;
@@ -82,9 +96,25 @@
 
 <div class="flex flex-col gap-2">
   {#if ids.length === 0}
-    <span class="text-muted-foreground text-sm">
-      {multiple ? m.file_field_no_many_selected() : m.file_field_no_one_selected()}
-    </span>
+    {#if onAdd}
+      <button
+        type="button"
+        onclick={onAdd}
+        class={[
+          'border-input text-muted-foreground hover:border-primary hover:text-primary flex w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed text-sm transition-colors',
+          images ? 'h-32' : 'h-16'
+        ]}
+      >
+        {#if images}
+          <ImagePlus class="size-5" />
+        {:else}
+          <FilePlus class="size-5" />
+        {/if}
+        {addLabel}
+      </button>
+    {:else}
+      <span class="text-muted-foreground text-sm">—</span>
+    {/if}
   {:else if !allImages}
     <!-- Documents and mixed lists, by name -->
     <ul class="flex flex-col gap-1.5">
@@ -110,6 +140,24 @@
           {/if}
         </li>
       {/each}
+      {#if onAdd && (multiple || ids.length === 0)}
+        <li>
+          <button
+            type="button"
+            onclick={onAdd}
+            class="border-input text-muted-foreground hover:border-primary hover:text-primary flex w-full items-center gap-2 rounded-md border border-dashed p-2.5 text-sm transition-colors"
+          >
+            <Plus class="size-4" />
+            {addLabel}
+          </button>
+        </li>
+      {:else if onAdd}
+        <li>
+          <Button type="button" variant="ghost" size="sm" class="h-7 px-2" onclick={onAdd}>
+            {m.file_controls_replace()}
+          </Button>
+        </li>
+      {/if}
     </ul>
   {:else if !multiple}
     <!-- One image fills the field's width -->
@@ -118,7 +166,8 @@
         file={picked[0].file}
         width={960}
         height={480}
-        controls={editable ? ['copy', 'remove'] : []}
+        controls={editable ? [...(onAdd ? (['replace'] as const) : []), 'copy', 'remove'] : []}
+        onReplace={onAdd}
         onRemove={() => remove(picked[0].id)}
         onRestore={() => restore(picked[0].id)}
       />
@@ -180,6 +229,19 @@
             {dragHandleAttributes}
           />
         </div>
+      {/snippet}
+      {#snippet trailing()}
+        {#if onAdd}
+          <button
+            type="button"
+            onclick={onAdd}
+            aria-label={addLabel}
+            title={addLabel}
+            class="border-input text-muted-foreground hover:border-primary hover:text-primary flex aspect-square items-center justify-center rounded-md border border-dashed transition-colors"
+          >
+            <Plus class="size-6" />
+          </button>
+        {/if}
       {/snippet}
     </Grid>
   {/if}

@@ -1,11 +1,8 @@
 <script lang="ts">
   import FilePicker from 'sailorcms/components/sailor/files/file-picker.svelte';
   import FileGallery from 'sailorcms/components/sailor/files/FileGallery.svelte';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Plus } from '@lucide/svelte';
-  import { m } from '$sailor/i18n';
 
-  /** A file field: its label, the picked files, and the picker to add more. */
+  /** A file field: the picked files, and the picker to add or replace them. */
   let {
     value = $bindable(''),
     field,
@@ -43,31 +40,19 @@
   }
 </script>
 
-<div class="flex flex-col gap-2">
-  <div class="flex items-center gap-2">
-    <span class="text-sm font-medium">{field.label || m.file_field_label()}</span>
-    {#if !readonly}
-      <Button
-        type="button"
-        variant="default"
-        size="icon"
-        class="size-6 rounded-full"
-        onclick={() => (open = true)}
-        title={multiple ? m.file_field_select_many_title() : m.file_field_select_one_title()}
-      >
-        <Plus class="size-3" />
-      </Button>
-    {/if}
-  </div>
+<FileGallery
+  {ids}
+  {multiple}
+  {fileType}
+  onChange={readonly ? undefined : set}
+  onAdd={readonly ? undefined : () => (open = true)}
+/>
 
-  <FileGallery {ids} {multiple} {fileType} onChange={readonly ? undefined : set} />
-
-  <FilePicker
-    {value}
-    {multiple}
-    {fileType}
-    {open}
-    onSelect={handlePickerSelect}
-    onOpenChange={(isOpen: boolean) => (open = isOpen)}
-  />
-</div>
+<FilePicker
+  {value}
+  {multiple}
+  {fileType}
+  {open}
+  onSelect={handlePickerSelect}
+  onOpenChange={(isOpen: boolean) => (open = isOpen)}
+/>

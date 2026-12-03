@@ -6,7 +6,8 @@
     onItemRemove,
     showSelection = false,
     minItemWidth = '7rem',
-    children
+    children,
+    trailing
   }: {
     items: Array<{ id: string; [key: string]: any }>;
     onItemsChange?: (items: Array<{ id: string; [key: string]: any }>) => void;
@@ -15,6 +16,8 @@
     /** Narrowest an item gets; the grid fits as many columns as the width allows. */
     minItemWidth?: string;
     children: any;
+    /** Rendered as the grid's last cell, outside the drag order. */
+    trailing?: import('svelte').Snippet;
   } = $props();
 
   // Drag state
@@ -211,5 +214,6 @@
         })}
       </div>
     {/each}
+    {@render trailing?.()}
   </div>
 </div>

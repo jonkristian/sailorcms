@@ -124,7 +124,7 @@
   <ReadField {field} {value} {fieldKey} variant={variant === 'sidebar' ? 'sidebar' : 'default'} />
 {:else}
   <div class="space-y-2">
-    {#if field.type !== 'file' && field.showLabel !== false}
+    {#if field.showLabel !== false}
       <Label class={variant === 'main' ? 'mb-3 text-lg font-semibold' : ''}>
         {fieldLabel(fieldKey, field)}
         {#if field.required}
