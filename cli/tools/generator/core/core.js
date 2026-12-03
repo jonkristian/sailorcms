@@ -77,7 +77,6 @@ export class CoreGenerator {
   slug: ${this.adapter.getTextFieldDefinition('slug', { notNull: true, unique: true })},
   description: ${this.adapter.getTextFieldDefinition('description')},
   icon: ${this.adapter.getTextFieldDefinition('icon')},
-  schema: ${this.adapter.getTextFieldDefinition('schema', { notNull: true })},
   options: ${this.adapter.getTextFieldDefinition('options')},
   sort: ${this.adapter.getIntegerFieldDefinition('sort', { notNull: true, default: 0 })},
   created_at: ${this.adapter.getTimestampDefinition('created_at')},
@@ -90,7 +89,6 @@ export class CoreGenerator {
   name: ${this.adapter.getTextFieldDefinition('name', { notNull: true })},
   slug: ${this.adapter.getTextFieldDefinition('slug', { notNull: true, unique: true })},
   description: ${this.adapter.getTextFieldDefinition('description')},
-  schema: ${this.adapter.getTextFieldDefinition('schema', { notNull: true })},
   created_at: ${this.adapter.getTimestampDefinition('created_at')},
   updated_at: ${this.adapter.getTimestampDefinition('updated_at')}
 });`,
@@ -104,7 +102,6 @@ export class CoreGenerator {
   description: ${this.adapter.getTextFieldDefinition('description')},
   icon: ${this.adapter.getTextFieldDefinition('icon')},
   data_type: ${this.adapter.getTextFieldDefinition('data_type', { notNull: true })},
-  schema: ${this.adapter.getTextFieldDefinition('schema', { notNull: true })},
   options: ${this.adapter.getTextFieldDefinition('options')},
   sort: ${this.adapter.getIntegerFieldDefinition('sort', { notNull: true, default: 0 })},
   created_at: ${this.adapter.getTimestampDefinition('created_at')},

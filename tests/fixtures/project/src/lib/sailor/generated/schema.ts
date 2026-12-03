@@ -43,7 +43,6 @@ export const collectionTypes = sqliteTable('collection_types', {
   slug: text('slug').notNull().unique(),
   description: text('description'),
   icon: text('icon'),
-  schema: text('schema').notNull(),
   options: text('options'),
   sort: integer('sort').notNull().default(0),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
@@ -55,7 +54,6 @@ export const blockTypes = sqliteTable('block_types', {
   name: text('name').notNull(),
   slug: text('slug').notNull().unique(),
   description: text('description'),
-  schema: text('schema').notNull(),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
   updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
@@ -68,7 +66,6 @@ export const globalTypes = sqliteTable('global_types', {
   description: text('description'),
   icon: text('icon'),
   data_type: text('data_type').notNull(),
-  schema: text('schema').notNull(),
   options: text('options'),
   sort: integer('sort').notNull().default(0),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),

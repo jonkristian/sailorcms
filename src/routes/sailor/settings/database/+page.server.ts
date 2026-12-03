@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { db, collectionTypes, blockTypes, globalTypes } from 'sailorcms/core/db/index.server';
 import { sql } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
+import { fieldsOf, type DefinitionKind } from 'sailorcms/core/content/definitions';
 
 interface TableInfo {
   name: string;
@@ -85,10 +86,14 @@ export const load = async () => {
     db.select().from(globalTypes).all()
   ]);
 
+  // Each type's effective fields, from generated/fields.ts
+  const withFields = <T extends { slug: string }>(kind: DefinitionKind, rows: T[]) =>
+    rows.map((row) => ({ ...row, schema: JSON.stringify(fieldsOf(kind, row.slug)) }));
+
   return {
     tables: tableSchemas,
-    collectionTypes: collectionTypesData,
-    blockTypes: blockTypesData,
-    globalTypes: globalTypesData
+    collectionTypes: withFields('collection', collectionTypesData),
+    blockTypes: withFields('block', blockTypesData),
+    globalTypes: withFields('global', globalTypesData)
   };
 };

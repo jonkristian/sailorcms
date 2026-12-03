@@ -8,7 +8,6 @@ export interface Collection {
   singular: string;
   plural: string;
   description?: string;
-  schema: string;
   tags?: boolean;
   seo?: boolean;
   created_at: Date;
@@ -21,7 +20,6 @@ export interface BlockType {
   name: string;
   slug: string;
   description?: string;
-  schema: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -33,7 +31,6 @@ export interface GlobalType {
   slug: string;
   singular: boolean;
   description?: string;
-  schema: string;
   tags?: boolean;
   created_at: Date;
   updated_at: Date;

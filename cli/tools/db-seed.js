@@ -10,7 +10,6 @@ import { createCliDbOrFail } from '../utils.js';
 let db = null;
 let roles, blockTypes, collectionTypes, globalTypes;
 let blockDefinitions, collectionDefinitions, globalDefinitions, settings;
-let effectiveFields;
 async function getDb() {
   if (db) return db;
   const targetDir = process.cwd();
@@ -66,24 +65,6 @@ async function getDb() {
   globalDefinitions = t.globalDefinitions;
   settings = t.settings;
 
-  // Load core field definitions from the package (sailor's admin code lives
-  // in node_modules/sailorcms in consumers; in sailor's own dev, the same
-  // relative path resolves to the repo's src/lib/sailor/).
-  const __dirname = path.dirname(new URL(import.meta.url).pathname);
-  const pkgRoot = path.join(__dirname, '..', '..');
-  const coreTypesPath = path.join(pkgRoot, 'src', 'lib', 'sailor', 'core', 'types.ts');
-
-  if (!existsSync(coreTypesPath)) {
-    throw new Error(
-      'Sailor core types not found in node_modules/sailorcms. Re-run "bun install" / "npm install" to restore the package.'
-    );
-  }
-
-  ({ effectiveFields } = await import(
-    pathToFileURL(
-      path.join(pkgRoot, 'src', 'lib', 'sailor', 'core', 'content', 'effective-fields.ts')
-    ).href
-  ));
   return db;
 }
 
@@ -147,8 +128,6 @@ export async function seedRegistry() {
 
       // Seed block types
       for (const [slug, definition] of Object.entries(blockDefinitions)) {
-        const mergedFields = effectiveFields('block', definition);
-        const fields = JSON.stringify(mergedFields);
         const now = new Date();
         await tx
           .insert(blockTypes)
@@ -157,7 +136,6 @@ export async function seedRegistry() {
             name: definition.name,
             slug,
             description: definition.description || '',
-            schema: fields,
             created_at: now,
             updated_at: now
           })
@@ -166,7 +144,6 @@ export async function seedRegistry() {
             set: {
               name: definition.name,
               description: definition.description || '',
-              schema: fields,
               updated_at: now
             }
           });
@@ -192,8 +169,6 @@ export async function seedRegistry() {
       // chase `updated_at` and shuffle on every seed.
       let collectionIndex = 0;
       for (const [slug, definition] of Object.entries(collectionDefinitions)) {
-        const mergedFields = effectiveFields('collection', definition);
-        const fields = JSON.stringify(mergedFields);
         // `access` rides the options blob — a single column already wired
         // through getCollectionType. Reader: JSON.parse(row.options).access.
         const options = JSON.stringify({
@@ -211,7 +186,6 @@ export async function seedRegistry() {
             slug,
             description: definition.description || '',
             icon: definition.icon || null,
-            schema: fields,
             options,
             sort,
             created_at: now,
@@ -224,7 +198,6 @@ export async function seedRegistry() {
               name_plural: definition.name.plural,
               description: definition.description || '',
               icon: definition.icon || null,
-              schema: fields,
               options,
               sort,
               updated_at: now
@@ -247,9 +220,6 @@ export async function seedRegistry() {
       // Seed global types — same `sort` rule as collections (above).
       let globalIndex = 0;
       for (const [slug, definition] of Object.entries(globalDefinitions)) {
-        const isFlat = definition.dataType === 'flat';
-        const mergedFields = effectiveFields('global', definition);
-        const fields = JSON.stringify(mergedFields);
         // `access` rides the options blob — a single column already wired
         // through getGlobalType. Reader: JSON.parse(row.options).access.
         const options = JSON.stringify({
@@ -268,7 +238,6 @@ export async function seedRegistry() {
             description: definition.description || '',
             icon: definition.icon || null,
             data_type: definition.dataType,
-            schema: fields,
             options,
             sort,
             created_at: now,
@@ -281,7 +250,6 @@ export async function seedRegistry() {
               name_plural: definition.name.plural,
               description: definition.description || '',
               icon: definition.icon || null,
-              schema: fields,
               options,
               sort,
               updated_at: now
