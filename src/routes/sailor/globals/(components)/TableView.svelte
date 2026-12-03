@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import type { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
@@ -127,24 +128,18 @@
 
 <div class="space-y-6">
   {#if items.length === 0}
-    <div class="flex flex-col items-center justify-center py-12 text-center">
-      <h3 class="mb-2 text-lg font-medium">
-        {m.globals_table_empty_title({ plural: global.name.plural.toLowerCase() })}
-      </h3>
-      <p class="text-muted-foreground mb-6 max-w-md">
-        {#if global.options?.readonly}
-          {m.globals_table_empty_readonly({ plural: global.name.plural })}
-        {:else}
-          {m.globals_table_empty_text({ singular: global.name.singular.toLowerCase() })}
-        {/if}
-      </p>
+    <EmptyState
+      title={m.globals_table_empty_title({ plural: global.name.plural.toLowerCase() })}
+      text={global.options?.readonly
+        ? m.globals_table_empty_readonly({ plural: global.name.plural })
+        : m.globals_table_empty_text({ singular: global.name.singular.toLowerCase() })}
+    >
       {#if onAddNew && !global.options?.readonly}
         <Button onclick={onAddNew}>
-          <Plus class="mr-2 h-4 w-4" />
-          {m.globals_table_add_button({ label: global.name.singular })}
+          <Plus />{m.globals_table_add_button({ label: global.name.singular })}
         </Button>
       {/if}
-    </div>
+    </EmptyState>
   {:else}
     <!-- Table Controls with BulkActionsBar -->
     <BulkActionsBar

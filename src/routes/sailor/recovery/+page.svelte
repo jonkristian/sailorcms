@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import CountPill from 'sailorcms/components/sailor/CountPill.svelte';
   import Inbox from '@lucide/svelte/icons/inbox';
@@ -80,11 +81,7 @@
   />
 
   {#if data.totalItems === 0}
-    <div class="flex flex-col items-center gap-2 rounded-xl border border-dashed p-12 text-center">
-      <Inbox class="text-muted-foreground size-8" />
-      <h3 class="text-lg font-medium">{m.recovery_empty_title()}</h3>
-      <p class="text-muted-foreground">{m.recovery_empty_text()}</p>
-    </div>
+    <EmptyState icon={Inbox} title={m.recovery_empty_title()} text={m.recovery_empty_text()} />
   {:else}
     <div class="flex flex-col gap-8">
       {@render section(m.recovery_section_files(), filesEntry)}

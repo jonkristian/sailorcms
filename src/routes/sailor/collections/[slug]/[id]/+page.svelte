@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import PrefillNotice from 'sailorcms/components/sailor/PrefillNotice.svelte';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import SaveActions from 'sailorcms/components/sailor/SaveActions.svelte';
@@ -1169,28 +1170,26 @@
               </button>
             {/if}
           {:else}
-            <div
-              class="ring-border flex flex-col items-center gap-2 rounded-xl px-6 py-12 text-center ring-1"
+            <EmptyState
+              icon={Puzzle}
+              title={m.editor_blocks_empty_title()}
+              text={m.editor_blocks_empty_text()}
             >
-              <Puzzle class="text-muted-foreground size-10" />
-              <h3 class="text-lg font-semibold">{m.editor_blocks_empty_title()}</h3>
-              <p class="text-muted-foreground">{m.editor_blocks_empty_text()}</p>
-              <Button type="button" class="mt-2" onclick={() => openPicker()}>
-                <Plus class="size-4" />
-                {m.editor_blocks_add_button()}
+              <Button type="button" onclick={() => openPicker()}>
+                <Plus />{m.editor_blocks_add_button()}
               </Button>
-            </div>
+            </EmptyState>
           {/if}
         {:else if power && (mainFields.length > 0 || sidebarFields.length > 0)}
           <section class="bg-card ring-border rounded-lg p-4 ring-1">{@render sheet()}</section>
         {:else if mainFields.length > 0}
           <div class="flex flex-col gap-6">{@render fieldList(mainFields, 'main')}</div>
         {:else}
-          <div class="flex flex-col items-center gap-2 py-12 text-center">
-            <Puzzle class="text-muted-foreground size-10" />
-            <h3 class="text-lg font-semibold">{m.editor_main_empty_title()}</h3>
-            <p class="text-muted-foreground">{m.editor_main_empty_text()}</p>
-          </div>
+          <EmptyState
+            icon={Puzzle}
+            title={m.editor_main_empty_title()}
+            text={m.editor_main_empty_text()}
+          />
         {/if}
 
         {#if data.collectionType?.options?.seo && !focus.active && !power}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { untrack } from 'svelte';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Puzzle from '@lucide/svelte/icons/puzzle';
@@ -210,11 +211,11 @@
           {@render fieldList(columnFields, 'main')}
         </div>
       {:else}
-        <div class="flex flex-col items-center gap-2 py-12 text-center">
-          <Puzzle class="text-muted-foreground size-10" />
-          <h3 class="text-lg font-semibold">{m.global_no_main_fields_title()}</h3>
-          <p class="text-muted-foreground">{m.global_no_main_fields_text()}</p>
-        </div>
+        <EmptyState
+          icon={Puzzle}
+          title={m.global_no_main_fields_title()}
+          text={m.global_no_main_fields_text()}
+        />
       {/if}
       {#if !power && !sidebarFields.length}<ItemHistory {item} inline />{/if}
     </div>

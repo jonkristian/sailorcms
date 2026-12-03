@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Plus } from '@lucide/svelte';
   import { toast, toastResult } from 'sailorcms/core/ui/toast';
@@ -228,22 +229,18 @@
 
 <div class="space-y-4">
   {#if items.length === 0}
-    <div class="flex flex-col items-center justify-center py-12 text-center">
-      <h3 class="mb-2 text-lg font-medium">
-        {m.globals_table_empty_title({ plural: global.name.plural.toLowerCase() })}
-      </h3>
-      <p class="text-muted-foreground mb-6 max-w-md">
-        {m.globals_table_empty_text({ singular: global.name.singular.toLowerCase() })}
-      </p>
+    <EmptyState
+      title={m.globals_table_empty_title({ plural: global.name.plural.toLowerCase() })}
+      text={canCreate
+        ? m.globals_table_empty_text({ singular: global.name.singular.toLowerCase() })
+        : m.globals_no_create_permission()}
+    >
       {#if canCreate}
         <Button onclick={handleAddNew}>
-          <Plus class="mr-2 h-4 w-4" />
-          {m.globals_table_add_button({ label: global.name.singular })}
+          <Plus />{m.globals_table_add_button({ label: global.name.singular })}
         </Button>
-      {:else}
-        <p class="text-muted-foreground text-sm">{m.globals_no_create_permission()}</p>
       {/if}
-    </div>
+    </EmptyState>
   {:else}
     <NestedList
       {fold}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import { getHomePage } from 'sailorcms/remote/collections.remote.js';
   import { goto } from '$app/navigation';
@@ -660,33 +661,27 @@
         {/snippet}
       </DataTable>
     {:else}
-      <div class="bg-card ring-border rounded-xl p-8 text-center ring-1">
-        <FileText class="text-muted-foreground mx-auto my-2 size-6" />
-        {#if isFiltered}
-          <h3 class="text-lg font-medium">
-            {m.collections_empty_filtered_title({
-              plural: data.collectionType.name.plural.toLowerCase()
-            })}
-          </h3>
-          <p class="text-muted-foreground mt-1">
-            {m.collections_empty_filtered_text()}
-          </p>
-          <Button variant="outline" class="mt-4" onclick={clearFilters}>
-            {m.filter_clear_filters()}
-          </Button>
-        {:else}
-          <h3 class="text-lg font-medium">
-            {m.collections_empty_title({
-              plural: data.collectionType.name.plural.toLowerCase()
-            })}
-          </h3>
-          <p class="text-muted-foreground mt-1">
-            {m.collections_empty_text({
-              singular: data.collectionType.name.singular.toLowerCase()
-            })}
-          </p>
-        {/if}
-      </div>
+      {#if isFiltered}
+        <EmptyState
+          icon={FileText}
+          title={m.collections_empty_filtered_title({
+            plural: data.collectionType.name.plural.toLowerCase()
+          })}
+          text={m.collections_empty_filtered_text()}
+        >
+          <Button variant="outline" onclick={clearFilters}>{m.filter_clear_filters()}</Button>
+        </EmptyState>
+      {:else}
+        <EmptyState
+          icon={FileText}
+          title={m.collections_empty_title({
+            plural: data.collectionType.name.plural.toLowerCase()
+          })}
+          text={m.collections_empty_text({
+            singular: data.collectionType.name.singular.toLowerCase()
+          })}
+        />
+      {/if}
     {/if}
 
     <!-- Delete Confirmation Dialog -->

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { refreshAll } from '$app/navigation';
@@ -225,9 +226,7 @@
     description={m.settings_storage_overview_description()}
   >
     {#if folders.length === 0}
-      <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
-        {m.settings_storage_overview_empty()}
-      </p>
+      <EmptyState text={m.settings_storage_overview_empty()} />
     {:else}
       <DataTable items={folders} columns={folderColumns}>
         {#snippet cellRenderer(folder: (typeof folders)[number], column: { key: string })}

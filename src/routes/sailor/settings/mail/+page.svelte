@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
@@ -261,9 +262,7 @@
         : ''}
   >
     {#if data.events.items.length === 0}
-      <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
-        {m.mail_outbox_empty()}
-      </p>
+      <EmptyState text={m.mail_outbox_empty()} />
     {:else}
       <DataTable
         items={data.events.items}

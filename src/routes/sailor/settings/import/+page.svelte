@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import type { Component } from 'svelte';
   import { refreshAll } from '$app/navigation';
   import * as Select from 'sailorcms/components/ui/select/index.js';
@@ -82,18 +83,14 @@
   </SettingsCard>
 
   {#if !target}
-    <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
-      {m.import_ready_text()}
-    </p>
+    <EmptyState text={m.import_ready_text()} />
   {:else if WordPressImport}
     <WordPressImport collectionSlug={target} onImportComplete={() => refreshAll()} />
   {:else}
-    <p
-      class="text-muted-foreground flex items-center justify-center gap-2 rounded-xl border border-dashed p-6 text-sm"
-    >
+    <EmptyState>
       <WakeLoader label={m.import_loading_tools()} />
       {loadingTools ? m.import_loading_tools() : m.import_preparing_tools()}
-    </p>
+    </EmptyState>
   {/if}
 
   <SettingsCard title={m.import_tab_export()}>

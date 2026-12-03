@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import { untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -351,12 +352,11 @@
           <span class="text-sm">{m.media_drop_hint()}</span>
         </button>
       {:else if !files.length}
-        <div class="flex flex-col items-center gap-2 py-16 text-center">
-          <p class="font-semibold">{m.media_empty_no_files()}</p>
+        <EmptyState title={m.media_empty_no_files()}>
           {#if filtered}
             <Button variant="outline" href="/sailor/media">{m.media_clear_filters()}</Button>
           {/if}
-        </div>
+        </EmptyState>
       {:else if view === 'table'}
         <MediaTable
           {files}

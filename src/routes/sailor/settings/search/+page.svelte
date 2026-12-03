@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import type { PageData } from './$types';
@@ -98,9 +99,7 @@
 
 <div class="flex flex-col gap-8">
   {#if !data.health}
-    <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
-      {data.error || m.settings_search_unavailable()}
-    </p>
+    <EmptyState text={data.error || m.settings_search_unavailable()} />
   {:else}
     {@const health = data.health}
     <SettingsCard>
@@ -143,9 +142,7 @@
       description={m.settings_search_per_entity_description()}
     >
       {#if entityRows.length === 0}
-        <p class="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-sm">
-          {m.settings_search_per_entity_empty()}
-        </p>
+        <EmptyState text={m.settings_search_per_entity_empty()} />
       {:else}
         <DataTable items={entityRows} columns={entityColumns}>
           {#snippet cellRenderer(item: (typeof entityRows)[number], column: { key: string })}
