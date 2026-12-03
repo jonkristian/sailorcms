@@ -5,6 +5,8 @@
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
   import { Save, Copy, ExternalLink, CopyPlus } from '@lucide/svelte';
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
+  import { getFileTypeLabel } from 'sailorcms/core/ui/file-type-badge';
   import ImageEditor from 'sailorcms/components/sailor/files/ImageEditor.svelte';
   import { ImageEditState } from 'sailorcms/components/sailor/files/image-edit-state.svelte';
   import { isEditableImage, parseImageEdits } from 'sailorcms/core/files/image-edits';
@@ -109,15 +111,7 @@
 
       if (imageEdit?.dirty && !(await saveImageEdits(false))) return;
 
-      const result = await updateFile({
-        fileId: file.id,
-        updates: {
-          alt: altText,
-          title: title || undefined,
-          description: description || undefined
-        },
-        tags: fileTags.map((tag) => tag.name)
-      });
+      const result = await updateFile({ fileId: file.id, ...formUpdates() });
 
       if (!result.success) {
         throw new Error(result.error);
@@ -135,8 +129,25 @@
     }
   }
 
+  const heading = $derived(
+    file?.title ||
+      file?.name ||
+      (file ? getFileTypeLabel(file.mime_type) : m.media_edit_default_title())
+  );
+
+  async function copyName() {
+    if (!file) return;
+    try {
+      await navigator.clipboard.writeText(file.name);
+      toast.success(m.toast_filename_copied());
+    } catch {
+      toast.error(m.toast_filename_copy_failed());
+    }
+  }
+
   function handleClose() {
     if (saving) return;
+    open = false;
     onClose();
   }
 </script>
@@ -148,69 +159,22 @@
       imageEdit ? 'sm:max-w-5xl' : 'sm:max-w-3xl'
     ]}
   >
-    <Dialog.Header class="overflow-hidden">
-      <div class="flex min-w-0 flex-col gap-2">
-        <Dialog.Title
-          class="max-w-2xl truncate overflow-hidden !leading-normal text-ellipsis whitespace-nowrap"
-          title={file?.title || file?.name}
-        >
-          {#if file}
-            {#if file.title}
-              {file.title}
-            {:else if file.name}
-              {file.name}
-            {:else}
-              {file.mime_type?.startsWith('image/')
-                ? m.media_edit_image()
-                : file.mime_type?.startsWith('video/')
-                  ? m.media_edit_video()
-                  : file.mime_type === 'application/pdf'
-                    ? m.media_edit_document()
-                    : file.mime_type?.includes('spreadsheet') || file.mime_type?.includes('excel')
-                      ? m.media_edit_spreadsheet()
-                      : file.mime_type?.includes('presentation') ||
-                          file.mime_type?.includes('powerpoint')
-                        ? m.media_edit_presentation()
-                        : m.media_edit_file()}
-            {/if}
-          {:else}
-            {m.media_edit_default_title()}
+    <Dialog.Header class="min-w-0">
+      <Dialog.Title class="truncate" title={heading}>{heading}</Dialog.Title>
+      {#if file}
+        <div class="text-muted-foreground flex items-center gap-1 text-xs">
+          <span>{getFileTypeLabel(file.mime_type)}, {formatFileSize(file.size)}</span>
+          {#if file.edits}
+            <span class="bg-muted rounded px-1.5 py-0.5">{m.image_editor_edited()}</span>
           {/if}
-        </Dialog.Title>
-        {#if file}
-          <div class="flex items-center gap-2">
-            <span class="text-muted-foreground text-xs">{formatFileSize(file.size)}</span>
-            {#if file.edits}
-              <span class="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs">
-                {m.image_editor_edited()}
-              </span>
-            {/if}
-            <button
-              class="text-muted-foreground hover:text-foreground p-1 transition-colors"
-              onclick={async () => {
-                try {
-                  await navigator.clipboard.writeText(file.name);
-                  toast.success(m.toast_filename_copied());
-                } catch {
-                  toast.error(m.toast_filename_copy_failed());
-                }
-              }}
-              title={m.media_edit_copy_filename_title()}
-            >
-              <Copy class="h-4 w-4" />
-            </button>
-            <a
-              href={file.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-muted-foreground hover:text-foreground inline-flex p-1 transition-colors"
-              title={m.media_edit_view_original()}
-            >
-              <ExternalLink class="h-4 w-4" />
-            </a>
-          </div>
-        {/if}
-      </div>
+          <IconAction icon={Copy} label={m.media_edit_copy_filename_title()} onclick={copyName} />
+          <IconAction
+            icon={ExternalLink}
+            label={m.media_edit_view_original()}
+            onclick={() => window.open(file.url, '_blank', 'noopener')}
+          />
+        </div>
+      {/if}
     </Dialog.Header>
 
     {#if file}
@@ -250,7 +214,8 @@
       </div>
     {/if}
 
-    <Dialog.Footer class="flex justify-end gap-2">
+    <Dialog.Footer class="gap-2">
+      <Button variant="ghost" onclick={handleClose} disabled={saving}>{m.common_cancel()}</Button>
       {#if imageEdit}
         <Button variant="outline" onclick={handleSaveCopy} disabled={saving || !imageEdit.dirty}>
           <CopyPlus />
