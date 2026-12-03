@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EditorLayout from 'sailorcms/components/sailor/editor/EditorLayout.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { untrack } from 'svelte';
   import Pencil from '@lucide/svelte/icons/pencil';
@@ -184,53 +185,39 @@
   {/snippet}
 </Header>
 
-<div class="flex flex-col gap-6 px-6 md:flex-row xl:gap-10">
-  <!-- The fields, in one reading column -->
-  <div class="flex min-w-0 flex-1 justify-center">
-    <div
-      class={['flex w-full min-w-0 flex-col gap-6 pt-4 pb-10', power ? 'max-w-6xl' : 'max-w-3xl']}
-    >
-      <PrefillNotice from={item?._localePrefilledFrom} locale={locale.currentLocale ?? null} />
-      {#if power}
-        <section class="bg-card ring-border flex flex-col gap-3 rounded-lg p-4 ring-1">
-          <PropertySheet
-            fields={[...columnFields, ...sidebarFields]}
-            {values}
-            onChange={setField}
-            {entityType}
-            titleValue={values.title}
-          />
-          <div class="border-t pt-3"><ItemHistory {item} inline /></div>
-        </section>
-      {:else if columnFields.length}
-        <div
-          class={editing
-            ? 'flex flex-col gap-6'
-            : 'bg-card ring-border divide-border divide-y rounded-xl px-6 ring-1'}
-        >
-          {@render fieldList(columnFields, 'main')}
-        </div>
-      {:else}
-        <EmptyState
-          icon={Puzzle}
-          title={m.global_no_main_fields_title()}
-          text={m.global_no_main_fields_text()}
-        />
-      {/if}
-      {#if !power && !sidebarFields.length}<ItemHistory {item} inline />{/if}
-    </div>
-  </div>
+{#snippet settingsPanel()}
+  <div class="flex flex-col gap-4">{@render fieldList(sidebarFields, 'sidebar')}</div>
+  <Separator />
+  <ItemHistory {item} />
+{/snippet}
 
-  <!-- Settings: a sticky column on desktop, below the fields on mobile -->
-  {#if !power && sidebarFields.length}
+<EditorLayout wide={power} settings={!power && sidebarFields.length ? settingsPanel : undefined}>
+  <PrefillNotice from={item?._localePrefilledFrom} locale={locale.currentLocale ?? null} />
+  {#if power}
+    <section class="bg-card ring-border flex flex-col gap-3 rounded-lg p-4 ring-1">
+      <PropertySheet
+        fields={[...columnFields, ...sidebarFields]}
+        {values}
+        onChange={setField}
+        {entityType}
+        titleValue={values.title}
+      />
+      <div class="border-t pt-3"><ItemHistory {item} inline /></div>
+    </section>
+  {:else if columnFields.length}
     <div
-      class="bg-background border-t md:sticky md:top-(--header-height) md:h-[calc(100vh-var(--header-height))] md:w-80 md:border-t-0 md:border-l"
+      class={editing
+        ? 'flex flex-col gap-6'
+        : 'bg-card ring-border divide-border divide-y rounded-xl px-6 ring-1'}
     >
-      <div class="flex flex-col gap-6 overflow-y-auto p-4 md:h-full">
-        <div class="flex flex-col gap-4">{@render fieldList(sidebarFields, 'sidebar')}</div>
-        <Separator />
-        <ItemHistory {item} />
-      </div>
+      {@render fieldList(columnFields, 'main')}
     </div>
+  {:else}
+    <EmptyState
+      icon={Puzzle}
+      title={m.global_no_main_fields_title()}
+      text={m.global_no_main_fields_text()}
+    />
   {/if}
-</div>
+  {#if !power && !sidebarFields.length}<ItemHistory {item} inline />{/if}
+</EditorLayout>

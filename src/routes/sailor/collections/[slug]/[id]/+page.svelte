@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EditorLayout from 'sailorcms/components/sailor/editor/EditorLayout.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import PrefillNotice from 'sailorcms/components/sailor/PrefillNotice.svelte';
   import Header from 'sailorcms/components/sailor/Header.svelte';
@@ -1004,6 +1005,35 @@
   {/if}
 {/snippet}
 
+{#snippet sidePanel()}
+  {#if itemsOpen}
+    <ItemsPanel
+      collectionSlug={data.slug}
+      name={itemsName}
+      currentId={data.page?.id}
+      onClose={() => setUiPreference('items_panel', false)}
+    />
+  {:else}
+    <PageRoute
+      {stops}
+      {focus}
+      active={activeBlock}
+      onOpen={openBlock}
+      onInsert={(index, outside) => openPicker(index - offset, outside)}
+      onMove={placeBlock}
+      onClose={toggleRoute}
+      tools={blockTools}
+    />
+  {/if}
+{/snippet}
+
+{#snippet settingsPanel()}
+  <div class="flex flex-col gap-4">{@render fieldList(sidebarFields, 'sidebar')}</div>
+  {#if canBeHome}<HomeSwitch collectionSlug={data.slug} itemId={data.page.id} />{/if}
+  <Separator />
+  <ItemHistory item={data.page} />
+{/snippet}
+
 <OverlayLoader>
   <Header
     compact={power}
@@ -1060,206 +1090,161 @@
       />
     {/snippet}
   </Header>
-  <div class="flex flex-col gap-6 px-6 md:flex-row xl:gap-10">
-    {#if itemsOpen || routeOpen}
-      <!-- One width for the outline and the items list, so switching doesn't move the page -->
-      <aside class="hidden w-64 shrink-0 xl:block">
-        <div
-          class="sticky top-(--header-height) flex max-h-[calc(100vh-var(--header-height))] flex-col overflow-y-auto px-1 pt-4 pb-6"
-        >
-          {#if itemsOpen}
-            <ItemsPanel
-              collectionSlug={data.slug}
-              name={itemsName}
-              currentId={data.page?.id}
-              onClose={() => setUiPreference('items_panel', false)}
-            />
-          {:else}
-            <PageRoute
-              {stops}
-              {focus}
-              active={activeBlock}
-              onOpen={openBlock}
-              onInsert={(index, outside) => openPicker(index - offset, outside)}
-              onMove={placeBlock}
-              onClose={toggleRoute}
-              tools={blockTools}
-            />
-          {/if}
-        </div>
-      </aside>
-    {/if}
-    <!-- The page itself, in one reading column -->
-    <div class="flex min-w-0 flex-1 justify-center">
+  <EditorLayout
+    wide={power}
+    aside={itemsOpen || routeOpen ? sidePanel : undefined}
+    settings={power ? undefined : settingsPanel}
+    settingsHidden={focus.active}
+  >
+    <PrefillNotice from={data.page?._localePrefilledFrom} locale={data.currentLocale} />
+    {#if isInRecovery}
       <div
-        class={['flex w-full min-w-0 flex-col gap-5 pt-4 pb-10', power ? 'max-w-6xl' : 'max-w-3xl']}
+        class="flex items-center justify-between gap-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
       >
-        <PrefillNotice from={data.page?._localePrefilledFrom} locale={data.currentLocale} />
-        {#if isInRecovery}
-          <div
-            class="flex items-center justify-between gap-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
-          >
-            <div class="flex items-center gap-2">
-              <AlertTriangle class="size-4 shrink-0" />
-              <span>{m.editor_recovery_banner()}</span>
-            </div>
-            <Button variant="outline" size="sm" onclick={handleRestoreFromBanner}>
-              <RotateCcw class="mr-1 size-3.5" />
-              {m.editor_recovery_restore()}
-            </Button>
-          </div>
-        {/if}
-        {#if revisionsEnabled && revisionsDialogOpen}
-          <RevisionsDialog
-            revisions={(data.revisions ?? []) as any}
-            activeLocale={data.currentLocale ?? null}
-            onClose={() => (revisionsDialogOpen = false)}
-            onRestore={handleRestoreRevision}
-          />
-        {/if}
+        <div class="flex items-center gap-2">
+          <AlertTriangle class="size-4 shrink-0" />
+          <span>{m.editor_recovery_banner()}</span>
+        </div>
+        <Button variant="outline" size="sm" onclick={handleRestoreFromBanner}>
+          <RotateCcw class="mr-1 size-3.5" />
+          {m.editor_recovery_restore()}
+        </Button>
+      </div>
+    {/if}
+    {#if revisionsEnabled && revisionsDialogOpen}
+      <RevisionsDialog
+        revisions={(data.revisions ?? []) as any}
+        activeLocale={data.currentLocale ?? null}
+        onClose={() => (revisionsDialogOpen = false)}
+        onRestore={handleRestoreRevision}
+      />
+    {/if}
 
-        {#if focus.active}
-          {#each focusRows as row ('stop' in row ? row.stop.id : `hidden-${row.hidden[0].id}`)}
-            {#if 'stop' in row}
-              {@render stopCard(row.stop)}
-            {:else}
-              <button
-                type="button"
-                onclick={() => focus.add(...row.hidden.map((stop) => stop.id))}
-                class="text-muted-foreground hover:text-foreground flex items-center gap-3 py-1 text-[13px]"
-              >
-                <span class="border-border flex-1 border-t border-dashed"></span>
-                {row.hidden.length === 1
-                  ? m.editor_focus_hidden_one({ name: row.hidden[0].name })
-                  : m.editor_focus_hidden_many({ count: row.hidden.length })}
-                <span class="border-border flex-1 border-t border-dashed"></span>
-              </button>
-            {/if}
-          {/each}
-        {:else if data.hasBlocks}
-          {#if hasDetails}
-            {@render detailsCard()}
-          {/if}
-          {#if blocks.length > 0 || groups.length > 0}
-            <NestedList
-              data={dragDropData}
-              onDataChange={handleDragDropDataChange}
-              nestable={true}
-              {canAcceptChild}
-              indentNested={false}
-              listClass="relative grid gap-5"
-              nestedGroups={blockGroupsEnabled}
-              {isGroupNode}
-              {groupOuterClass}
-              groupInnerClass="grid gap-5 border-l-2 border-muted-foreground/40 pl-4 empty:hidden"
-            >
-              {#snippet children({
-                node,
-                dragHandleAttributes,
-                isDragging = false
-              }: {
-                node: any;
-                dragHandleAttributes: Record<string, any>;
-                isDragging?: boolean;
-              })}
-                {@const item = dragDropData.find((item: FlatItem) => item.id === node.id)}
-                {#if (item as any)?.kind === 'group'}
-                  <BlockGroupContainer
-                    group={item as any}
-                    dragAttributes={dragHandleAttributes}
-                    {isDragging}
-                    childCount={blocks.filter((b: any) => b.group_id === item?.id).length}
-                    onConfigChange={(patch) => handleGroupConfigChange(item?.id || '', patch)}
-                    onRemove={() => handleRemoveGroup(item?.id || '')}
-                  />
-                {:else if item}
-                  {@render blockCard(item, dragHandleAttributes, isDragging)}
-                {/if}
-              {/snippet}
-            </NestedList>
-            <button
-              type="button"
-              onclick={() => openPicker()}
-              class="border-border text-muted-foreground hover:border-primary hover:text-primary flex items-center justify-center gap-2 rounded-xl border-2 border-dashed py-4 font-semibold"
-            >
-              <Plus class="size-4" />{m.editor_blocks_add_button()}
-            </button>
-            {#if power}
-              <button
-                type="button"
-                class="text-muted-foreground hover:text-foreground self-start text-[13px]"
-                onclick={() => (shortcutsOpen = true)}
-              >
-                <Kbd keys="?" />
-                {m.editor_key_shortcuts()}
-              </button>
-            {/if}
-          {:else}
-            <EmptyState
-              icon={Puzzle}
-              title={m.editor_blocks_empty_title()}
-              text={m.editor_blocks_empty_text()}
-            >
-              <Button type="button" onclick={() => openPicker()}>
-                <Plus />{m.editor_blocks_add_button()}
-              </Button>
-            </EmptyState>
-          {/if}
-        {:else if power && (mainFields.length > 0 || sidebarFields.length > 0)}
-          <section class="bg-card ring-border rounded-lg p-4 ring-1">{@render sheet()}</section>
-        {:else if mainFields.length > 0}
-          <div class="flex flex-col gap-6">{@render fieldList(mainFields, 'main')}</div>
+    {#if focus.active}
+      {#each focusRows as row ('stop' in row ? row.stop.id : `hidden-${row.hidden[0].id}`)}
+        {#if 'stop' in row}
+          {@render stopCard(row.stop)}
         {:else}
-          <EmptyState
-            icon={Puzzle}
-            title={m.editor_main_empty_title()}
-            text={m.editor_main_empty_text()}
-          />
-        {/if}
-
-        {#if data.collectionType?.options?.seo && !focus.active && !power}
-          <!-- The same card as the blocks, unnumbered: it's not a stop on the page -->
-          <BlockCard
-            id="seo"
-            title={m.seo_heading()}
-            summary={formData.meta_title || formData.title}
-            open={showSeo}
-            onToggle={() => (showSeo = !showSeo)}
+          <button
+            type="button"
+            onclick={() => focus.add(...row.hidden.map((stop) => stop.id))}
+            class="text-muted-foreground hover:text-foreground flex items-center gap-3 py-1 text-[13px]"
           >
-            {#snippet actions()}
-              <IconAction
-                icon={RefreshCw}
-                label={m.seo_refresh()}
-                onclick={() => refreshSeoFromContent(formData, formData.title, setField)}
-              />
-            {/snippet}
-            <SEOFields
-              {formData}
-              entityType="collection_{data.slug}"
-              titleValue={formData.title}
-              onChange={setField}
-              refresh={false}
-            />
-          </BlockCard>
+            <span class="border-border flex-1 border-t border-dashed"></span>
+            {row.hidden.length === 1
+              ? m.editor_focus_hidden_one({ name: row.hidden[0].name })
+              : m.editor_focus_hidden_many({ count: row.hidden.length })}
+            <span class="border-border flex-1 border-t border-dashed"></span>
+          </button>
         {/if}
-      </div>
-    </div>
-
-    <!-- Settings sidebar: a sticky column on desktop, below the content on mobile -->
-    {#if !power}
-      <div
-        class:hidden={focus.active}
-        class="bg-background border-t md:sticky md:top-[var(--header-height)] md:h-[calc(100vh-var(--header-height))] md:w-80 md:border-t-0 md:border-l"
-      >
-        <div class="flex flex-col gap-6 overflow-y-auto p-4 md:h-full">
-          <div class="flex flex-col gap-4">{@render fieldList(sidebarFields, 'sidebar')}</div>
-          {#if canBeHome}<HomeSwitch collectionSlug={data.slug} itemId={data.page.id} />{/if}
-          <Separator />
-          <ItemHistory item={data.page} />
-        </div>
-      </div>
+      {/each}
+    {:else if data.hasBlocks}
+      {#if hasDetails}
+        {@render detailsCard()}
+      {/if}
+      {#if blocks.length > 0 || groups.length > 0}
+        <NestedList
+          data={dragDropData}
+          onDataChange={handleDragDropDataChange}
+          nestable={true}
+          {canAcceptChild}
+          indentNested={false}
+          listClass="relative grid gap-5"
+          nestedGroups={blockGroupsEnabled}
+          {isGroupNode}
+          {groupOuterClass}
+          groupInnerClass="grid gap-5 border-l-2 border-muted-foreground/40 pl-4 empty:hidden"
+        >
+          {#snippet children({
+            node,
+            dragHandleAttributes,
+            isDragging = false
+          }: {
+            node: any;
+            dragHandleAttributes: Record<string, any>;
+            isDragging?: boolean;
+          })}
+            {@const item = dragDropData.find((item: FlatItem) => item.id === node.id)}
+            {#if (item as any)?.kind === 'group'}
+              <BlockGroupContainer
+                group={item as any}
+                dragAttributes={dragHandleAttributes}
+                {isDragging}
+                childCount={blocks.filter((b: any) => b.group_id === item?.id).length}
+                onConfigChange={(patch) => handleGroupConfigChange(item?.id || '', patch)}
+                onRemove={() => handleRemoveGroup(item?.id || '')}
+              />
+            {:else if item}
+              {@render blockCard(item, dragHandleAttributes, isDragging)}
+            {/if}
+          {/snippet}
+        </NestedList>
+        <button
+          type="button"
+          onclick={() => openPicker()}
+          class="border-border text-muted-foreground hover:border-primary hover:text-primary flex items-center justify-center gap-2 rounded-xl border-2 border-dashed py-4 font-semibold"
+        >
+          <Plus class="size-4" />{m.editor_blocks_add_button()}
+        </button>
+        {#if power}
+          <button
+            type="button"
+            class="text-muted-foreground hover:text-foreground self-start text-[13px]"
+            onclick={() => (shortcutsOpen = true)}
+          >
+            <Kbd keys="?" />
+            {m.editor_key_shortcuts()}
+          </button>
+        {/if}
+      {:else}
+        <EmptyState
+          icon={Puzzle}
+          title={m.editor_blocks_empty_title()}
+          text={m.editor_blocks_empty_text()}
+        >
+          <Button type="button" onclick={() => openPicker()}>
+            <Plus />{m.editor_blocks_add_button()}
+          </Button>
+        </EmptyState>
+      {/if}
+    {:else if power && (mainFields.length > 0 || sidebarFields.length > 0)}
+      <section class="bg-card ring-border rounded-lg p-4 ring-1">{@render sheet()}</section>
+    {:else if mainFields.length > 0}
+      <div class="flex flex-col gap-6">{@render fieldList(mainFields, 'main')}</div>
+    {:else}
+      <EmptyState
+        icon={Puzzle}
+        title={m.editor_main_empty_title()}
+        text={m.editor_main_empty_text()}
+      />
     {/if}
-  </div>
+
+    {#if data.collectionType?.options?.seo && !focus.active && !power}
+      <!-- The same card as the blocks, unnumbered: it's not a stop on the page -->
+      <BlockCard
+        id="seo"
+        title={m.seo_heading()}
+        summary={formData.meta_title || formData.title}
+        open={showSeo}
+        onToggle={() => (showSeo = !showSeo)}
+      >
+        {#snippet actions()}
+          <IconAction
+            icon={RefreshCw}
+            label={m.seo_refresh()}
+            onclick={() => refreshSeoFromContent(formData, formData.title, setField)}
+          />
+        {/snippet}
+        <SEOFields
+          {formData}
+          entityType="collection_{data.slug}"
+          titleValue={formData.title}
+          onChange={setField}
+          refresh={false}
+        />
+      </BlockCard>
+    {/if}
+  </EditorLayout>
 </OverlayLoader>
 
 <BlockPicker
