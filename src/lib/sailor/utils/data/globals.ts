@@ -1,7 +1,6 @@
 import { db } from 'sailorcms/core/db/index.server';
-import { sql, ne, eq, asc, desc, and, count, inArray } from 'drizzle-orm';
-import { resolveItem } from 'sailorcms/core/content/rows.server';
-import { liveOnly } from 'sailorcms/core/db/soft-delete';
+import { sql, ne, eq, asc, desc, and, count, inArray, type SQL } from 'drizzle-orm';
+import { hydrate, listSource, resolveItem } from 'sailorcms/core/content/rows.server';
 import { globalTypes, files } from '$sailor/generated/schema';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
@@ -22,7 +21,7 @@ import { loadReverseRelations } from './loaders/reverse-loader';
 import { assertAccess, AccessDeniedError } from './access';
 import { parseDate, groupItemsByField } from './internal';
 import { getContentSettings, buildLocaleHref, getAllDescendantItems } from './collections';
-import { buildRelationshipSubquery } from './loaders/relation-filter';
+import { resolveRelationFilter } from './loaders/relation-filter';
 import { fieldsOf } from 'sailorcms/core/content/definitions';
 
 /**
@@ -325,7 +324,6 @@ async function _loadGlobalImpl<T extends GlobalTypes = GlobalTypes>(
 
   // Determine if this is a single item query
   const isSingleQuery = !!(itemSlug || itemId);
-  const isLocalized = isLocalizedGlobal(globalSlug);
 
   // routePattern → baseUrl derivation, same shape as collections — see
   // `_loadCollectionImpl` for the rationale.
@@ -397,37 +395,7 @@ async function _loadGlobalImpl<T extends GlobalTypes = GlobalTypes>(
       });
     }
 
-    // Repeatable globals — localized branch routes to single-item or
-    // multi-item handler depending on whether the caller asked for one item.
-    if (isLocalized) {
-      return await handleRepeatableLocalizedGlobalMulti<T>(globalSlug, globalType, {
-        parentId,
-        siblingOf,
-        excludeCurrent,
-        withRelations,
-        withTags,
-        loadFullFileObjects,
-        includeTranslations,
-        status,
-        groupBy,
-        orderBy,
-        order,
-        limit,
-        offset,
-        baseUrl: resolvedBaseUrl,
-        currentPage,
-        whereRelated,
-        locale,
-        fallback,
-        user: _user
-      });
-    }
-
-    // Handle repeatable globals
-    return await handleRepeatableGlobal<T>(globalSlug, globalType, {
-      isSingleQuery,
-      itemSlug,
-      itemId,
+    return await handleGlobalList<T>(globalSlug, globalType, {
       parentId,
       siblingOf,
       excludeCurrent,
@@ -444,7 +412,8 @@ async function _loadGlobalImpl<T extends GlobalTypes = GlobalTypes>(
       baseUrl: resolvedBaseUrl,
       currentPage,
       whereRelated,
-      user: _user
+      locale,
+      fallback
     });
   } catch (err) {
     // Access failures must propagate — otherwise they become a silent empty
@@ -527,16 +496,12 @@ async function warnFlatGlobalMissing(globalSlug: string): Promise<void> {
 }
 
 /**
- * Multi-item read for a localized repeatable global. Mirrors the collection
- * multi-item localized path: INNER JOIN main + `_locales` filtered by the
- * requested locale — items without a translation in that locale are omitted
- * from the list (strict semantics; single-item path honors `fallback`).
- *
- * `status` / `parent_id` / `sort` live on `_locales` for localized globals,
- * so filters and ordering target the locale table when present. Pagination +
- * grouping mirror `handleRepeatableGlobal`.
+ * A page of a repeatable or relational global's items. For a localized global
+ * each item is its translation in the requested locale; with
+ * `fallback: 'default'` (the settings' default) items without one show in the
+ * default locale, marked `isFallback` + `requestedLocale`.
  */
-async function handleRepeatableLocalizedGlobalMulti<T extends GlobalTypes = GlobalTypes>(
+async function handleGlobalList<T extends GlobalTypes = GlobalTypes>(
   globalSlug: string,
   globalType: any,
   options: {
@@ -562,17 +527,12 @@ async function handleRepeatableLocalizedGlobalMulti<T extends GlobalTypes = Glob
     };
     locale?: string;
     fallback?: 'default' | 'strict';
-    user?: User | null;
   }
 ): Promise<GlobalsMultipleResult<T>> {
   const {
     parentId,
     siblingOf,
     excludeCurrent,
-    withRelations,
-    withTags,
-    loadFullFileObjects,
-    includeTranslations,
     status,
     groupBy,
     orderBy,
@@ -586,243 +546,21 @@ async function handleRepeatableLocalizedGlobalMulti<T extends GlobalTypes = Glob
     fallback
   } = options;
 
-  const mainTableName = `global_${globalSlug}`;
-  const localesTableName = `${mainTableName}_locales`;
-  const mainTable = (schema as any)[mainTableName];
-  const localesTable = (schema as any)[localesTableName];
-
-  if (!mainTable || !localesTable) {
-    console.warn(`Localized global '${globalSlug}' is missing tables. Run 'npx sailor db:update'.`);
-    return { items: [], total: 0, hasMore: false };
-  }
-
-  const { defaultLocale, fallback: settingsFallback } = getContentSettings();
-  // fallback is destructured but only used for symmetry with single-item path;
-  // multi-item localized uses INNER JOIN (no per-row fallback to default).
-  void (fallback ?? settingsFallback);
-  const requestedLocale = locale ?? defaultLocale;
-  if (!requestedLocale) {
-    console.error(
-      `getGlobals('${globalSlug}', ...): no locale resolved. Pass { locale } or set content.i18n.default.`
-    );
-    return { items: [], total: 0, hasMore: false };
-  }
-
-  const fkField = `${globalSlug}_id`;
-
-  const whereConditions: any[] = [liveOnly(mainTable), eq(localesTable.locale, requestedLocale)];
-
-  // Status / parent_id live on `_locales` for localized — guarded by column
-  // presence because some globals omit them (flat-shaped templates).
-  if (status !== 'all' && localesTable.status) {
-    whereConditions.push(eq(localesTable.status, status));
-  }
-
-  // Relationship filtering — for localized globals the junction's `global_id`
-  // holds the `_locales` row id, so we filter against `localesTable.id`.
-  if (whereRelated) {
-    const relatedIds = await buildRelationshipSubquery({
-      ownerType: 'global',
-      ownerSlug: globalSlug,
-      relationField: whereRelated.field,
-      targetValues: whereRelated.value,
-      recursive: whereRelated.recursive || false,
-      resolveDescendants: getAllDescendantItems
-    });
-
-    if (relatedIds.length > 0) {
-      whereConditions.push(inArray(localesTable.id, relatedIds));
-    } else {
-      whereConditions.push(sql`1 = 0`);
-    }
-  }
-
-  if (parentId && localesTable.parent_id) {
-    whereConditions.push(eq(localesTable.parent_id, parentId));
-  }
-
-  if (siblingOf && localesTable.parent_id) {
-    const siblingRow = await db
-      .select({ parent_id: localesTable.parent_id })
-      .from(mainTable)
-      .innerJoin(
-        localesTable,
-        and(
-          eq(localesTable[fkField], (mainTable as any).id),
-          eq(localesTable.locale, requestedLocale)
-        )
-      )
-      .where(eq((mainTable as any).id, siblingOf))
-      .limit(1);
-    if (siblingRow.length > 0 && siblingRow[0].parent_id) {
-      whereConditions.push(eq(localesTable.parent_id, siblingRow[0].parent_id));
-      if (excludeCurrent) {
-        whereConditions.push(ne((mainTable as any).id, siblingOf));
-      }
-    } else {
-      whereConditions.push(sql`1 = 0`);
-    }
-  }
-
-  const whereClause = and(...whereConditions);
-
-  // Parallel count + items, same pattern as collections.
-  const countPromise = db
-    .select({ count: count() })
-    .from(mainTable)
-    .innerJoin(localesTable, eq(localesTable[fkField], (mainTable as any).id))
-    .where(whereClause);
-
-  let itemsQuery: any = db
-    .select({ main: mainTable, locale: localesTable })
-    .from(mainTable)
-    .innerJoin(localesTable, eq(localesTable[fkField], (mainTable as any).id))
-    .where(whereClause);
-
-  // Ordering: column might live on main (created_at) or `_locales` (sort,
-  // updated_at, slug, status). Pick whichever table has it; skip if neither.
-  if (orderBy) {
-    const onMain = (mainTable as any)[orderBy];
-    const onLocale = (localesTable as any)[orderBy];
-    const targetCol = onMain ?? onLocale;
-    if (targetCol) {
-      const orderFn = order === 'desc' ? desc : asc;
-      itemsQuery = itemsQuery.orderBy(orderFn(targetCol));
-    }
-  }
-
-  if (limit) itemsQuery = itemsQuery.limit(limit).offset(offset);
-
-  const [countResult, rows] = await Promise.all([countPromise, itemsQuery]);
-  const total = Number(countResult[0]?.count ?? 0);
-
-  // Flatten {main, locale} rows. Identity comes from main; editable content
-  // from locale. `_localeId` exposed for child loaders that anchor on it.
-  const flatItems: any[] = (rows as any[]).map((row) => {
-    const mainRow = row.main;
-    const localeRow = row.locale;
-    const { id: localeRowId, [fkField]: _ignoredFk, ...localeContent } = localeRow as any;
-    return {
-      ...mainRow,
-      ...localeContent,
-      _localeId: localeRowId
-    };
-  });
-
-  const enrichedItems = await Promise.all(
-    flatItems.map((item) =>
-      enrichGlobalItem<T>(item, globalSlug, globalType, {
-        withRelations,
-        withTags,
-        loadFullFileObjects,
-        includeTranslations,
-        status
-      })
-    )
-  );
-
-  const result: GlobalsMultipleResult<T> = {
-    items: enrichedItems,
-    total,
-    hasMore: limit ? offset + enrichedItems.length < total : false
-  };
-
-  if (limit && baseUrl) {
-    const pageNum = currentPage || Math.floor(offset / limit) + 1;
-    const totalPages = Math.max(1, Math.ceil(total / limit));
-    result.pagination = {
-      page: pageNum,
-      pageSize: limit,
-      totalItems: total,
-      totalPages,
-      hasNextPage: pageNum < totalPages,
-      hasPreviousPage: pageNum > 1
-    };
-  }
-
-  if (groupBy) {
-    result.grouped = groupItemsByField(enrichedItems, groupBy);
-  }
-
-  return result;
-}
-
-/**
- * Handle repeatable globals
- */
-async function handleRepeatableGlobal<T extends GlobalTypes = GlobalTypes>(
-  globalSlug: string,
-  globalType: any,
-  options: {
-    isSingleQuery: boolean;
-    itemSlug?: string;
-    itemId?: string;
-    parentId?: string;
-    siblingOf?: string;
-    excludeCurrent: boolean;
-    withRelations: boolean;
-    withTags: boolean;
-    loadFullFileObjects: boolean;
-    includeTranslations: boolean;
-    status: RelationStatus;
-    groupBy?: string;
-    orderBy: string;
-    order: 'asc' | 'desc';
-    limit?: number;
-    offset: number;
-    baseUrl?: string;
-    currentPage?: number;
-    whereRelated?: {
-      field: string;
-      value: string | string[];
-      recursive?: boolean;
-    };
-    user?: User | null;
-  }
-): Promise<GlobalsSingleResult<T> | GlobalsMultipleResult<T>> {
-  const {
-    isSingleQuery,
-    itemSlug,
-    itemId,
-    parentId,
-    siblingOf,
-    excludeCurrent,
-    withRelations,
-    withTags,
-    loadFullFileObjects,
-    includeTranslations,
+  const source = listSource('global', globalSlug, {
+    locale,
     status,
-    groupBy,
-    orderBy,
-    order,
-    limit,
-    offset,
-    baseUrl,
-    currentPage,
-    whereRelated,
-    user: _user // Reserved for future ACL implementation
-  } = options;
-
-  const globalTable = schema[`global_${globalSlug}` as keyof typeof schema];
-  if (!globalTable) {
+    missing: fallback === 'strict' ? 'strict' : fallback === 'default' ? 'fallback' : undefined
+  });
+  if (!source) {
     console.warn(`Global table for '${globalSlug}' not found in schema`);
-    return isSingleQuery ? null : { items: [], total: 0, hasMore: false };
+    return { items: [], total: 0, hasMore: false };
   }
+  const { main, column } = source;
+  const conditions: SQL[] = [...source.where];
 
-  let queryBuilder = db.select().from(globalTable);
-  const whereConditions = [liveOnly(globalTable)];
-
-  // Content visibility filter — repeatable globals carry a `status` column;
-  // singletons go through `handleSingleGlobalItem` and never reach here, so we
-  // can apply unconditionally.
-  if (status !== 'all') {
-    whereConditions.push(eq((globalTable as any).status, status));
-  }
-
-  // Relationship filtering — the junction is owned by this global, so the
-  // subquery returns `global_<slug>.id` values.
+  // Relationship filtering: the junction's owners are translations when localized
   if (whereRelated) {
-    const relatedIds = await buildRelationshipSubquery({
+    const resolved = await resolveRelationFilter({
       ownerType: 'global',
       ownerSlug: globalSlug,
       relationField: whereRelated.field,
@@ -830,95 +568,56 @@ async function handleRepeatableGlobal<T extends GlobalTypes = GlobalTypes>(
       recursive: whereRelated.recursive || false,
       resolveDescendants: getAllDescendantItems
     });
-
-    if (relatedIds.length > 0) {
-      whereConditions.push(inArray((globalTable as any).id, relatedIds));
-    } else {
-      whereConditions.push(sql`1 = 0`);
-    }
+    conditions.push(
+      resolved.ownerIds.length > 0 ? inArray(source.ownerId, resolved.ownerIds) : sql`1 = 0`
+    );
   }
 
-  // Handle different query types
-  if (itemSlug) {
-    whereConditions.push(eq((globalTable as any).slug, itemSlug));
-  } else if (itemId) {
-    whereConditions.push(eq((globalTable as any).id, itemId));
-  } else if (parentId) {
-    whereConditions.push(eq((globalTable as any).parent_id, parentId));
-  } else if (siblingOf) {
-    // Get siblings
-    const siblingItem = await db
-      .select({ parent_id: (globalTable as any).parent_id })
-      .from(globalTable)
-      .where(eq((globalTable as any).id, siblingOf))
-      .limit(1);
+  const parentColumn = column('parent_id');
+  if (parentId && parentColumn) conditions.push(eq(parentColumn, parentId));
 
-    if (siblingItem.length > 0 && siblingItem[0].parent_id) {
-      whereConditions.push(eq((globalTable as any).parent_id, siblingItem[0].parent_id));
-      if (excludeCurrent) {
-        whereConditions.push(ne((globalTable as any).id, siblingOf));
+  if (siblingOf) {
+    const sibling = await resolveItem(
+      'global',
+      globalSlug,
+      { id: siblingOf },
+      {
+        locale,
+        status: 'all',
+        missing: 'fallback'
       }
+    );
+    const siblingParent = sibling?.row.parent_id as string | null | undefined;
+    if (siblingParent && parentColumn) {
+      conditions.push(eq(parentColumn, siblingParent));
+      if (excludeCurrent) conditions.push(ne(main.id, siblingOf));
     } else {
-      // No parent found, no siblings
-      whereConditions.push(sql`1 = 0`);
+      conditions.push(sql`1 = 0`);
     }
   }
 
-  const whereClause =
-    whereConditions.length > 0
-      ? whereConditions.length > 1
-        ? and(...whereConditions)
-        : whereConditions[0]
-      : undefined;
+  const where = and(...conditions);
+  const orderColumn = orderBy ? column(orderBy) : null;
+  let query = source
+    .from({ id: main.id, ownerId: source.ownerId, isFallback: source.isFallback })
+    .where(where);
+  if (orderColumn) query = query.orderBy(order === 'desc' ? desc(orderColumn) : asc(orderColumn));
+  if (limit) query = query.limit(limit).offset(offset);
 
-  if (whereClause) queryBuilder = queryBuilder.where(whereClause);
-
-  // Apply ordering for multiple items or when no specific filters
-  if (!isSingleQuery || (!itemSlug && !itemId)) {
-    const orderField = (globalTable as any)[orderBy];
-    if (orderField) {
-      const orderFn = order === 'desc' ? desc : asc;
-      queryBuilder = queryBuilder.orderBy(orderFn(orderField));
-    }
-  }
-
-  // Apply pagination for multiple items
-  if (!isSingleQuery && limit) {
-    queryBuilder = queryBuilder.limit(limit).offset(offset);
-  } else if (isSingleQuery) {
-    queryBuilder = queryBuilder.limit(1);
-  }
-
-  if (isSingleQuery) {
-    const results = await queryBuilder;
-    if (results.length === 0) return null;
-
-    const item = await enrichGlobalItem<T>(results[0], globalSlug, globalType, {
-      withRelations,
-      withTags,
-      loadFullFileObjects,
-      includeTranslations,
-      status
-    });
-    return item;
-  }
-
-  // Parallel count + items query (mirrors getCollections). The count covers
-  // the full where clause, independent of pagination — so `total` and
-  // `hasMore` reflect the DB, not just the slice we fetched.
-  const countQuery = whereClause
-    ? db.select({ count: count() }).from(globalTable).where(whereClause)
-    : db.select({ count: count() }).from(globalTable);
-  const [countResult, results] = await Promise.all([countQuery, queryBuilder]);
+  const [countResult, listed] = await Promise.all([
+    source.from({ count: count() }).where(where),
+    query
+  ]);
   const total = Number(countResult[0]?.count ?? 0);
+  const items = await hydrate('global', globalSlug, listed, source.locale);
 
   const enrichedItems = await Promise.all(
-    results.map((item: Record<string, any>) =>
+    items.map((item: Record<string, any>) =>
       enrichGlobalItem<T>(item, globalSlug, globalType, {
-        withRelations,
-        withTags,
-        loadFullFileObjects,
-        includeTranslations,
+        withRelations: options.withRelations,
+        withTags: options.withTags,
+        loadFullFileObjects: options.loadFullFileObjects,
+        includeTranslations: options.includeTranslations,
         status
       })
     )
@@ -927,7 +626,7 @@ async function handleRepeatableGlobal<T extends GlobalTypes = GlobalTypes>(
   const result: GlobalsMultipleResult<T> = {
     items: enrichedItems,
     total,
-    hasMore: limit ? offset + enrichedItems.length < total : false
+    hasMore: limit ? offset + listed.length < total : false
   };
 
   if (limit && baseUrl) {
@@ -943,10 +642,7 @@ async function handleRepeatableGlobal<T extends GlobalTypes = GlobalTypes>(
     };
   }
 
-  // Group items if requested
-  if (groupBy) {
-    result.grouped = groupItemsByField(enrichedItems, groupBy);
-  }
+  if (groupBy) result.grouped = groupItemsByField(enrichedItems, groupBy);
 
   return result;
 }

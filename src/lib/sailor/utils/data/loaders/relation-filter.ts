@@ -120,11 +120,6 @@ export function resolveRelationTables(
   return { junctionTable, ownerKey: `${ownerType}_id`, targetTable };
 }
 
-/** Owning-row ids only. Most callers want this. */
-export async function buildRelationshipSubquery(options: RelationFilterOptions): Promise<string[]> {
-  return (await resolveRelationFilter(options)).ownerIds;
-}
-
 function isLocalizedTarget(kind: 'global' | 'collection', slug: string): boolean {
   return definitionOf(kind, slug)?.localized === true;
 }
