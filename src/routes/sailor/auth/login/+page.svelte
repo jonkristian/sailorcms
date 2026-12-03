@@ -116,15 +116,7 @@
       />
     </div>
     <div class="flex flex-col gap-2">
-      <div class="flex items-center justify-between">
-        <Label for="password">{m.auth_field_password()}</Label>
-        <a
-          href="/sailor/auth/forgot-password"
-          class="text-muted-foreground hover:text-foreground text-xs hover:underline"
-        >
-          {m.auth_login_forgot_password()}
-        </a>
-      </div>
+      <Label for="password">{m.auth_field_password()}</Label>
       <Input
         id="password"
         name="password"
@@ -138,5 +130,12 @@
     <Button type="submit" class="w-full" disabled={loading}>
       {loading ? m.auth_login_signing_in() : m.auth_login_button()}
     </Button>
+    <!-- After the button, so tabbing goes through the form first -->
+    <a
+      href="/sailor/auth/forgot-password"
+      class="text-muted-foreground hover:text-foreground self-center text-sm hover:underline"
+    >
+      {m.auth_login_forgot_password()}
+    </a>
   </form>
 </AuthCard>
