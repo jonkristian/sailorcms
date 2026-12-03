@@ -40,11 +40,7 @@
 <div class={['flex items-center gap-2 pl-1', isDragging && 'opacity-60']} {...dragAttributes}>
   <span class="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">
     {m.block_group_label()}
-    <CountPill
-      count={childCount}
-      title={m.block_group_child_count({ count: childCount })}
-      class="bg-muted text-xs"
-    />
+    <CountPill count={childCount} title={m.block_group_child_count({ count: childCount })} />
   </span>
 
   <div class="ml-auto flex items-center">

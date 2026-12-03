@@ -62,7 +62,7 @@
           >
             {entry.label}
             <span class="flex items-center gap-2">
-              <CountPill count={entry.count} class="bg-muted text-muted-foreground text-xs" />
+              <CountPill count={entry.count} />
               <ChevronRight class="text-muted-foreground size-4" />
             </span>
           </a>
