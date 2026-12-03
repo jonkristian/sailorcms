@@ -3,11 +3,11 @@
 // file fields hold them in a column or a child table's `file_id`, rich text in
 // `data-file-id`. Any text column counts, so new field types are covered too.
 
-import { and, eq, getTableColumns, getTableName, is, isNull, Table } from 'drizzle-orm';
+import { eq, getTableColumns, getTableName, is, isNull, Table } from 'drizzle-orm';
 import { db } from '../db/index.server';
 import * as schema from '$sailor/generated/schema';
+import { labelsOf } from '../content/rows.server';
 import { fieldConfigurations } from '$sailor/generated/fields';
-import { getContentSettings } from '../settings/i18n';
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
@@ -122,8 +122,16 @@ async function ownerOf(table: string, row: Row, depth: number): Promise<FileUse 
   const parentRow = await rowById(parent, parentId);
   if (parentRow) return ownerOf(parent, parentRow, depth + 1);
   // A translated item's fields point at its translation row instead
-  return /^collection_/.test(parent) && typeof parentId === 'string'
-    ? collectionItemById(parentId)
+  const entity = parent.match(/^(collection|global)_(.+)$/);
+  const locales = tables.get(`${parent}_locales`);
+  if (!entity || !locales || typeof parentId !== 'string') return null;
+  const [translation] = await db
+    .select({ item: locales[`${entity[2]}_id`] })
+    .from(locales)
+    .where(eq(locales.id, parentId))
+    .limit(1);
+  return translation
+    ? itemUse(entity[1] as 'collection' | 'global', entity[2], translation.item)
     : null;
 }
 
@@ -155,17 +163,8 @@ async function itemUse(
   const [item] = await db.select().from(main).where(eq(main.id, id)).limit(1);
   if (!item || item.deleted_at) return null;
 
-  let title: string | null = item.title ?? null;
-  const locales = tables.get(`${kind}_${slug}_locales`);
-  const { defaultLocale } = getContentSettings();
-  if (!title && locales && defaultLocale) {
-    const [row] = await db
-      .select({ title: locales.title })
-      .from(locales)
-      .where(and(eq(locales[`${slug}_id`], id), eq(locales.locale, defaultLocale)))
-      .limit(1);
-    title = row?.title ?? null;
-  }
+  // The default language's title when translated
+  const title = (await labelsOf(kind, slug, [id])).get(id)?.title ?? null;
 
   const name = config.name?.singular ?? slug;
   if (kind === 'collection') {
