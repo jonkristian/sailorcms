@@ -705,12 +705,16 @@
   /**
    * Move a block next to another stop on the page route: before or after a
    * block (joining its group, if any), first into a group, or before or after
-   * a whole group. Dropping after the details card puts it first. The page stays
-   * where it is: the move is made from the route, which already shows it.
+   * a whole group. A group moves with its blocks, before or after the top-level
+   * stop the target is or sits in. Dropping after the details card puts it first.
+   * The page stays where it is: the move is made from the route, which already
+   * shows it.
    */
   function placeBlock(id: string, targetId: string, where: 'before' | 'after' | 'into') {
     const moving = dragDropData.find((item) => item.id === id);
-    if (!moving || moving.kind !== 'block' || id === targetId) return;
+    if (!moving || id === targetId) return;
+    if (moving.kind === 'group') return placeGroup(id, targetId, where);
+    if (moving.kind !== 'block') return;
     const items = dragDropData.filter((item) => item.id !== id);
     let at: number;
     let parent: string | null = null;
@@ -737,6 +741,27 @@
     }
 
     items.splice(at, 0, { ...moving, parent_id: parent });
+    handleDragDropDataChange(items);
+  }
+
+  function placeGroup(id: string, targetId: string, where: 'before' | 'after' | 'into') {
+    const chunk = dragDropData.filter((item) => item.id === id || item.parent_id === id);
+    const moved = new Set(chunk.map((item) => item.id));
+    if (moved.has(targetId)) return;
+    const items = dragDropData.filter((item) => !moved.has(item.id));
+    let at = 0;
+    if (targetId !== DETAILS_ID) {
+      const hit = items.find((item) => item.id === targetId);
+      // Groups don't nest: a block in a group stands for its group
+      const target = hit?.parent_id ? items.find((item) => item.id === hit.parent_id) : hit;
+      if (!target) return;
+      at = items.indexOf(target);
+      if (where === 'after') {
+        while (items[at + 1]?.parent_id === target.id) at++;
+        at += 1;
+      }
+    }
+    items.splice(at, 0, ...chunk);
     handleDragDropDataChange(items);
   }
 

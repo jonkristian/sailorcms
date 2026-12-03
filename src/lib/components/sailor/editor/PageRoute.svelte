@@ -17,7 +17,8 @@
    * to what shows, Shift adds a range. A plus on the line adds a block after a stop, or
    * after a group. With `onMove`, blocks can be dragged along the route: onto a block's
    * upper or lower half, a group's label (first in the group), or the space around a
-   * group's box.
+   * group's box. A group drags by its label, with its blocks, to before or after another
+   * stop or group outside it.
    */
   let {
     stops,
@@ -35,7 +36,7 @@
     onOpen: (id: string) => void;
     /** Add a block after the stop at this index; `outside` puts it after the stop's group. */
     onInsert: (index: number, outside?: boolean) => void;
-    /** Move a block before or after a stop or group, or first into a group. */
+    /** Move a block or group before or after a stop or group, or a block first into a group. */
     onMove?: (id: string, target: string, where: 'before' | 'after' | 'into') => void;
     /** Hides the route; adds a close button beside its title. */
     onClose?: () => void;
@@ -70,8 +71,12 @@
   let dragging = $state<string | null>(null);
   let over = $state<{ id: string; where: Where } | null>(null);
 
+  const groupIds = $derived(new Set(stops.flatMap((s) => (s.group ? [s.group] : []))));
+  const draggingGroup = $derived(!!dragging && groupIds.has(dragging));
+
   function startDrag(e: DragEvent, id: string) {
     if (!onMove || !e.dataTransfer) return;
+    e.stopPropagation();
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', id);
     dragging = id;
@@ -86,10 +91,20 @@
   /** Over a target: `into` as given, else the half of it the pointer is in. */
   function dragOver(e: DragEvent, id: string, into = false) {
     if (!dragging || dragging === id) return;
+    let el = e.currentTarget as HTMLElement;
+    if (draggingGroup) {
+      // Groups don't nest: over a block in a group, the target is that whole group
+      const inGroup = stops.find((s) => s.id === id)?.group;
+      if (inGroup === dragging) return;
+      if (inGroup) id = inGroup;
+      // Halves of the whole group, wherever in it the pointer is
+      if (groupIds.has(id)) el = el.closest<HTMLElement>('[data-outside]') ?? el;
+      into = false;
+    }
     e.preventDefault();
     e.stopPropagation();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const box = el.getBoundingClientRect();
     const where: Where = into
       ? 'into'
       : id === DETAILS_ID || e.clientY > box.top + box.height / 2
@@ -241,7 +256,7 @@
       <!-- A hint that the stop can be dragged; the whole row is the handle -->
       <GripVertical
         aria-hidden="true"
-        class="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-0 transition-opacity group-hover/stop:opacity-100"
+        class="text-muted-foreground size-4 shrink-0 self-center opacity-0 transition-opacity group-hover/stop:opacity-100"
       />
     {/if}
     {@render plus(m.editor_route_insert({ name: stop.name }), () => onInsert(stop.index))}
@@ -294,7 +309,7 @@
         {@const all = ids.every((id) => focus.has(id))}
         {@const last = segment.stops[segment.stops.length - 1]}
         <li
-          class="relative"
+          class={['relative', dragging === segment.group && 'opacity-40']}
           data-slot={last.index}
           data-outside=""
           data-label={m.editor_route_insert_group()}
@@ -311,25 +326,44 @@
             {#if over?.id === segment.group && over.where === 'into'}
               <DropMarker inside />
             {/if}
-            <button
-              type="button"
+            <!-- The label is the group's handle -->
+            <div
               class={[
-                'hover:text-primary self-start text-xs font-semibold',
-                all ? 'text-primary' : 'text-muted-foreground'
+                'group/label flex items-center gap-2',
+                onMove && 'cursor-grab active:cursor-grabbing'
               ]}
-              aria-pressed={all}
-              title={m.editor_route_focus_group()}
-              onclick={(e) => pick(ids, e)}
+              role="presentation"
+              draggable={onMove ? 'true' : undefined}
+              ondragstart={(e) => startDrag(e, segment.group!)}
+              ondragend={endDrag}
               ondragover={(e) => dragOver(e, segment.group!, true)}
               ondrop={drop}
             >
-              {m.block_group_label()}
-              <CountPill
-                count={ids.length}
-                title={m.block_group_child_count({ count: ids.length })}
-                class="bg-background ml-1"
-              />
-            </button>
+              <button
+                type="button"
+                class={[
+                  'hover:text-primary flex-1 text-left text-xs font-semibold',
+                  all ? 'text-primary' : 'text-muted-foreground'
+                ]}
+                draggable={onMove ? 'true' : undefined}
+                aria-pressed={all}
+                title={m.editor_route_focus_group()}
+                onclick={(e) => pick(ids, e)}
+              >
+                {m.block_group_label()}
+                <CountPill
+                  count={ids.length}
+                  title={m.block_group_child_count({ count: ids.length })}
+                  class="bg-background ml-1"
+                />
+              </button>
+              {#if onMove && !dragging}
+                <GripVertical
+                  aria-hidden="true"
+                  class="text-muted-foreground size-4 shrink-0 opacity-0 transition-opacity group-hover/label:opacity-100"
+                />
+              {/if}
+            </div>
             <ol class="flex flex-col gap-6" ondragover={holdOver} ondrop={drop}>
               {#each segment.stops as stop (stop.id)}
                 {@render stopItem(stop)}
