@@ -4,12 +4,14 @@
 
   const {
     value,
-    onChange
+    onChange,
+    id,
+    describedBy
   }: {
     value: boolean | string | number;
-    description?: string;
-    required?: boolean;
     onChange: (value: boolean) => void;
+    id?: string;
+    describedBy?: string;
   } = $props();
 
   // Accept SQLite's integer booleans (1/0) too — rows read via raw SQL (e.g.
@@ -18,6 +20,6 @@
 </script>
 
 <div class="flex items-center gap-3">
-  <Switch {checked} onCheckedChange={onChange} />
+  <Switch {id} aria-describedby={describedBy} {checked} onCheckedChange={onChange} />
   <span class="text-muted-foreground text-sm">{checked ? m.common_yes() : m.common_no()}</span>
 </div>

@@ -8,12 +8,16 @@
     value = '',
     placeholder = '#000000',
     required = false,
-    onChange
+    onChange,
+    id,
+    describedBy
   }: {
     value?: string;
     placeholder?: string;
     required?: boolean;
     onChange: (value: string) => void;
+    id?: string;
+    describedBy?: string;
   } = $props();
 
   // <input type="color"> requires a valid hex; fall back to black for the swatch
@@ -30,6 +34,8 @@
     oninput={(e) => onChange(e.currentTarget.value)}
   />
   <Input
+    {id}
+    aria-describedby={describedBy}
     value={value ?? ''}
     {placeholder}
     {required}

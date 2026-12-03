@@ -17,7 +17,9 @@
     onChange,
     required = false,
     disabled = false,
-    scope
+    scope,
+    id,
+    describedBy
   }: {
     value?: Tag[] | string[];
     placeholder?: string;
@@ -25,6 +27,8 @@
     required?: boolean;
     disabled?: boolean;
     scope?: string; // Optional scope for context-aware search
+    id?: string;
+    describedBy?: string;
   } = $props();
 
   let tagsInput = $state('');
@@ -223,6 +227,8 @@
   <!-- Input field -->
   <div class="relative">
     <input
+      {id}
+      aria-describedby={describedBy}
       bind:this={inputElement}
       bind:value={tagsInput}
       {placeholder}

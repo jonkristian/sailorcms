@@ -1227,6 +1227,7 @@
   "users_role_admin_label": "Administrator",
   "users_role_admin_description": "Full tilgang til alle funksjoner og innstillinger",
   "date_field_placeholder": "Velg en dato",
+  "select_field_placeholder": "Velg et alternativ",
   "date_field_clear": "Fjern dato",
   "draggable_featured": "Fremhevet",
   "draggable_more_count": "+{count} til",

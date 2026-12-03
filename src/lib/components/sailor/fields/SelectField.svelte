@@ -1,19 +1,24 @@
 <script lang="ts">
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import { getStatusBadge } from 'sailorcms/core/ui/status-badge';
+  import { m } from '$sailor/i18n';
 
   const {
     value,
     options,
     placeholder,
     required,
-    onChange
+    onChange,
+    id,
+    describedBy
   }: {
     value: string;
     options: (string | { label: string; value: string })[];
     placeholder?: string;
     required?: boolean;
     onChange: (value: string) => void;
+    id?: string;
+    describedBy?: string;
   } = $props();
 
   // CORE_FIELDS status labels (`Draft` / `Published` / `Private` / `Archived`,
@@ -36,8 +41,12 @@
 </script>
 
 <Select.Root type="single" {value} onValueChange={onChange}>
-  <Select.Trigger class="w-full justify-between text-left font-normal">
-    {triggerLabel || placeholder || 'Select an option'}
+  <Select.Trigger
+    {id}
+    aria-describedby={describedBy}
+    class="w-full justify-between text-left font-normal"
+  >
+    {triggerLabel || placeholder || m.select_field_placeholder()}
   </Select.Trigger>
   <Select.Content>
     {#each options as option}

@@ -2,21 +2,34 @@ import { toast as sonnerToast } from 'svelte-sonner';
 
 type AnyToastOptions = Parameters<typeof sonnerToast>[1];
 
+/** How long a toast stays: errors long enough to read, the rest briefly. */
+const BRIEF = 3000;
+const LONG = 6000;
+
 function baseToast(message: string, options: AnyToastOptions = {}) {
-  return sonnerToast(message, { duration: options.duration ?? 3000, ...options });
+  return sonnerToast(message, { duration: options.duration ?? BRIEF, ...options });
 }
 
 baseToast.success = (message: string, options: AnyToastOptions = {}) =>
-  sonnerToast.success(message, { duration: options.duration ?? 3000, ...options });
+  sonnerToast.success(message, { duration: options.duration ?? BRIEF, ...options });
+
+baseToast.info = (message: string, options: AnyToastOptions = {}) =>
+  sonnerToast.info(message, { duration: options.duration ?? BRIEF, ...options });
+
+baseToast.warning = (message: string, options: AnyToastOptions = {}) =>
+  sonnerToast.warning(message, { duration: options.duration ?? LONG, ...options });
 
 baseToast.error = (message: string, options: AnyToastOptions = {}) =>
-  sonnerToast.error(message, { duration: options.duration ?? 3000, ...options });
+  sonnerToast.error(message, { duration: options.duration ?? LONG, ...options });
 
 baseToast.dismiss = (id?: number | string) => sonnerToast.dismiss(id);
 
-export const toast = baseToast as typeof sonnerToast & {
+/** Sonner's toast with Sailor's durations; only these calls exist. */
+export const toast = baseToast as {
   (message: string, options?: AnyToastOptions): number | string;
   success: (message: string, options?: AnyToastOptions) => number | string;
+  info: (message: string, options?: AnyToastOptions) => number | string;
+  warning: (message: string, options?: AnyToastOptions) => number | string;
   error: (message: string, options?: AnyToastOptions) => number | string;
   dismiss: (id?: number | string) => void;
 };

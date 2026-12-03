@@ -5,17 +5,24 @@
     value,
     placeholder,
     required,
-    onChange
+    onChange,
+    id,
+    describedBy
   }: {
     value: string;
     placeholder?: string;
     required?: boolean;
     onChange: (value: string) => void;
+    id?: string;
+    /** Id of a description to announce with the field. */
+    describedBy?: string;
   } = $props();
 </script>
 
 <Input
   type="text"
+  {id}
+  aria-describedby={describedBy}
   {value}
   {placeholder}
   {required}

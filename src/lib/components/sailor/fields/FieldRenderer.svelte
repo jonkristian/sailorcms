@@ -6,7 +6,6 @@
     onChange,
     fieldKey,
     titleValue = null,
-    onGenerateSlug = null,
     variant = 'default',
     currentItemId = null,
     entityType = null,
@@ -18,7 +17,6 @@
     onChange: (value: any) => void;
     fieldKey: string;
     titleValue?: string | null;
-    onGenerateSlug?: ((title: string) => void) | null;
     variant?: 'default' | 'main' | 'sidebar';
     currentItemId?: string | null;
     entityType?: string | null; // e.g., 'collection_posts', 'global_faq'
@@ -50,6 +48,27 @@
   import { formatDetailedDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
 
+  // The label names the control: simple fields take `inputId` on their input,
+  // composite ones (arrays, files, rich text, relation lists) are a group
+  // labelled by it. A description is announced with the field.
+  const uid = $props.id();
+  const inputId = `${uid}-input`;
+  const labelId = `${uid}-label`;
+  const descriptionId = `${uid}-description`;
+  const description = $derived(
+    typeof field.description === 'string' && field.description.trim() ? field.description : null
+  );
+  const describedBy = $derived(description ? descriptionId : undefined);
+  const composite = $derived(
+    field.type === 'array' ||
+      field.type === 'file' ||
+      field.type === 'wysiwyg' ||
+      field.type === 'reverse' ||
+      (field.type === 'relation' && field.relation?.type === 'many-to-many')
+  );
+
+  const showingValue = $derived(field.readonly === false ? false : readonly || field.readonly);
+
   const wysiwygModule = $derived(field.type === 'wysiwyg' ? import('./WysiwygField.svelte') : null);
 
   function updateValue(newValue: any) {
@@ -64,11 +83,7 @@
   // Function to generate slug from title
   async function generateSlugFromTitle() {
     if (!titleValue) {
-      if (onGenerateSlug) {
-        onGenerateSlug('');
-      } else {
-        toast.info(m.toast_slug_needs_title());
-      }
+      toast.info(m.toast_slug_needs_title());
       return;
     }
 
@@ -123,17 +138,33 @@
 {#if mode === 'read'}
   <ReadField {field} {value} {fieldKey} variant={variant === 'sidebar' ? 'sidebar' : 'default'} />
 {:else}
-  <div class="space-y-2">
-    {#if field.showLabel !== false}
-      <Label class={variant === 'main' ? 'mb-3 text-lg font-semibold' : ''}>
-        {fieldLabel(fieldKey, field)}
-        {#if field.required}
-          <span class="ml-1 text-red-500">*</span>
+  <div
+    class="flex flex-col gap-2"
+    role={composite ? 'group' : undefined}
+    aria-labelledby={composite ? labelId : undefined}
+    aria-describedby={composite ? describedBy : undefined}
+  >
+    {#if field.showLabel !== false || description}
+      <div class={['flex flex-col gap-0.5', variant === 'main' && 'mb-1']}>
+        {#if field.showLabel !== false}
+          <Label
+            id={labelId}
+            for={composite || showingValue ? undefined : inputId}
+            class={variant === 'main' ? 'text-lg font-semibold' : ''}
+          >
+            {fieldLabel(fieldKey, field)}
+            {#if field.required}
+              <span class="text-red-500">*</span>
+            {/if}
+          </Label>
         {/if}
-      </Label>
+        {#if description}
+          <p id={descriptionId} class="text-muted-foreground text-[13px]">{description}</p>
+        {/if}
+      </div>
     {/if}
 
-    {#if field.readonly === false ? false : readonly || field.readonly}
+    {#if showingValue}
       <!-- Read-only display mode -->
       <div class="space-y-1 text-sm">
         {#if field.type === 'boolean'}
@@ -267,6 +298,8 @@
       {#if isSlugField}
         <InputGroup.Root>
           <InputGroup.Input
+            id={inputId}
+            aria-describedby={describedBy}
             type="text"
             value={value || ''}
             placeholder={field.placeholder}
@@ -311,6 +344,8 @@
         {/await}
       {:else if field.type === 'textarea'}
         <TextareaField
+          id={inputId}
+          {describedBy}
           value={value || ''}
           placeholder={field.placeholder}
           required={field.required}
@@ -318,6 +353,8 @@
         />
       {:else}
         <TextField
+          id={inputId}
+          {describedBy}
           value={value || ''}
           placeholder={field.placeholder}
           required={field.required}
@@ -335,24 +372,32 @@
       />
     {:else if field.type === 'date'}
       <DateField
+        id={inputId}
+        {describedBy}
         value={value || ''}
         placeholder={field.placeholder}
         required={field.required}
         onChange={updateValue}
       />
     {:else if field.type === 'number'}
+      <!-- 0 is a value; an emptied field is none -->
       <Input
+        id={inputId}
+        aria-describedby={describedBy}
         type="number"
-        value={value || ''}
+        value={value ?? ''}
         placeholder={field.placeholder}
         required={field.required}
         disabled={readonly}
-        oninput={(e) => updateValue(Number(e.currentTarget.value))}
+        oninput={(e) =>
+          updateValue(e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
       />
     {:else if field.type === 'boolean'}
-      <BooleanField value={value || false} required={field.required} onChange={updateValue} />
+      <BooleanField id={inputId} {describedBy} value={value || false} onChange={updateValue} />
     {:else if field.type === 'select'}
       <SelectField
+        id={inputId}
+        {describedBy}
         value={value || ''}
         options={field.options || []}
         placeholder={field.placeholder}
@@ -361,6 +406,8 @@
       />
     {:else if field.type === 'color'}
       <ColorField
+        id={inputId}
+        {describedBy}
         value={value || ''}
         placeholder={field.placeholder}
         required={field.required}
@@ -391,13 +438,28 @@
     {:else if field.type === 'relation' && field.relation?.type === 'many-to-many'}
       <RelationBrowserField value={value || []} {field} onChange={updateValue} {currentItemId} />
     {:else if field.type === 'relation'}
-      <RelationField value={value || ''} {field} onChange={updateValue} {currentItemId} />
+      <RelationField
+        id={inputId}
+        {describedBy}
+        value={value || ''}
+        {field}
+        onChange={updateValue}
+        {currentItemId}
+      />
     {:else if field.type === 'file'}
       <FileField value={value || ''} {field} onChange={updateValue} />
     {:else if field.type === 'tags'}
-      <TagsInput value={value || []} required={field.required} onChange={updateValue} />
+      <TagsInput
+        id={inputId}
+        {describedBy}
+        value={value || []}
+        required={field.required}
+        onChange={updateValue}
+      />
     {:else}
       <TextField
+        id={inputId}
+        {describedBy}
         value={value || ''}
         placeholder={field.placeholder}
         required={field.required}

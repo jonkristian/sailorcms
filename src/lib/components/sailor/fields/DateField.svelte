@@ -17,12 +17,16 @@
     value,
     placeholder = m.date_field_placeholder(),
     required = false,
-    onChange
+    onChange,
+    id,
+    describedBy
   }: {
     value: string | null | undefined;
     placeholder?: string;
     required?: boolean;
     onChange: (value: string | null) => void;
+    id?: string;
+    describedBy?: string;
   } = $props();
 
   let open = $state(false);
@@ -59,33 +63,37 @@
     open = false;
   }
 
-  function clear(e: MouseEvent) {
-    e.stopPropagation();
+  function clear() {
     onChange(null);
   }
 </script>
 
 <Popover.Root bind:open>
-  <Popover.Trigger
-    class="border-input bg-input-bg placeholder:text-muted-foreground hover:bg-input-bg/80 focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50"
-    aria-required={required}
-  >
-    <span class="flex min-w-0 flex-1 items-center gap-2">
-      <CalendarIcon class="h-4 w-4 shrink-0 opacity-60" />
+  <!-- The clear button sits beside the trigger, not in it: a button can't hold one -->
+  <div class="relative">
+    <Popover.Trigger
+      {id}
+      aria-describedby={describedBy}
+      class="border-input bg-input-bg placeholder:text-muted-foreground hover:bg-input-bg/80 focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 {calendarValue
+        ? 'pr-9'
+        : ''}"
+      aria-required={required}
+    >
+      <CalendarIcon class="size-4 shrink-0 opacity-60" />
       <span class="truncate {calendarValue ? '' : 'text-muted-foreground'}">{displayLabel}</span>
-    </span>
+    </Popover.Trigger>
     {#if calendarValue}
       <button
         type="button"
         onclick={clear}
-        class="rounded transition-colors hover:text-red-500 focus:outline-none"
+        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 outline-none focus-visible:ring-2"
         title={m.date_field_clear()}
         aria-label={m.date_field_clear()}
       >
-        <X class="h-3.5 w-3.5" />
+        <X class="size-3.5" />
       </button>
     {/if}
-  </Popover.Trigger>
+  </div>
   <Popover.Content class="w-auto p-0" align="start">
     <Calendar
       type="single"

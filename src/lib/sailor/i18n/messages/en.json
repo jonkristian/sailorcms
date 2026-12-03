@@ -1227,6 +1227,7 @@
   "users_role_admin_label": "Admin",
   "users_role_admin_description": "Full access to all features and settings",
   "date_field_placeholder": "Pick a date",
+  "select_field_placeholder": "Select an option",
   "date_field_clear": "Clear date",
   "draggable_featured": "Featured",
   "draggable_more_count": "+{count} more",

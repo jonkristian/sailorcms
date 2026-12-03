@@ -25,9 +25,20 @@
     onChange: (value: string | string[]) => void;
     currentItemId?: string | null; // Add current item ID to prevent self-selection
     readonly?: boolean;
+    id?: string;
+    describedBy?: string;
   }
 
-  let { value, field, onChange, currentItemId, readonly = false }: Props = $props();
+  let {
+    value,
+    field,
+    onChange,
+    currentItemId,
+    readonly = false,
+    id,
+    describedBy
+  }: Props = $props();
+  const contentId = $props.id();
 
   // Single-value relations only. Many-to-many is handled by
   // `RelationBrowserField`, which owns ordering, paging and the attached list —
@@ -42,9 +53,7 @@
   let availableItems: Array<{ id: string; title: string }> = $state([]);
   let open = $state(false);
   let searchTerm = $state('');
-  let triggerRef: HTMLButtonElement = $state(null!);
   let loading = $state(false);
-  let contentWidth: number = $state(0);
 
   /** How many candidates the popover fetches per search. */
   const OPTION_LIMIT = 50;
@@ -143,24 +152,10 @@
     searchTimer = setTimeout(() => void loadAvailableItems(term), 200);
   }
 
-  // Filtering happens in SQL; re-filtering here would hide rows the server
-  // deliberately returned.
-  function getFilteredItems() {
-    return availableItems;
-  }
-
   // Handle popover open change
   function handleOpenChange(newOpen: boolean) {
     open = newOpen;
     if (newOpen) {
-      // Match popover width to trigger width
-      queueMicrotask(() => {
-        try {
-          contentWidth = triggerRef ? (triggerRef as HTMLButtonElement).offsetWidth : 0;
-        } catch {
-          contentWidth = 0;
-        }
-      });
       // Titles hydrate through `learnTitles` inside the load, so there is
       // nothing to reconcile afterwards.
       void loadAvailableItems();
@@ -172,48 +167,40 @@
 
 <!-- Combobox for selecting items -->
 <Popover.Root bind:open onOpenChange={handleOpenChange}>
-  <div class="flex w-full items-center gap-2">
+  <!-- The clear button sits beside the trigger, not in it: a button can't hold one -->
+  <div class="relative w-full">
     <Popover.Trigger
-      bind:ref={triggerRef}
-      class="border-input bg-input-bg ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      {id}
+      aria-describedby={describedBy}
+      class="border-input bg-input-bg ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex h-9 w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       role="combobox"
       aria-expanded={open}
-      aria-controls="relation-field-content"
+      aria-controls={contentId}
     >
-      <span class="text-muted-foreground flex min-w-0 flex-1 items-center gap-2">
-        {#if selectedItems.length > 0}
-          <span class="truncate">{selectedItems[0].title}</span>
-        {:else}
-          <span class="truncate"
-            >{m.relation_select_placeholder({ label: field.label || field.title || '' })}</span
-          >
-        {/if}
+      <span class="text-muted-foreground min-w-0 flex-1 truncate">
+        {selectedItems.length > 0
+          ? selectedItems[0].title
+          : m.relation_select_placeholder({ label: field.label || field.title || '' })}
       </span>
-      <div class="ml-2 flex shrink-0 items-center gap-2">
-        {#if selectedItems.length > 0 && !readonly}
-          <button
-            type="button"
-            onclick={(e) => {
-              e.stopPropagation();
-              onChange('');
-            }}
-            class="rounded transition-colors hover:text-red-500 focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:outline-none"
-            title={m.relation_clear_selection()}
-            aria-label={m.relation_clear_selection()}
-          >
-            <X class="h-3 w-3" />
-          </button>
-        {/if}
-        <ChevronsUpDown class="h-4 w-4 opacity-50" />
-      </div>
+      {#if selectedItems.length > 0 && !readonly}
+        <!-- Room for the clear button laid over the trigger -->
+        <span class="w-4 shrink-0" aria-hidden="true"></span>
+      {/if}
+      <ChevronsUpDown class="size-4 shrink-0 opacity-50" />
     </Popover.Trigger>
+    {#if selectedItems.length > 0 && !readonly}
+      <button
+        type="button"
+        onclick={() => onChange('')}
+        class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-8 -translate-y-1/2 rounded p-0.5 outline-none focus-visible:ring-2"
+        title={m.relation_clear_selection()}
+        aria-label={m.relation_clear_selection()}
+      >
+        <X class="size-3.5" />
+      </button>
+    {/if}
   </div>
-  <Popover.Content
-    id="relation-field-content"
-    class="p-0"
-    style={`width:${contentWidth > 0 ? contentWidth + 'px' : 'auto'}`}
-    align="start"
-  >
+  <Popover.Content id={contentId} class="w-(--bits-popover-anchor-width) p-0" align="start">
     <Command.Root shouldFilter={false}>
       <Command.Input
         placeholder={m.relation_search_placeholder()}
@@ -224,13 +211,13 @@
       <Command.List class="max-h-60">
         {#if loading}
           <Command.Loading>{m.relation_loading_items()}</Command.Loading>
-        {:else if getFilteredItems().length === 0}
+        {:else if availableItems.length === 0}
           <Command.Empty>
             {searchTerm ? m.relation_no_items_found() : m.relation_no_items_available()}
           </Command.Empty>
         {:else}
           <Command.Group>
-            {#each getFilteredItems() as item (item.id)}
+            {#each availableItems as item (item.id)}
               <Command.Item
                 value={item.title}
                 onSelect={() => {
