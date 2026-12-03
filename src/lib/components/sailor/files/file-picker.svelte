@@ -499,11 +499,11 @@
               </div>
             </div>
             <div class="flex-1 p-4">
-              <div class="space-y-4">
+              <div class="flex flex-col gap-4">
                 <div class="aspect-square overflow-hidden rounded-md border">
                   <FileTile file={previewFile} width={640} fit="contain" class="rounded-none" />
                 </div>
-                <div class="space-y-2 text-sm">
+                <div class="flex flex-col gap-2 text-sm">
                   <p class="font-medium break-words">{previewFile.name}</p>
                   <p class="text-muted-foreground">
                     {m.file_picker_size_label({ size: formatFileSize(previewFile.size ?? 0) })}

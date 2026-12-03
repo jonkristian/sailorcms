@@ -339,7 +339,7 @@
         </Dialog.Description>
       </Dialog.Header>
 
-      <div class="space-y-4 py-2">
+      <div class="flex flex-col gap-4 py-2">
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <Badge variant={event.status === 'sent' ? 'secondary' : 'destructive'} class="capitalize">
             {event.status}
@@ -373,7 +373,7 @@
         </div>
 
         {#if event.status === 'failed' && event.error_message}
-          <div class="space-y-1">
+          <div class="flex flex-col gap-1">
             <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
               {m.mail_outbox_error_label()}
             </p>
@@ -386,7 +386,7 @@
         {/if}
 
         {#if event.body_text || event.body_html}
-          <div class="space-y-2">
+          <div class="flex flex-col gap-2">
             <div class="flex items-center justify-between">
               <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                 {m.mail_outbox_body_label()}
@@ -454,7 +454,7 @@
         <Button variant="outline" onclick={() => (selectedEvent = null)}>{m.common_close()}</Button>
         {#if event.status === 'failed'}
           <Button onclick={() => handleRetry(event.id)} disabled={retrying}>
-            <RotateCcw class="mr-2 h-4 w-4" />
+            <RotateCcw class="h-4 w-4" />
             {retrying ? m.mail_outbox_retrying() : m.mail_outbox_retry()}
           </Button>
         {/if}

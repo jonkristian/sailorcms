@@ -200,7 +200,7 @@
         <span class="text-sm font-medium">{title}</span>
       </div>
       <Button type="button" variant="outline" size="sm" onclick={copyPayload} class="h-8">
-        <Copy class="mr-2 h-4 w-4" />
+        <Copy class="h-4 w-4" />
         {m.payload_preview_copy()}
       </Button>
     </SheetHeader>

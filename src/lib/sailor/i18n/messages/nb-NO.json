@@ -1197,5 +1197,6 @@
   "password_strength_fair": "Middels",
   "password_strength_strong": "Sterkt",
   "password_strength_very_strong": "Svært sterkt",
-  "global_unknown_type": "Ukjent globaltype: {type}"
+  "global_unknown_type": "Ukjent globaltype: {type}",
+  "prefill_notice": "Ny oversettelse, fylt inn fra {from}. Endre det som trengs; lagring oppretter versjonen på {locale}."
 }

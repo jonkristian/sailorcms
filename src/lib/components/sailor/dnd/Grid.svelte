@@ -156,7 +156,7 @@
   }
 </script>
 
-<div class="space-y-4">
+<div class="flex flex-col gap-4">
   <!-- Grid container -->
   <div
     class="grid gap-2"

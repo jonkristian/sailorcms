@@ -149,7 +149,7 @@
     ]}
   >
     <Dialog.Header class="overflow-hidden">
-      <div class="min-w-0 space-y-2">
+      <div class="flex min-w-0 flex-col gap-2">
         <Dialog.Title
           class="max-w-2xl truncate overflow-hidden !leading-normal text-ellipsis whitespace-nowrap"
           title={file?.title || file?.name}
@@ -217,7 +217,7 @@
       <div
         class={imageEdit
           ? 'grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18rem]'
-          : 'space-y-6'}
+          : 'flex flex-col gap-6'}
       >
         {#if imageEdit}
           <ImageEditor

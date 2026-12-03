@@ -46,7 +46,7 @@
       {/if}
     </Dialog.Header>
 
-    <div class="space-y-3 py-2">
+    <div class="flex flex-col gap-3 py-2">
       <Select.Root type="single" value={selected} onValueChange={(v) => (selected = v)}>
         <Select.Trigger class="h-9 w-full"
           >{selected

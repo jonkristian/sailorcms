@@ -115,9 +115,9 @@
           : m.global_modal_edit_title({ label: global.name.singular })}
       </DialogTitle>
     </DialogHeader>
-    <form onsubmit={handleSubmit} class="space-y-6">
+    <form onsubmit={handleSubmit} class="flex flex-col gap-6">
       {#each formFields as { key, field }}
-        <div class="space-y-2">
+        <div class="flex flex-col gap-2">
           {#if field.type === 'array'}
             <label for={key} class="text-sm font-medium">{field.label}</label>
             <ArrayField

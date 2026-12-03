@@ -523,7 +523,7 @@
 </script>
 
 <Tooltip.Provider delayDuration={200}>
-  <div class="space-y-2">
+  <div class="flex flex-col gap-2">
     <!-- Unified editor container with border around both toolbar and content -->
     <div class="bg-input-bg border-input rounded-lg border">
       <!-- Static toolbar for basic formatting -->

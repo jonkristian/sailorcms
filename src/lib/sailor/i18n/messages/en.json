@@ -1197,5 +1197,6 @@
   "password_strength_fair": "Fair",
   "password_strength_strong": "Strong",
   "password_strength_very_strong": "Very strong",
-  "global_unknown_type": "Unknown global type: {type}"
+  "global_unknown_type": "Unknown global type: {type}",
+  "prefill_notice": "New translation, filled in from {from}. Edit as needed; saving creates the {locale} version."
 }

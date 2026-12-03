@@ -50,12 +50,12 @@
       <DialogTitle>{m.link_dialog_title()}</DialogTitle>
       <DialogDescription>{m.link_dialog_description()}</DialogDescription>
     </DialogHeader>
-    <div class="space-y-4">
-      <div class="space-y-2">
+    <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-2">
         <Label for="link-url">{m.link_dialog_field_url()}</Label>
         <Input id="link-url" bind:value={linkUrl} placeholder="https://example.com" type="url" />
       </div>
-      <div class="space-y-2">
+      <div class="flex flex-col gap-2">
         <Label for="link-text">{m.link_dialog_field_text()}</Label>
         <Input
           id="link-text"
@@ -63,7 +63,7 @@
           placeholder={m.link_dialog_field_text_placeholder()}
         />
       </div>
-      <div class="space-y-2">
+      <div class="flex flex-col gap-2">
         <Label for="link-target">{m.link_dialog_field_target()}</Label>
         <Select.Root
           type="single"

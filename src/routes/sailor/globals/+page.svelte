@@ -39,12 +39,10 @@
           <CardDescription>{global.description}</CardDescription>
         </CardHeader>
         <CardContent>
-          <a href="/sailor/globals/{global.slug}">
-            <Button class="w-full">
-              {m.globals_manage_button({ label: global.name.plural })}
-              <ArrowRight class="ml-2 h-4 w-4" />
-            </Button>
-          </a>
+          <Button href="/sailor/globals/{global.slug}" class="w-full">
+            {m.globals_manage_button({ label: global.name.plural })}
+            <ArrowRight />
+          </Button>
         </CardContent>
       </Card>
     {/each}

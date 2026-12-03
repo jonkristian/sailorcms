@@ -59,7 +59,7 @@
       <Dialog.Description>{m.array_modal_description()}</Dialog.Description>
     </Dialog.Header>
 
-    <div class="space-y-6">
+    <div class="flex flex-col gap-6">
       {#each formFields as { key, field }}
         <FieldRenderer
           {field}

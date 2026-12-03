@@ -216,7 +216,7 @@
           onclick={goOlder}
           aria-label={m.revisions_aria_older()}
         >
-          <ChevronLeft class="mr-1 h-4 w-4" />
+          <ChevronLeft class="h-4 w-4" />
           {m.revisions_older()}
         </Button>
         <span class="text-muted-foreground text-xs">
@@ -231,7 +231,7 @@
           aria-label={m.revisions_aria_newer()}
         >
           {m.revisions_newer()}
-          <ChevronRight class="ml-1 h-4 w-4" />
+          <ChevronRight class="h-4 w-4" />
         </Button>
       </div>
 

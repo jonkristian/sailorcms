@@ -49,10 +49,12 @@
 
   <Card>
     <CardContent class="flex flex-col gap-6">
-      <div class="flex flex-col items-center gap-1 text-center">
-        <SailLogo tile class="mb-3 size-14" />
-        <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-        <p class="text-muted-foreground text-sm">{subtitle}</p>
+      <div class="flex flex-col items-center gap-4 text-center">
+        <SailLogo tile class="size-14" />
+        <div class="flex flex-col gap-1">
+          <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
+          <p class="text-muted-foreground text-sm">{subtitle}</p>
+        </div>
       </div>
 
       {#if onGitHub}

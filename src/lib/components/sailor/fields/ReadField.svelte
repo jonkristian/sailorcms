@@ -101,7 +101,7 @@
 {#if variant === 'value'}
   <div class="text-sm break-words">{@render valueContent()}</div>
 {:else if variant === 'sidebar'}
-  <div class="space-y-1 py-1">
+  <div class="flex flex-col gap-1 py-1">
     <div class="text-muted-foreground text-xs font-medium">{label}</div>
     <div class="text-sm break-words">{@render valueContent()}</div>
   </div>

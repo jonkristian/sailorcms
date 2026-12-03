@@ -223,7 +223,7 @@
   }
 </script>
 
-<div class="space-y-2">
+<div class="flex flex-col gap-2">
   <!-- Input field -->
   <div class="relative">
     <input
@@ -262,7 +262,7 @@
 
   <!-- Selected tags displayed below input -->
   {#if displayTags.length > 0}
-    <div class="mt-3 space-y-2">
+    <div class="flex flex-col gap-2">
       <div class="flex flex-wrap gap-2">
         {#each displayTags as tag, index (tag.id || `${tag.name}-${index}`)}
           <Badge variant="secondary" class="flex items-center gap-1 px-3 py-1">

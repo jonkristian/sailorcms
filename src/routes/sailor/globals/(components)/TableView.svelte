@@ -113,7 +113,7 @@
   );
 </script>
 
-<div class="space-y-6">
+<div class="flex flex-col gap-6">
   {#if items.length === 0}
     <EmptyState
       title={m.globals_table_empty_title({ plural: global.name.plural.toLowerCase() })}

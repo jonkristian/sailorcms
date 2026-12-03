@@ -131,7 +131,7 @@
   }
 </script>
 
-<div class="space-y-3">
+<div class="flex flex-col gap-3">
   {#if items.length > 0}
     <NestedList
       data={flatData}
@@ -185,7 +185,7 @@
   {/if}
 
   <Button type="button" variant="outline" size="sm" onclick={addItem}>
-    <Plus class="mr-2 h-4 w-4" />
+    <Plus class="h-4 w-4" />
     {m.array_add_item()}
   </Button>
 </div>
