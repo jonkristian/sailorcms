@@ -1,3 +1,4 @@
+import { APIError } from 'better-auth/api';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
@@ -256,36 +257,22 @@ function createAuth() {
       // forwarded to SvelteKit's cookie store.
       sveltekitCookies(getRequestEvent)
     ],
-    hooks: {
+    databaseHooks: {
       user: {
-        beforeCreate: async (user: any) => {
-          // Check if registration is enabled
-          const registrationEnabled = await SystemSettingsService.isRegistrationEnabled();
-
-          if (!registrationEnabled) {
-            // Allow creation only if this is an existing user signing in via OAuth
-            // or if there are no users in the system (initial admin setup)
-            const existingUsers = await db.select().from(users).limit(1);
-
-            if (existingUsers.length > 0) {
-              // Check if user already exists (OAuth signin vs new registration)
-              const existingUser = await db
-                .select()
-                .from(users)
-                .where(eq(users.email, user.email))
-                .limit(1);
-
-              if (existingUser.length === 0) {
-                // This is a new user registration when registration is disabled
-                throw new Error('User registration is disabled');
-              }
+        create: {
+          // Every new account comes through here, whichever way it signs up (form,
+          // API, OAuth). The first account on an empty install becomes the admin;
+          // after that, new accounts need registration to be on.
+          before: async (user) => {
+            const [anyone] = await db.select({ id: users.id }).from(users).limit(1);
+            if (!anyone) return { data: { ...user, role: 'admin' } };
+            if (!(await SystemSettingsService.isRegistrationEnabled())) {
+              throw new APIError('FORBIDDEN', { message: 'User registration is disabled' });
             }
           }
-
-          return user;
         }
       }
-    } as any // Type assertion for hooks
+    }
   });
 }
 
