@@ -10,7 +10,8 @@ export const load: PageServerLoad = async ({ params }) => {
   const page = (await getCollections('pages', {
     itemSlug: params.slug,
     status: 'published',
-    includeBlocks: true // Include blocks for page content
+    includeBlocks: true, // Include blocks for page content
+    loadFullFileObjects: true // Images as files, so they carry their alt text
   })) as CollectionsSingleResult<Page>;
 
   if (!page) {

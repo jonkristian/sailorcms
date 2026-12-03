@@ -32,6 +32,8 @@ export interface LoadBlocksOptions {
   // (e.g. a block's relation field pointing at a collection). Defaults to
   // 'published' so the public site never picks up drafts via a block relation.
   status?: RelationStatus;
+  /** File fields as file objects (url, alt, title) instead of ids. Default: false. */
+  loadFullFileObjects?: boolean;
 }
 
 export interface BlocksOptions {
@@ -208,7 +210,8 @@ export async function loadBlocks(options: LoadBlocksOptions = {}): Promise<Block
     includeArrayRelations = true,
     orderBy = 'sort',
     order = 'asc',
-    status = 'published'
+    status = 'published',
+    loadFullFileObjects = false
   } = options;
 
   // Get available block types from registry
@@ -266,7 +269,7 @@ export async function loadBlocks(options: LoadBlocksOptions = {}): Promise<Block
               enrichedBlock,
               blockType.slug,
               blockSchema,
-              false, // loadFullFileObjects = false for better performance
+              loadFullFileObjects,
               status
             );
           }

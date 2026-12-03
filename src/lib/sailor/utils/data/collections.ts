@@ -121,6 +121,12 @@ export interface CollectionsOptions {
    * empty for non-localized collections.
    */
   includeTranslations?: boolean;
+  /**
+   * File fields (the item's and its blocks') as file objects with url, alt and
+   * title instead of file ids. For rendering; ids are enough for links and
+   * `getImage`. Default: false, as for globals.
+   */
+  loadFullFileObjects?: boolean;
 
   // Filtering and ordering
   /**
@@ -385,6 +391,7 @@ async function _loadCollectionImpl<T extends CollectionTypes = CollectionTypes>(
     includeBreadcrumbs = false,
     includeAuthors = false,
     includeTranslations = false,
+    loadFullFileObjects = false,
     orderBy = 'created_at',
     order = 'desc',
     groupBy,
@@ -452,6 +459,7 @@ async function _loadCollectionImpl<T extends CollectionTypes = CollectionTypes>(
         includeBreadcrumbs,
         includeAuthors,
         includeTranslations,
+        loadFullFileObjects,
         locale,
         fallback
       });
@@ -467,6 +475,7 @@ async function _loadCollectionImpl<T extends CollectionTypes = CollectionTypes>(
       includeBreadcrumbs,
       includeAuthors,
       includeTranslations,
+      loadFullFileObjects,
       orderBy,
       order,
       groupBy,
@@ -511,6 +520,7 @@ async function handleSingleCollectionItem<T extends CollectionTypes = Collection
     includeBreadcrumbs: boolean;
     includeAuthors: boolean;
     includeTranslations: boolean;
+    loadFullFileObjects: boolean;
     locale?: string;
     fallback?: 'default' | 'strict';
   }
@@ -533,6 +543,7 @@ async function handleSingleCollectionItem<T extends CollectionTypes = Collection
     includeBreadcrumbs: options.includeBreadcrumbs,
     includeAuthors: options.includeAuthors,
     includeTranslations: options.includeTranslations,
+    loadFullFileObjects: options.loadFullFileObjects,
     status: status as RelationStatus
   });
 
@@ -556,6 +567,7 @@ async function handleMultipleCollectionItems<T extends CollectionTypes = Collect
     includeBreadcrumbs: boolean;
     includeAuthors: boolean;
     includeTranslations: boolean;
+    loadFullFileObjects: boolean;
     orderBy: string;
     order: 'asc' | 'desc';
     groupBy?: string;
@@ -685,6 +697,7 @@ async function handleMultipleCollectionItems<T extends CollectionTypes = Collect
         includeBreadcrumbs: options.includeBreadcrumbs,
         includeAuthors: options.includeAuthors,
         includeTranslations: options.includeTranslations,
+        loadFullFileObjects: options.loadFullFileObjects,
         status: status as RelationStatus
       })
     )
@@ -766,6 +779,7 @@ async function enrichCollectionItem(
     includeBreadcrumbs: boolean;
     includeAuthors: boolean;
     includeTranslations?: boolean;
+    loadFullFileObjects?: boolean;
     status?: RelationStatus;
   }
 ): Promise<CollectionItem> {
@@ -774,6 +788,7 @@ async function enrichCollectionItem(
     includeBreadcrumbs,
     includeAuthors,
     includeTranslations = false,
+    loadFullFileObjects = false,
     status = 'published'
   } = options;
 
@@ -784,7 +799,13 @@ async function enrichCollectionItem(
     const collectionDef = await getCollectionType(collectionSlug);
     const collectionSchema = collectionDef ? collectionDef.fields || {} : {};
     if (Object.keys(collectionSchema).length > 0) {
-      await loadCollectionFields(enrichedItem, collectionSlug, collectionSchema, false, status);
+      await loadCollectionFields(
+        enrichedItem,
+        collectionSlug,
+        collectionSchema,
+        loadFullFileObjects,
+        status
+      );
     }
   } catch (err) {
     console.warn(
@@ -802,8 +823,8 @@ async function enrichCollectionItem(
     // nodes with `.blocks` children) on `.blocks`; `true` keeps the flat list.
     enrichedItem.blocks =
       includeBlocks === 'grouped'
-        ? await loadGroupedBlocksForCollection(blockParentId, { status })
-        : await loadBlocksForCollection(blockParentId, { status });
+        ? await loadGroupedBlocksForCollection(blockParentId, { status, loadFullFileObjects })
+        : await loadBlocksForCollection(blockParentId, { status, loadFullFileObjects });
   }
 
   // Populate user references if requested
