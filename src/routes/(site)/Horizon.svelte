@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
    * The front page's horizon: Sailor's contour waves across the page, with the
-   * sail coming in over them once. Waves stay still; in Sailor, moving water
-   * means something is working.
+   * sail on the first wave. All still; in Sailor, moving water means something
+   * is working.
    */
 </script>
 
@@ -48,7 +48,6 @@
     left: 66%;
     bottom: 41%;
     width: clamp(2.5rem, 5vw, 3.75rem);
-    animation: arrive 2.4s cubic-bezier(0.22, 0.9, 0.3, 1) both;
   }
 
   .main {
@@ -57,19 +56,5 @@
 
   .jib {
     fill: var(--accent);
-  }
-
-  /* In from the left, heeling over as it comes, upright as it stops */
-  @keyframes arrive {
-    from {
-      transform: translateX(-40vw) rotate(-8deg);
-      opacity: 0;
-    }
-    30% {
-      opacity: 1;
-    }
-    to {
-      transform: none;
-    }
   }
 </style>
