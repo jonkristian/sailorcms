@@ -365,7 +365,7 @@ If the index drifts (e.g. after bulk imports, tag-key migrations, or dropping FT
 npx sailor search:reindex
 ```
 
-This clears `search_index` + `search_index_fts` and repopulates from every searchable entity's live rows.
+This clears `search_index` + `search_index_fts` and repopulates from every searchable entity's live rows. It runs the same indexer as the admin's rebuild (Settings → Search), so blocks, arrays, relations and every translation are included. The CLI loads it through Vite, so it needs a development install; on a production server, use the admin button.
 
 ## Files & Images
 

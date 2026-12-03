@@ -293,13 +293,16 @@ export class SearchIndexService {
   }
 
   /**
-   * Full rebuild. Walks every entity + every item and upserts them. Entities
+   * Full rebuild from an empty index. Walks every entity + every item and upserts them. Entities
    * with `options.searchable: false` are skipped (explicit opt-out for huge or
    * sensitive collections); everything else is indexed.
    */
   static async reindexAll(): Promise<{ indexed: number; skipped: number }> {
     let indexed = 0;
     let skipped = 0;
+
+    // From empty, so entries for deleted items or old shapes don't survive
+    await SearchIndexService.clear();
 
     const { locales: contentLocales } = getContentSettings();
 
