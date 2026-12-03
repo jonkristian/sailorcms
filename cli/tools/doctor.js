@@ -31,6 +31,7 @@ import {
   scanKit2Leftovers
 } from '../kit3.js';
 import { runAccountIssuerRepair, runCredentialAccountIdRepair } from './db-repair-accounts.js';
+import { countOnMain, moveToTranslation } from './i18n-owners.js';
 
 const SOURCE_EXTS = new Set(['.svelte', '.ts', '.js', '.tsx', '.jsx', '.mjs', '.cjs']);
 
@@ -562,7 +563,7 @@ async function loadLocalizedEntities(targetDir) {
           typeof exp.slug === 'string' &&
           exp.localized === true
         ) {
-          out.push({ kind, slug: exp.slug, fields: exp.fields ?? {} });
+          out.push({ kind, slug: exp.slug, fields: exp.fields ?? {}, template: exp });
         }
       }
     }
@@ -917,6 +918,84 @@ async function checkLocalizedGlobalJunctionAnchor(targetDir) {
           );
           await db.batch(statements.map((st) => db.run(st)));
         }
+      }
+    }
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Localized content still on the main row
+//
+// A localized item's arrays, files, junctions, blocks, tags and revisions
+// belong to its translation. Rows left on the main row (a flip before the
+// migrator knew about core fields like `og_image`, or tags and revisions,
+// which it didn't move) are invisible to the admin and the site. The fix
+// moves them to the default-language translation. Localized globals'
+// junctions are left to the anchor check, which copies them to every
+// translation.
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function loadDefaultLocale(targetDir) {
+  const settingsPath = path.join(targetDir, 'src', 'lib', 'sailor', 'templates', 'settings.ts');
+  if (!existsSync(settingsPath)) return null;
+  try {
+    const mod = await import(pathToFileURL(settingsPath).href);
+    return (mod.settings ?? mod.default ?? {})?.content?.i18n?.default ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function checkLocalizedContentOnMain(targetDir) {
+  const id = 'i18n:content-on-main';
+  const label = 'Localized content still attached to the main row';
+  const entities = await loadLocalizedEntities(targetDir);
+  if (entities.length === 0) {
+    return { id, label, ok: true, message: 'no localized entities — skipping', fixable: false };
+  }
+  const defaultLocale = await loadDefaultLocale(targetDir);
+  const db = await openLibsqlClientForDoctor(targetDir);
+  if (!db || !defaultLocale) {
+    return {
+      id,
+      label,
+      ok: true,
+      message: 'DATABASE_URL unset, Postgres, or no content.i18n.default — skipping',
+      fixable: false
+    };
+  }
+
+  const offenders = [];
+  for (const e of entities) {
+    const options = { skipJunctions: e.kind === 'global' };
+    const found = await countOnMain(db, e.kind, e.slug, e.template, defaultLocale, options);
+    if (found.length > 0) offenders.push({ ...e, options, found });
+  }
+
+  if (offenders.length === 0) {
+    return {
+      id,
+      label,
+      ok: true,
+      message: 'all localized content is on its translation',
+      fixable: false
+    };
+  }
+
+  const detail = offenders
+    .flatMap((o) => o.found.map((f) => `    ${o.kind}:${o.slug} — ${f.table}: ${f.count} row(s)`))
+    .join('\n');
+  return {
+    id,
+    label,
+    ok: false,
+    message:
+      `rows that belong to a translation still point at the main row, so the admin and site don't see them\n${detail}\n` +
+      `    --fix moves them to the '${defaultLocale}' translation. Back up first (\`npx sailor db:backup\`).`,
+    fixable: true,
+    fix: async () => {
+      for (const o of offenders) {
+        await moveToTranslation(db, o.kind, o.slug, o.template, defaultLocale, o.options);
       }
     }
   };
@@ -1350,6 +1429,7 @@ const CHECKS = [
   checkI18nVestigialColumns,
   checkI18nOrphanLocales,
   checkLocalizedGlobalJunctionAnchor,
+  checkLocalizedContentOnMain,
   checkFlatGlobalIdMismatch,
   checkLegacyContentStatus,
   checkOrphanedJunctionRows,

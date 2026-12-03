@@ -109,6 +109,38 @@ export function junctionTable(slug: string, fieldName: string, field?: StoredFie
   return field?.relation?.through || defaultJunctionTable(slug, fieldName);
 }
 
+/** A table holding rows that hang off an entity's Owner, keyed by `column`. */
+export interface OwnedTable {
+  table: string;
+  column: string;
+  storage: 'array' | 'file' | 'junction';
+}
+
+/**
+ * The tables keyed directly on an entity's Owner: its top-level arrays, file
+ * fields and many-to-many junctions. Rows below those (nested arrays, files on
+ * array rows) key on the row above and don't move with the Owner.
+ */
+export function ownedTables(
+  kind: EntityKind,
+  slug: string,
+  fields: Record<string, StoredField>
+): OwnedTable[] {
+  const main = mainTable(kind, slug);
+  const out: OwnedTable[] = [];
+  for (const [name, field] of Object.entries(fields)) {
+    const storage = storageKind(field);
+    if (storage === 'array') {
+      out.push({ table: childTable(main, name), column: ownerColumn(kind), storage });
+    } else if (storage === 'file') {
+      out.push({ table: childTable(main, name), column: 'parent_id', storage });
+    } else if (storage === 'junction') {
+      out.push({ table: junctionTable(slug, name, field), column: ownerColumn(kind), storage });
+    }
+  }
+  return out;
+}
+
 /** The `taggable_type` an entity's tags are stored under. */
 export function taggableType(kind: EntityKind, slug: string): string {
   return mainTable(kind, slug);

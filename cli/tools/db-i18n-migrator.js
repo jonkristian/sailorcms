@@ -5,8 +5,8 @@
 //
 //   1. Seed `_locales` with one row per main row, copying every column that
 //      exists in both tables. The seed row is locked to `content.i18n.default`.
-//   2. Re-point child tables (arrays, files, m2m junctions) so their FK
-//      columns reference the new `_locales` row id instead of main.id.
+//   2. Move everything keyed on the Owner (arrays, files, junctions, blocks,
+//      tags, revisions) from main.id to the new `_locales` row id.
 //   3. Rewrite `taggables.taggable_type` from `<base>_locales` → `<base>` so
 //      existing tag rows survive the unified taggable_type convention.
 //
@@ -20,6 +20,7 @@ import { pathToFileURL } from 'url';
 import path from 'path';
 import { sql } from 'drizzle-orm';
 import { loadConsumerEnv } from '../utils.js';
+import { moveToTranslation } from './i18n-owners.js';
 
 async function openLibsqlClient(targetDir) {
   await loadConsumerEnv(targetDir);
@@ -71,12 +72,6 @@ async function tableExists(db, tableName) {
     sql.raw(`SELECT name FROM sqlite_master WHERE type='table' AND name='${tableName}'`)
   );
   return (result.rows || []).length > 0;
-}
-
-function snakeCase(str) {
-  return String(str).replace(/[A-Z]/g, (m, i) =>
-    i === 0 ? m.toLowerCase() : `_${m.toLowerCase()}`
-  );
 }
 
 /**
@@ -163,66 +158,6 @@ async function seedLocales(db, m, defaultLocale) {
 }
 
 /**
- * Re-point child tables (arrays, files, junctions, blocks) from main.id →
- * _locales.id. For each main id that we just seeded, UPDATE the child rows
- * that reference it.
- *
- * Blocks need a separate enumeration path: they don't appear under the
- * collection template's `fields`, they live in their own `templates/blocks/`
- * directory and attach via a per-collection FK column `block_<type>.collection_id`.
- * Without this pass, post-migration block reads (`block_loader` keyed on
- * `_locales.id`) return zero rows and the page renders empty. Collections
- * only — globals don't have blocks.
- */
-async function repointChildren(db, m, mapping, def) {
-  if (mapping.size === 0) return;
-
-  const childPrefix = m.mainTable; // collection_<slug> or global_<slug>
-  const fkColumn = m.kind === 'collection' ? 'collection_id' : 'global_id';
-
-  // Walk template fields to enumerate child tables.
-  const tasks = [];
-
-  for (const [fieldName, fieldDef] of Object.entries(def.fields || {})) {
-    const snake = snakeCase(fieldName);
-    if (fieldDef.type === 'array') {
-      tasks.push({ table: `${childPrefix}_${snake}`, col: fkColumn });
-    } else if (fieldDef.type === 'file') {
-      tasks.push({ table: `${childPrefix}_${snake}`, col: 'parent_id' });
-    } else if (fieldDef.type === 'relation' && fieldDef.relation?.type === 'many-to-many') {
-      tasks.push({ table: `junction_${m.slug}_${snake}`, col: fkColumn });
-    }
-  }
-
-  // Blocks (collections only, when enabled). Walk every `block_*` table that
-  // actually has a `collection_id` column — that excludes `block_types` (the
-  // type registry) and nested block tables like `block_features_features`
-  // (which use `parent_id` to hang off their parent block row, not
-  // `collection_id`). The WHERE clause scopes to only this collection's items
-  // via their main ids.
-  if (m.kind === 'collection' && def.options?.blocks) {
-    const blockTablesRes = await db.run(
-      sql.raw(`SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'block_%'`)
-    );
-    for (const row of blockTablesRes.rows || []) {
-      const cols = await tableColumns(db, row.name);
-      if (cols.includes('collection_id')) {
-        tasks.push({ table: row.name, col: 'collection_id' });
-      }
-    }
-  }
-
-  for (const t of tasks) {
-    if (!(await tableExists(db, t.table))) continue;
-    for (const [mainId, localeId] of mapping) {
-      await db.run(
-        sql.raw(`UPDATE "${t.table}" SET "${t.col}" = '${localeId}' WHERE "${t.col}" = '${mainId}'`)
-      );
-    }
-  }
-}
-
-/**
  * Convert any old `<base>_locales` taggable_type rows to the unified `<base>`
  * convention. One-shot global rewrite — safe to re-run.
  */
@@ -252,6 +187,8 @@ export async function runI18nMigrations(targetDir, pendingMigrations) {
     );
   }
 
+  await unifyTaggableTypes(db);
+
   let totalSeeded = 0;
   for (const m of pendingMigrations) {
     // _locales must now exist (drizzle created it). Skip defensively if not.
@@ -265,12 +202,10 @@ export async function runI18nMigrations(targetDir, pendingMigrations) {
       continue;
     }
     const mapping = await seedLocales(db, m, defaultLocale);
-    await repointChildren(db, m, mapping, def);
+    await moveToTranslation(db, m.kind, m.slug, def, defaultLocale);
     totalSeeded += mapping.size;
     console.log(`  • ${m.kind}:${m.slug} — seeded ${mapping.size} row(s) into ${m.localesTable}`);
   }
-
-  await unifyTaggableTypes(db);
 
   if (totalSeeded > 0) {
     console.log(

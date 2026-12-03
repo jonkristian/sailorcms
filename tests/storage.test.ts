@@ -5,6 +5,7 @@ import {
   localesTable,
   mainTable,
   normalizeInput,
+  ownedTables,
   storageKind,
   type EntityKind,
   type StoredField
@@ -123,5 +124,25 @@ describe('normalizeInput', () => {
   it('leaves plain columns alone', () => {
     expect(normalizeInput({ type: 'string' }, 'hello')).toBe('hello');
     expect(normalizeInput(undefined, 'x')).toBe('x');
+  });
+});
+
+describe('ownedTables', () => {
+  it('lists the tables keyed on the Owner, SEO files included', () => {
+    const guides = fieldConfigurations.collections.guides.fields;
+    expect(ownedTables('collection', 'guides', guides)).toEqual(
+      expect.arrayContaining([
+        { table: 'collection_guides_cover', column: 'parent_id', storage: 'file' },
+        { table: 'collection_guides_steps', column: 'collection_id', storage: 'array' },
+        { table: 'junction_guides_related', column: 'collection_id', storage: 'junction' }
+      ])
+    );
+    const articles = ownedTables(
+      'collection',
+      'articles',
+      fieldConfigurations.collections.articles.fields
+    );
+    expect(articles.map((t) => t.table)).toContain('collection_articles_og_image');
+    expect(articles.map((t) => t.table)).not.toContain('collection_articles_link_groups_links');
   });
 });
