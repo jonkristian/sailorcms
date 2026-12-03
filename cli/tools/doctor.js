@@ -1414,6 +1414,20 @@ const CONSUMER_ONLY_CHECKS = new Set([
   checkNestedSailorcmsDeps
 ]);
 
+// Checks whose fixes write only to the database, never to project files or
+// node_modules. These may run in the sailorcms repo, whose sailor.sqlite is a
+// dev database like any other.
+const DATABASE_CHECKS = new Set([
+  checkI18nVestigialColumns,
+  checkI18nOrphanLocales,
+  checkLocalizedGlobalJunctionAnchor,
+  checkLocalizedContentOnMain,
+  checkFlatGlobalIdMismatch,
+  checkLegacyContentStatus,
+  checkAccountIssuer,
+  checkCredentialAccountId
+]);
+
 const CHECKS = [
   checkStaleMigratedImports,
   checkScaffoldRouteClash,
@@ -1479,7 +1493,7 @@ export function registerDoctor(program) {
       for (const check of CHECKS) {
         if (isSailorItself && CONSUMER_ONLY_CHECKS.has(check)) continue;
         try {
-          results.push(await check(targetDir));
+          results.push({ ...(await check(targetDir)), databaseOnly: DATABASE_CHECKS.has(check) });
         } catch (err) {
           results.push({
             id: check.name,
@@ -1501,7 +1515,7 @@ export function registerDoctor(program) {
       }
 
       const failing = results.filter((r) => !r.ok);
-      const fixable = failing.filter((r) => r.fixable);
+      let fixable = failing.filter((r) => r.fixable);
 
       if (failing.length === 0) {
         console.log(c.green(c.bold('All checks passed.')));
@@ -1520,23 +1534,22 @@ export function registerDoctor(program) {
         process.exit(1);
       }
 
-      // Block --fix when running inside the sailorcms package itself: fixes
+      // Inside the sailorcms package itself, only database fixes run: fixes
       // like `dedupeNestedSailorcmsDeps` delete `node_modules/sailorcms/node_modules`,
       // which in the upstream repo IS the dev workspace's framework installs —
-      // running it here breaks the working tree. Read-only diagnostics above
-      // already ran and are fine to surface.
+      // running them here breaks the working tree.
       if (await isCorePackage(targetDir)) {
-        console.log(
-          c.yellow(
-            'Detected sailorcms package source — `doctor --fix` is for consumer installs only.'
-          )
-        );
-        console.log(
-          c.dim(
-            '  These fixes would touch this repo`s own node_modules/config. Resolve any drift via git instead.'
-          )
-        );
-        process.exit(1);
+        const skipped = fixable.filter((r) => !r.databaseOnly);
+        if (skipped.length > 0) {
+          console.log(
+            c.yellow(
+              `Detected sailorcms package source — skipping ${skipped.length} fix(es) that touch project files or node_modules.`
+            )
+          );
+          console.log(c.dim('  Resolve those via git instead.\n'));
+          fixable = fixable.filter((r) => r.databaseOnly);
+        }
+        if (fixable.length === 0) process.exit(1);
       }
 
       console.log(`${c.bold(`Applying ${fixable.length} fix(es):`)}\n`);
