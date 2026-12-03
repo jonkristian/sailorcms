@@ -1,6 +1,7 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import IconAction from './IconAction.svelte';
   import CountPill from '../CountPill.svelte';
   import { m } from '$sailor/i18n';
@@ -187,7 +188,11 @@
   {@const dim = focus.active && !on}
   {@const movable = !!onMove && stop.id !== DETAILS_ID}
   <li
-    class={['relative flex items-start gap-2', dragging === stop.id && 'opacity-40']}
+    class={[
+      'group/stop relative flex items-start gap-2',
+      movable && 'cursor-grab active:cursor-grabbing',
+      dragging === stop.id && 'opacity-40'
+    ]}
     data-slot={stop.index}
     data-label={m.editor_route_insert({ name: stop.name })}
     draggable={movable ? 'true' : undefined}
@@ -232,6 +237,13 @@
         <p class="text-muted-foreground truncate text-xs">{stop.summary}</p>
       {/if}
     </div>
+    {#if movable && !dragging}
+      <!-- A hint that the stop can be dragged; the whole row is the handle -->
+      <GripVertical
+        aria-hidden="true"
+        class="text-muted-foreground mt-0.5 size-4 shrink-0 opacity-0 transition-opacity group-hover/stop:opacity-100"
+      />
+    {/if}
     {@render plus(m.editor_route_insert({ name: stop.name }), () => onInsert(stop.index))}
   </li>
 {/snippet}

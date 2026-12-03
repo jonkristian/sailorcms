@@ -704,7 +704,8 @@
   /**
    * Move a block next to another stop on the page route: before or after a
    * block (joining its group, if any), first into a group, or before or after
-   * a whole group. Dropping after the details card puts it first.
+   * a whole group. Dropping after the details card puts it first. The page stays
+   * where it is: the move is made from the route, which already shows it.
    */
   function placeBlock(id: string, targetId: string, where: 'before' | 'after' | 'into') {
     const moving = dragDropData.find((item) => item.id === id);
@@ -736,7 +737,6 @@
 
     items.splice(at, 0, { ...moving, parent_id: parent });
     handleDragDropDataChange(items);
-    revealBlock(id);
   }
 
   // A copy lands right below the original, in the same container
