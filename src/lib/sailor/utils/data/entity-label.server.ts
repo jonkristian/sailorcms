@@ -16,14 +16,13 @@
 //   }
 //   q = q.where(...).orderBy(desc(join.updated_at));
 //
-// The `title`, `updated_at` and `last_modified_by` properties are safe to drop
-// into selects / orderBy in both modes — `COALESCE(locales.col, main.col)`
-// when localized, the plain main column when not.
+// The `title`, `updated_at`, `last_modified_by` and `status` properties are
+// safe to drop into selects / orderBy in both modes: the default-locale
+// translation's column when localized, the main column when not.
 
-import { and, eq, sql, type SQL } from 'drizzle-orm';
-import * as schema from '$sailor/generated/schema';
-import { fieldConfigurations } from '$sailor/generated/fields';
-import { getContentSettings } from './collections';
+import { sql, type SQL } from 'drizzle-orm';
+import { contentOf } from 'sailorcms/core/content/rows.server';
+import { getContentSettings } from 'sailorcms/core/settings/i18n';
 
 export type EntityKind = 'collection' | 'global';
 
@@ -49,19 +48,13 @@ export interface EntityLabelJoin {
   updated_at: SQL | any;
   /** last_modified_by expression with the same COALESCE treatment. */
   last_modified_by: SQL | any;
-}
-
-function isLocalizedEntity(kind: EntityKind, slug: string): boolean {
-  const cfg = fieldConfigurations as any;
-  return kind === 'collection'
-    ? cfg.collections?.[slug]?.localized === true
-    : cfg.globals?.[slug]?.localized === true;
+  /** status expression, the translation's when localized; NULL when there is none. */
+  status: SQL | any;
 }
 
 export function entityLabelJoin(kind: EntityKind, slug: string): EntityLabelJoin {
-  const tableKey = `${kind}_${slug}` as keyof typeof schema;
-  const table = (schema as any)[tableKey] ?? null;
-  if (!table) {
+  const source = contentOf(kind, slug);
+  if (!source) {
     return {
       table: null,
       isLocalized: false,
@@ -71,41 +64,21 @@ export function entityLabelJoin(kind: EntityKind, slug: string): EntityLabelJoin
       joinCondition: null,
       title: sql<string | null>`NULL`,
       updated_at: sql<Date | null>`NULL`,
-      last_modified_by: sql<string | null>`NULL`
+      last_modified_by: sql<string | null>`NULL`,
+      status: sql<string | null>`NULL`
     };
   }
-
-  const isLocalized = isLocalizedEntity(kind, slug);
-  const localesTable = isLocalized
-    ? ((schema as any)[`${tableKey}_locales` as keyof typeof schema] ?? null)
-    : null;
-  const defaultLocale = isLocalized ? (getContentSettings().defaultLocale ?? null) : null;
-  const fkField = `${slug}_id`;
-
-  const canJoin = !!(localesTable && defaultLocale);
-
-  // Non-localized: read from main. Localized + can-join: read from `_locales`
-  // directly (don't COALESCE down to main — those columns may have been
-  // dropped by `doctor --fix`, which would break the SQL).
-  const titleCol = canJoin ? localesTable.title : (table.title ?? sql<string | null>`NULL`);
-  const updatedCol = canJoin
-    ? localesTable.updated_at
-    : (table.updated_at ?? sql<Date | null>`NULL`);
-  const lastModifiedCol = canJoin
-    ? localesTable.last_modified_by
-    : (table.last_modified_by ?? sql<string | null>`NULL`);
-
+  const column = (name: string, fallback: SQL) => source.column(name) ?? fallback;
   return {
-    table,
-    isLocalized,
-    localesTable,
-    defaultLocale,
-    fkField,
-    joinCondition: canJoin
-      ? and(eq(localesTable[fkField], table.id), eq(localesTable.locale, defaultLocale))!
-      : null,
-    title: titleCol,
-    updated_at: updatedCol,
-    last_modified_by: lastModifiedCol
+    table: source.main,
+    isLocalized: source.localized,
+    localesTable: source.localized ? source.content : null,
+    defaultLocale: source.localized ? (getContentSettings().defaultLocale ?? null) : null,
+    fkField: `${slug}_id`,
+    joinCondition: source.on,
+    title: column('title', sql<string | null>`NULL`),
+    updated_at: column('updated_at', sql<Date | null>`NULL`),
+    last_modified_by: column('last_modified_by', sql<string | null>`NULL`),
+    status: column('status', sql<string | null>`NULL`)
   };
 }

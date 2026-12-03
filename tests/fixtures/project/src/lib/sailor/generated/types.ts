@@ -35,6 +35,7 @@ export interface Article {
   tags?: Tag[];
   categories?: TopicGlobal[];
   section?: TopicGlobal;
+  guides?: Guide[];
   linkGroups?: { label?: string; pinned?: boolean; icon?: string; links?: { title?: string; href?: string }[] }[];
 }
 

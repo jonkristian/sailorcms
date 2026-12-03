@@ -244,3 +244,51 @@ describe('localized collections', () => {
     ]);
   });
 });
+
+describe('reverse fields with a localized owner', () => {
+  it("writes edges on the owner's translation in the saving locale", async () => {
+    for (const [id, locale] of [
+      ['g1', 'en'],
+      ['g1', 'nb'],
+      ['g2', 'en']
+    ] as const) {
+      await ok(
+        collection('guides', {
+          id,
+          locale,
+          data: {
+            title: `${id} ${locale}`,
+            status: 'published',
+            related: id === 'g1' ? ['a1'] : []
+          }
+        })
+      );
+    }
+    await ok(article({ guides: ['g2', 'g1'] }));
+
+    const edges = await db
+      .select({
+        locale: schema.collection_guides_locales.locale,
+        guide: schema.collection_guides_locales.guides_id,
+        inverse: schema.junction_guides_related.inverse_sort
+      })
+      .from(schema.junction_guides_related)
+      .innerJoin(
+        schema.collection_guides_locales,
+        eq(schema.collection_guides_locales.id, schema.junction_guides_related.collection_id)
+      )
+      .orderBy(
+        asc(schema.collection_guides_locales.locale),
+        asc(schema.junction_guides_related.inverse_sort)
+      );
+    expect(edges).toEqual([
+      { locale: 'en', guide: 'g2', inverse: 0 },
+      { locale: 'en', guide: 'g1', inverse: 1 },
+      { locale: 'nb', guide: 'g1', inverse: 0 }
+    ]);
+
+    await ok(article({ guides: ['g2'] }));
+    const left = await db.select().from(schema.junction_guides_related);
+    expect(left).toHaveLength(2);
+  });
+});

@@ -282,7 +282,7 @@ export function createSaveModule(deps: SaveDeps) {
 
     // Child values hang off the Owner: the translation when localized
     const owner = ownerId(itemId, locales ? entityId : null);
-    await writeChildren(tx, kind, slug, owner, itemId, children, now);
+    await writeChildren(tx, kind, slug, owner, itemId, children, now, locale);
 
     if (kind === 'collection') {
       // Groups first, so blocks can follow a group that got a fresh id
@@ -318,7 +318,8 @@ export function createSaveModule(deps: SaveDeps) {
     owner: string,
     targetId: string,
     children: [string, FieldConfig, unknown][],
-    now: Date
+    now: Date,
+    locale: string | null = null
   ): Promise<void> {
     const mainName = mainTable(kind, slug);
     for (const [name, field, value] of children) {
@@ -360,7 +361,7 @@ export function createSaveModule(deps: SaveDeps) {
           break;
         case 'reverse':
           // This item is the junction's target, which is always a main row id
-          await writeReverse(tx, field, targetId, value as string[], now);
+          await writeReverse(tx, field, targetId, value as string[], now, locale);
           break;
       }
     }
@@ -881,7 +882,8 @@ export function createSaveModule(deps: SaveDeps) {
     field: FieldConfig,
     targetId: string,
     ownerIds: string[],
-    now: Date
+    now: Date,
+    locale: string | null
   ): Promise<void> {
     const spec = field.reverse ?? {};
     if (spec.editable === false) return;
@@ -902,17 +904,56 @@ export function createSaveModule(deps: SaveDeps) {
     if (!relation || !j || !ownerTable) return;
 
     const ownerCol = j[relation.ownerKey];
-    const visible: Loose[] = await tx
-      .select({ owner: ownerCol })
-      .from(j)
-      .innerJoin(ownerTable, eq(ownerTable.id, ownerCol))
-      .where(
-        hasColumn(ownerTable, 'deleted_at')
-          ? and(eq(j.target_id, targetId), isNull(ownerTable.deleted_at))
-          : eq(j.target_id, targetId)
-      );
+
+    // A localized owner's edges hang off its translation: the one in the
+    // saving locale (the default locale for a plain target). The editor works
+    // in main ids, so map them over; owners without that translation are left out.
+    const ownerDefinition =
+      relation.ownerType === 'block'
+        ? null
+        : deps.definitions[GROUP[relation.ownerType]]?.[relation.ownerSlug];
+    const ownerLocales =
+      ownerDefinition?.localized === true
+        ? table(localesTable(relation.ownerType, relation.ownerSlug))
+        : null;
+    const fk = localesForeignKey(relation.ownerSlug);
+    const scope = locale || deps.defaultLocale?.() || '';
+
+    const visible: Loose[] = ownerLocales
+      ? await tx
+          .select({ owner: ownerCol })
+          .from(j)
+          .innerJoin(ownerLocales, eq(ownerLocales.id, ownerCol))
+          .innerJoin(ownerTable, eq(ownerTable.id, ownerLocales[fk]))
+          .where(
+            and(
+              ...[
+                eq(j.target_id, targetId),
+                eq(ownerLocales.locale, scope),
+                hasColumn(ownerTable, 'deleted_at') ? isNull(ownerTable.deleted_at) : undefined
+              ].filter(Boolean)
+            )
+          )
+      : await tx
+          .select({ owner: ownerCol })
+          .from(j)
+          .innerJoin(ownerTable, eq(ownerTable.id, ownerCol))
+          .where(
+            hasColumn(ownerTable, 'deleted_at')
+              ? and(eq(j.target_id, targetId), isNull(ownerTable.deleted_at))
+              : eq(j.target_id, targetId)
+          );
     const before = visible.map((row) => row.owner as string);
-    const wanted = [...new Set(ownerIds)];
+
+    let wanted = [...new Set(ownerIds)];
+    if (ownerLocales && wanted.length) {
+      const translations: Loose[] = await tx
+        .select({ id: ownerLocales.id, main: ownerLocales[fk] })
+        .from(ownerLocales)
+        .where(and(inArray(ownerLocales[fk], wanted), eq(ownerLocales.locale, scope)));
+      const byMain = new Map(translations.map((row) => [row.main, row.id]));
+      wanted = wanted.map((id) => byMain.get(id)).filter((id): id is string => !!id);
+    }
 
     const removed = before.filter((id) => !wanted.includes(id));
     if (removed.length) {

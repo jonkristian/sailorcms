@@ -1,7 +1,7 @@
 import { db } from 'sailorcms/core/db/index.server';
-import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
-import { liveOnly } from 'sailorcms/core/db/soft-delete';
+import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { log } from 'sailorcms/core/utils/logger';
 import { childTableName } from 'sailorcms/core/utils/string';
 import { loadFileFields } from './file-loader';
@@ -24,14 +24,11 @@ export type RelationStatus = 'published' | 'draft' | 'all';
  */
 const MAX_RELATION_DEPTH = 3;
 
-/**
- * Returns an `eq(table.status, status)` condition, or a no-op for tables
- * without a `status` column or when `status === 'all'`.
- */
-function statusOnly(table: any, status: RelationStatus): SQL {
-  if (status === 'all') return sql`1 = 1`;
-  if (table?.status === undefined) return sql`1 = 1`;
-  return eq(table.status, status);
+/** The kind and slug a relation field points at. */
+function relationTargetOf(relation: any): { kind: 'global' | 'collection'; slug: string } | null {
+  if (relation?.targetGlobal) return { kind: 'global', slug: relation.targetGlobal };
+  if (relation?.targetCollection) return { kind: 'collection', slug: relation.targetCollection };
+  return null;
 }
 
 /**
@@ -117,44 +114,27 @@ export async function loadOneToXRelations(
       // Only process if we have a relation value (ID)
       if (relationValue && typeof relationValue === 'string') {
         try {
+          const target = relationTargetOf(typedFieldDef.relation);
+          if (!target) {
+            console.warn(`Unknown target for relation ${fieldName}:`, typedFieldDef.relation);
+            continue;
+          }
           const relation = typedFieldDef.relation;
-          let targetTable: any;
-          let targetTableName: string;
-          let targetSlug: string;
+          const targetSlug = target.slug;
 
-          if (relation.targetGlobal) {
-            targetTableName = `global_${relation.targetGlobal}`;
-            targetTable = schema[targetTableName as keyof typeof schema];
-            targetSlug = relation.targetGlobal;
-          } else if (relation.targetCollection) {
-            targetTableName = `collection_${relation.targetCollection}`;
-            targetTable = schema[targetTableName as keyof typeof schema];
-            targetSlug = relation.targetCollection;
-          } else {
-            console.warn(`Unknown target for relation ${fieldName}:`, relation);
-            continue;
-          }
-
-          if (!targetTable) {
-            console.warn(`Target table '${targetTableName}' not found in schema`);
-            continue;
-          }
-
-          // Load the related object — skip soft-deleted targets, and (for
-          // tables that have a status column) only return rows matching the
-          // requested status. Defaults to 'published' so public site loads
-          // never pick up drafts via a relation.
-          const relatedResult = await db
-            .select()
-            .from(targetTable)
-            .where(
-              and(
-                eq((targetTable as any).id, relationValue),
-                liveOnly(targetTable),
-                statusOnly(targetTable, status)
-              )
-            )
-            .limit(1);
+          // The related item, live and in the requested status: its
+          // translation in this item's locale when localized
+          const resolved = await resolveItem(
+            target.kind,
+            target.slug,
+            { id: relationValue },
+            {
+              locale: item.locale,
+              status,
+              missing: 'fallback'
+            }
+          );
+          const relatedResult = resolved ? [resolved.row] : [];
 
           if (relatedResult.length > 0) {
             const relatedObject = relatedResult[0];
@@ -233,8 +213,10 @@ export async function loadManyToManyRelations(
 
     if (typedFieldDef.type === 'relation' && typedFieldDef.relation?.type === 'many-to-many') {
       try {
-        const junctionTableName = childTableName(`junction_${junctionTablePrefix}`, fieldName);
-        const junctionTable = schema[junctionTableName as keyof typeof schema];
+        const junctionTableName =
+          typedFieldDef.relation.through ||
+          childTableName(`junction_${junctionTablePrefix}`, fieldName);
+        const junctionTable = schema[junctionTableName as keyof typeof schema] as any;
 
         if (!junctionTable) {
           console.warn(`Junction table '${junctionTableName}' not found in schema`);
@@ -242,78 +224,57 @@ export async function loadManyToManyRelations(
           continue;
         }
 
-        // Get the target table name
         const relation = typedFieldDef.relation;
-        let targetTable: any;
-        let targetTableName: string;
-        let targetSlug: string;
-
-        if (relation.targetGlobal) {
-          targetTableName = `global_${relation.targetGlobal}`;
-          targetTable = schema[targetTableName as keyof typeof schema];
-          targetSlug = relation.targetGlobal;
-        } else if (relation.targetCollection) {
-          targetTableName = `collection_${relation.targetCollection}`;
-          targetTable = schema[targetTableName as keyof typeof schema];
-          targetSlug = relation.targetCollection;
-        } else {
+        const target = relationTargetOf(relation);
+        if (!target) {
           console.warn(`Unknown target for relation ${fieldName}:`, relation);
           item[fieldName] = [];
           continue;
         }
+        const targetSlug = target.slug;
 
-        if (!targetTable) {
-          console.warn(`Target table '${targetTableName}' not found in schema`);
-          item[fieldName] = [];
-          continue;
-        }
-
-        // Join junction table with target table to get full objects.
-        // Filter target rows by liveOnly + status so soft-deleted or unpublished
-        // entries don't leak through a relation. Junction rows themselves don't
-        // carry deleted_at/status, so the filters apply to the target table.
-        //
-        // For localized collections, junctions FK to the _locales row id.
-        // The `_localeId` convention lets non-localized callers pass `undefined`
-        // and fall through to `item.id` (= main row id) unchanged.
+        // Junctions key on the Owner: the translation when localized
         const parentId = item._localeId ?? item.id;
+        const edges: Array<{ target_id: string; sort: number | null }> = await db
+          .select({
+            target_id: junctionTable.target_id,
+            sort: junctionTable.sort ?? sql<null>`null`
+          })
+          .from(junctionTable)
+          .where(eq(junctionTable[foreignKeyField], parentId));
 
-        // Order by the junction's own `sort` first, so each owner gets its own
-        // sequence rather than sharing one global column on the target. Falls
-        // back to the target's `sort` — which is what ordering meant before the
-        // junction had a column of its own, and what still decides on data
-        // where every edge carries the default 0. Both are guarded on column
-        // presence: a consumer who hasn't run `db:update` since the column was
-        // added has junctions without it.
-        const relationOrder: any[] = [];
-        if ((junctionTable as any).sort !== undefined) {
-          relationOrder.push(asc((junctionTable as any).sort));
-        }
-        if ((targetTable as any).sort !== undefined) {
-          relationOrder.push(asc((targetTable as any).sort));
-        }
-
-        const relationQuery = db
-          .select()
-          .from(targetTable)
-          .innerJoin(junctionTable, eq((targetTable as any).id, (junctionTable as any).target_id))
-          .where(
-            and(
-              eq((junctionTable as any)[foreignKeyField], parentId),
-              liveOnly(targetTable),
-              statusOnly(targetTable, status)
+        // Each target live and in the requested status, in this item's locale.
+        // Ordered by the junction's own `sort`, then the target's, which is what
+        // decides where every edge carries the default 0.
+        const resolvedTargets = await Promise.all(
+          edges.map((edge) =>
+            resolveItem(
+              target.kind,
+              target.slug,
+              { id: edge.target_id },
+              {
+                locale: item.locale,
+                status,
+                missing: 'fallback'
+              }
             )
-          );
-
-        const relationResult = relationOrder.length
-          ? await relationQuery.orderBy(...relationOrder)
-          : await relationQuery;
+          )
+        );
+        const relationResult = edges
+          .map((edge, i) => ({ edge, row: resolvedTargets[i]?.row }))
+          .filter((entry) => entry.row)
+          .sort(
+            (a, b) =>
+              Number(a.edge.sort ?? 0) - Number(b.edge.sort ?? 0) ||
+              Number((a.row as any).sort ?? 0) - Number((b.row as any).sort ?? 0)
+          )
+          .map((entry) => entry.row);
 
         // Extract the target objects and recursively load their nested data
         const relatedObjects = await Promise.all(
           relationResult.map(async (row: any) => {
             // The target table data is in a nested object named after the table
-            const relatedObject = row[targetTableName] || row;
+            const relatedObject = row;
 
             // Get the actual schema definition for the target content type
             let targetSchema: Record<string, any> = {};

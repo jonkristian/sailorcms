@@ -5,6 +5,57 @@ import { forwardRelations } from '$sailor/generated/relations';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { log } from 'sailorcms/core/utils/logger';
 import type { RelationStatus } from './relation-loader';
+import { definitionOf } from 'sailorcms/core/content/definitions';
+import { getContentSettings } from 'sailorcms/core/settings/i18n';
+
+/**
+ * How a relation's owners are read from its junction. A localized owner's
+ * edges hang off its translation, so the junction joins its `_locales` rows in
+ * `locale` (the default locale when unset), which also hold its title, status
+ * and sort.
+ */
+function ownerSource(
+  relation: { ownerType: string; ownerSlug: string; ownerKey: string },
+  junction: any,
+  locale?: string | null
+) {
+  const mainName = `${relation.ownerType}_${relation.ownerSlug}`;
+  const main = (schema as any)[mainName];
+  const localized =
+    relation.ownerType !== 'block' &&
+    definitionOf(relation.ownerType as 'collection' | 'global', relation.ownerSlug)?.localized ===
+      true;
+  const locales = localized ? (schema as any)[`${mainName}_locales`] : null;
+  if (!main) return null;
+  if (!locales) {
+    return {
+      main,
+      content: main,
+      locales: null,
+      fk: '',
+      joinOn: eq(main.id, junction[relation.ownerKey]),
+      scope: undefined
+    };
+  }
+  const fk = `${relation.ownerSlug}_id`;
+  const scope = locale || getContentSettings().defaultLocale || '';
+  return {
+    main,
+    content: locales,
+    locales,
+    fk,
+    joinOn: eq(locales.id, junction[relation.ownerKey]),
+    scope: eq(locales.locale, scope)
+  };
+}
+
+/** An owner row with its translation merged in, as other reads shape it. */
+function mergeOwner(main: any, translation: any, fk: string) {
+  if (!translation) return main;
+  const { id: localeId, [fk]: _mainId, ...content } = translation;
+  void _mainId;
+  return { ...main, ...content, id: main.id, _localeId: localeId };
+}
 
 function statusOnly(table: any, status: RelationStatus): SQL {
   if (status === 'all') return sql`1 = 1`;
@@ -86,21 +137,31 @@ export async function loadReverseRelations(
     }
 
     try {
-      // For a localized owner the junction's owner column holds the `_locales`
-      // row id, so this join would miss. Reverse views of localized owners are
-      // not supported yet; the forward direction is unaffected.
-      const query = db
-        .select()
-        .from(ownerTable)
-        .innerJoin(junction, eq(ownerTable.id, junction[relation.ownerKey]))
+      const source = ownerSource(relation, junction, item.locale);
+      if (!source) {
+        item[fieldName] = [];
+        continue;
+      }
+      const { main, content, locales, fk } = source;
+      let query: any = db
+        .select({ main, ...(locales ? { translation: locales } : {}) })
+        .from(junction)
+        .innerJoin(locales ?? main, source.joinOn);
+      if (locales) query = query.innerJoin(main, eq(main.id, locales[fk]));
+      query = query
         .where(
-          and(eq(junction.target_id, item.id), liveOnly(ownerTable), statusOnly(ownerTable, status))
+          and(
+            eq(junction.target_id, item.id),
+            liveOnly(main),
+            statusOnly(content, status),
+            source.scope
+          )
         )
-        .orderBy(asc(junction.inverse_sort), asc(ownerTable.sort));
+        .orderBy(asc(junction.inverse_sort), asc(content.sort ?? junction.inverse_sort));
 
       const cap = readLimit(spec);
       const rows = await (cap ? query.limit(cap) : query);
-      item[fieldName] = rows.map((row: any) => row[ownerTableName] ?? row);
+      item[fieldName] = rows.map((row: any) => mergeOwner(row.main, row.translation, fk));
     } catch (error) {
       log.error(`Failed to load reverse field '${fieldName}'`, {}, error as Error);
       item[fieldName] = [];
@@ -161,24 +222,33 @@ export async function loadReverseRelationsForOwners(
       // render 18 numbers, and it scales with the catalogue rather than the
       // list. Columns are picked defensively: not every owner table has all of
       // them.
-      const columns: Record<string, any> = { id: ownerTable.id };
+      const source = ownerSource(relation, junction, items[0]?.locale);
+      if (!source) {
+        for (const item of items) item[fieldName] = [];
+        continue;
+      }
+      const { main, content, locales, fk } = source;
+      const columns: Record<string, any> = { id: main.id };
       for (const name of ['title', 'slug', 'status', 'sort']) {
-        if (ownerTable[name] !== undefined) columns[name] = ownerTable[name];
+        if (content[name] !== undefined) columns[name] = content[name];
       }
       columns.__target = junction.target_id;
 
-      const rows = await db
+      let query: any = db
         .select(columns)
-        .from(ownerTable)
-        .innerJoin(junction, eq(ownerTable.id, junction[relation.ownerKey]))
+        .from(junction)
+        .innerJoin(locales ?? main, source.joinOn);
+      if (locales) query = query.innerJoin(main, eq(main.id, locales[fk]));
+      const rows = await query
         .where(
           and(
             inArray(junction.target_id, targetIds),
-            liveOnly(ownerTable),
-            statusOnly(ownerTable, status)
+            liveOnly(main),
+            statusOnly(content, status),
+            source.scope
           )
         )
-        .orderBy(asc(junction.inverse_sort), asc(ownerTable.sort));
+        .orderBy(asc(junction.inverse_sort), asc(content.sort ?? junction.inverse_sort));
 
       const byTarget = new Map<string, any[]>();
       for (const row of rows as any[]) {

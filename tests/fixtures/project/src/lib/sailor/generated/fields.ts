@@ -194,6 +194,14 @@ export const fieldConfigurations = {
             "targetGlobal": "topics"
           }
         },
+        "guides": {
+          "type": "reverse",
+          "label": "Guides",
+          "reverse": {
+            "fromCollection": "guides",
+            "field": "related"
+          }
+        },
         "linkGroups": {
           "type": "array",
           "label": "Link groups",

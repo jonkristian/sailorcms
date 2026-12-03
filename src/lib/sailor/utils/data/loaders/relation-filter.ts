@@ -1,5 +1,7 @@
 import { db } from 'sailorcms/core/db/index.server';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
+import { liveOnly } from 'sailorcms/core/db/soft-delete';
+import { definitionOf } from 'sailorcms/core/content/definitions';
 import * as schema from '$sailor/generated/schema';
 import { childTableName } from 'sailorcms/core/utils/string';
 import { getCollectionType, getGlobalType, getBlockType } from 'sailorcms/core/utils/db.server';
@@ -123,6 +125,10 @@ export async function buildRelationshipSubquery(options: RelationFilterOptions):
   return (await resolveRelationFilter(options)).ownerIds;
 }
 
+function isLocalizedTarget(kind: 'global' | 'collection', slug: string): boolean {
+  return definitionOf(kind, slug)?.localized === true;
+}
+
 /**
  * As above, but keeps what the match came through.
  *
@@ -192,12 +198,13 @@ export async function resolveRelationFilter(
     values = await resolveDescendants(values[0], targetSlug, targetKind);
   }
 
-  let junctionTableName = childTableName(`junction_${ownerSlug}`, relationField);
+  let junctionTableName =
+    relation.through || childTableName(`junction_${ownerSlug}`, relationField);
   let junctionTable = schema[junctionTableName as keyof typeof schema];
 
   // Field names that are already snake_case round-trip unchanged; this covers
   // the ones that don't.
-  if (!junctionTable) {
+  if (!junctionTable && !relation.through) {
     junctionTableName = `junction_${ownerSlug}_${relationField}`;
     junctionTable = schema[junctionTableName as keyof typeof schema];
   }
@@ -233,14 +240,29 @@ export async function resolveRelationFilter(
     return empty;
   }
 
+  // Live targets with one of these slugs, in any language when localized
+  const localesTable = (schema as any)[`${targetTableName}_locales`];
+  const localized = isLocalizedTarget(targetKind, targetSlug) && localesTable;
+  const matched: Array<{ id: string }> = localized
+    ? await db
+        .select({ id: localesTable[`${targetSlug}_id`] })
+        .from(localesTable)
+        .innerJoin(targetTable, eq((targetTable as any).id, localesTable[`${targetSlug}_id`]))
+        .where(and(inArray(localesTable.slug, values), liveOnly(targetTable)))
+    : await db
+        .select({ id: (targetTable as any).id })
+        .from(targetTable)
+        .where(and(inArray((targetTable as any).slug, values), liveOnly(targetTable)));
+  const matchedIds = [...new Set(matched.map((row) => row.id))];
+  if (matchedIds.length === 0) return empty;
+
   const rows = await db
     .select({
       ownerId: (junctionTable as any)[ownerKey],
       targetId: (junctionTable as any).target_id
     })
     .from(junctionTable)
-    .innerJoin(targetTable, eq((junctionTable as any).target_id, (targetTable as any).id))
-    .where(inArray((targetTable as any).slug, values));
+    .where(inArray((junctionTable as any).target_id, matchedIds));
 
   const typedRows = rows as Array<{ ownerId: string; targetId: string }>;
   return {

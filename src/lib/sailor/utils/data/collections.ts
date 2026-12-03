@@ -1220,30 +1220,21 @@ async function generateItemUrlAndBreadcrumbs(
       };
     }
 
-    // Get the table for this collection
-    const table = schema[`collection_${collectionSlug}` as keyof typeof schema];
-    if (!table) {
-      return {
-        url: `/${item.slug}`,
-        breadcrumbs: includeBreadcrumbs ? [] : undefined
-      };
-    }
-
-    // Get parent item
-    const parentResult = await db
-      .select()
-      .from(table)
-      .where(eq((table as any).id, item.parent_id))
-      .limit(1);
-
-    if (parentResult.length === 0) {
+    // The live parent, in the item's language (falling back like the item did)
+    const resolvedParent = await resolveItem(
+      'collection',
+      collectionSlug,
+      { id: String(item.parent_id) },
+      { locale: (item as any).locale, missing: 'fallback', status: 'all' }
+    );
+    if (!resolvedParent) {
       return {
         url: `${basePath}${item.slug}`,
         breadcrumbs: includeBreadcrumbs ? [] : undefined
       };
     }
 
-    const parent = parentResult[0] as CollectionItem;
+    const parent = resolvedParent.row as unknown as CollectionItem;
 
     // Recursively get parent data
     const parentData = await generateItemUrlAndBreadcrumbs(

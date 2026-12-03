@@ -78,13 +78,13 @@ async function readItems(
 
   const where: (SQL | undefined)[] = [t.deleted_at ? isNull(t.deleted_at) : undefined];
   if (opts.userId) where.push(sql`${modifierId} = ${opts.userId}`);
-  if (opts.status) where.push(t.status ? eq(t.status, opts.status) : sql`0`);
+  if (opts.status) where.push(j.isLocalized || t.status ? eq(j.status, opts.status) : sql`0`);
 
   let q = db
     .select({
       id: t.id,
       title: j.title,
-      status: t.status ?? sql<string | null>`NULL`,
+      status: j.status,
       created_at: t.created_at,
       updated_at: j.updated_at,
       user_id: modifierId,
@@ -128,17 +128,18 @@ type ItemCounts = { total: number; drafts: number; untranslated: number };
  * aren't in every language yet when it's translated.
  */
 async function countItems(slug: string): Promise<ItemCounts> {
-  const t = (schema as any)[`collection_${slug}`];
+  const j = entityLabelJoin('collection', slug);
+  const t = j.table;
   if (!t) return { total: 0, drafts: 0, untranslated: 0 };
-  const [row] = await db
+  let q = db
     .select({
       total: count(),
-      drafts: t.status
-        ? sql<number>`SUM(CASE WHEN ${t.status} = 'draft' THEN 1 ELSE 0 END)`
-        : sql<number>`0`
+      drafts: sql<number>`SUM(CASE WHEN ${j.status} = 'draft' THEN 1 ELSE 0 END)`
     })
     .from(t)
-    .where(t.deleted_at ? isNull(t.deleted_at) : undefined);
+    .$dynamic();
+  if (j.localesTable && j.joinCondition) q = q.leftJoin(j.localesTable, j.joinCondition);
+  const [row] = await q.where(t.deleted_at ? isNull(t.deleted_at) : undefined);
   let untranslated = 0;
   if (
     (schema as any)[`collection_${slug}_locales`] &&

@@ -23,6 +23,11 @@ export const collectionDefinitions = {
         label: 'Section',
         relation: { type: 'one-to-many', targetGlobal: 'topics' }
       },
+      guides: {
+        type: 'reverse',
+        label: 'Guides',
+        reverse: { fromCollection: 'guides', field: 'related' }
+      },
       linkGroups: {
         type: 'array',
         label: 'Link groups',
