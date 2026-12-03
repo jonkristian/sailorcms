@@ -13,7 +13,8 @@
     field: Record<string, any>;
     value: any;
     fieldKey: string;
-    variant?: 'default' | 'sidebar';
+    /** `value` is the value alone, for a form that already shows the label. */
+    variant?: 'default' | 'sidebar' | 'value';
   } = $props();
 
   const label = $derived(field.label || fieldKey.charAt(0).toUpperCase() + fieldKey.slice(1));
@@ -91,13 +92,15 @@
   {:else if field.type === 'relation'}
     {Array.isArray(value) ? value.join(', ') : value}
   {:else if field.type === 'array'}
-    {value.length} item{value.length === 1 ? '' : 's'}
+    {m.field_items_count({ count: value.length })}
   {:else}
     <span class="break-words">{value}</span>
   {/if}
 {/snippet}
 
-{#if variant === 'sidebar'}
+{#if variant === 'value'}
+  <div class="text-sm break-words">{@render valueContent()}</div>
+{:else if variant === 'sidebar'}
   <div class="space-y-1 py-1">
     <div class="text-muted-foreground text-xs font-medium">{label}</div>
     <div class="text-sm break-words">{@render valueContent()}</div>

@@ -45,8 +45,6 @@
   import ReverseRelationField from './ReverseRelationField.svelte';
   import FileField from './FileField.svelte';
   import TagsInput from './TagsInput.svelte';
-  import { formatDetailedDate } from 'sailorcms/core/utils/date';
-  import { getUserLocale } from 'sailorcms/core/ui/user-locale';
 
   // The label names the control: simple fields take `inputId` on their input,
   // composite ones (arrays, files, rich text, relation lists) are a group
@@ -165,135 +163,7 @@
     {/if}
 
     {#if showingValue}
-      <!-- Read-only display mode -->
-      <div class="space-y-1 text-sm">
-        {#if field.type === 'boolean'}
-          <div class="bg-input-bg inline-flex items-center gap-2 rounded-lg px-3 py-2">
-            <span class="h-3 w-3 rounded-full {value ? 'bg-green-500' : 'bg-muted-foreground/40'}"
-            ></span>
-            <span class="font-medium">{value ? m.common_yes() : m.common_no()}</span>
-          </div>
-        {:else if field.type === 'select'}
-          <div class="bg-input-bg rounded-lg px-3 py-2 font-medium">
-            {field.options?.find((opt: any) => opt.value === value)?.label || value || '-'}
-          </div>
-        {:else if field.type === 'tags'}
-          {#if Array.isArray(value) && value.length > 0}
-            <div class="bg-input-bg rounded-lg px-3 py-2">
-              <div class="flex flex-wrap gap-1">
-                {#each value as tag, i (tag.id ?? tag.name ?? i)}
-                  <span
-                    class="bg-background text-foreground rounded-full border px-2 py-1 text-xs shadow-sm"
-                    >{tag.name || tag}</span
-                  >
-                {/each}
-              </div>
-            </div>
-          {:else}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 italic">
-              {m.field_no_tags()}
-            </div>
-          {/if}
-        {:else if field.type === 'email'}
-          {#if value}
-            <div class="bg-input-bg rounded-lg px-3 py-2">
-              <a
-                href="mailto:{value}"
-                class="text-foreground hover:text-primary font-medium underline-offset-4 transition-colors hover:underline"
-                >{value}</a
-              >
-            </div>
-          {:else}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 italic">
-              {m.field_no_email()}
-            </div>
-          {/if}
-        {:else if field.type === 'link'}
-          {#if value}
-            <div class="bg-input-bg rounded-lg px-3 py-2">
-              {#if value.includes('@')}
-                <a
-                  href="mailto:{value}"
-                  class="text-foreground hover:text-primary font-medium underline-offset-4 transition-colors hover:underline"
-                  >{value}</a
-                >
-              {:else if value.startsWith('tel:') || value.match(/^[\+]?[1-9][\d]{0,15}$/)}
-                <a
-                  href="tel:{value.replace('tel:', '')}"
-                  class="text-foreground hover:text-primary font-medium underline-offset-4 transition-colors hover:underline"
-                  >{value}</a
-                >
-              {:else if value.startsWith('http') || value.startsWith('www.')}
-                <a
-                  href={value.startsWith('http') ? value : `https://${value}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="text-foreground hover:text-primary font-medium underline-offset-4 transition-colors hover:underline"
-                  >{value}</a
-                >
-              {:else}
-                <span class="font-medium">{value}</span>
-              {/if}
-            </div>
-          {:else}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 italic">
-              {m.field_no_link()}
-            </div>
-          {/if}
-        {:else if field.type === 'relation'}
-          {#if Array.isArray(value) && value.length > 0}
-            <div class="bg-input-bg space-y-1 rounded-lg px-3 py-2">
-              {#each value as item, i (i)}
-                <div class="bg-background rounded border px-2 py-1 text-sm">{item}</div>
-              {/each}
-            </div>
-          {:else if value}
-            <div class="bg-input-bg rounded-lg px-3 py-2">
-              <div class="bg-background rounded border px-2 py-1 text-sm">{value}</div>
-            </div>
-          {:else}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 italic">
-              {m.field_no_selection()}
-            </div>
-          {/if}
-        {:else if field.type === 'file'}
-          {#if Array.isArray(value) && value.length > 0}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 font-medium">
-              {m.field_files_selected_count({ count: value.length })}
-            </div>
-          {:else if value}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 font-medium">
-              {m.field_one_file_selected()}
-            </div>
-          {:else}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 italic">
-              {m.field_no_files()}
-            </div>
-          {/if}
-        {:else if field.type === 'array'}
-          {#if Array.isArray(value) && value.length > 0}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 font-medium">
-              {m.field_items_count({ count: value.length })}
-            </div>
-          {:else}
-            <div class="text-muted-foreground bg-input-bg rounded-lg px-3 py-2 italic">
-              {m.field_no_items()}
-            </div>
-          {/if}
-        {:else if field.type === 'textarea' || field.type === 'wysiwyg' || field.type === 'text'}
-          <div
-            class="bg-input-bg min-h-[80px] rounded-lg px-3 py-3 text-sm leading-relaxed whitespace-pre-wrap"
-          >
-            {value || '-'}
-          </div>
-        {:else if field.type === 'date'}
-          <div class="bg-input-bg rounded-lg px-3 py-2 font-medium">
-            {value ? formatDetailedDate(value, getUserLocale()) : '-'}
-          </div>
-        {:else}
-          <div class="bg-input-bg rounded-lg px-3 py-2 font-medium">{value || '-'}</div>
-        {/if}
-      </div>
+      <ReadField {field} {value} {fieldKey} variant="value" />
     {:else if field.type === 'string' || field.type === 'text' || field.type === 'textarea' || field.type === 'wysiwyg' || field.type === 'email' || field.type === 'link'}
       {#if isSlugField}
         <InputGroup.Root>
