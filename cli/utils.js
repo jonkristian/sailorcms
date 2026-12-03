@@ -263,6 +263,16 @@ async function mirrorSailorIntoConsumer({ targetDir, mode, force = false }) {
   return { manual: [] };
 }
 
+/**
+ * The folder Sailor uses inside an S3/R2 bucket, from `S3_PREFIX`: '' for the
+ * bucket root, or e.g. 'sailor/'. Mirrors `s3KeyPrefix` in the app, so backups
+ * sit beside the site's uploads in a shared bucket.
+ */
+export function s3KeyPrefix() {
+  const folder = (process.env.S3_PREFIX ?? '').trim().replace(/^\/+|\/+$/g, '');
+  return folder ? `${folder}/` : '';
+}
+
 export async function setupSailorFiles(targetDir, force = false) {
   return await mirrorSailorIntoConsumer({ targetDir, mode: 'init', force });
 }

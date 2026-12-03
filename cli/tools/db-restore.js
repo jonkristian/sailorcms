@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createReadStream, createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
+import { s3KeyPrefix } from '../utils.js';
 import { createGunzip } from 'zlib';
 
 export function registerDbRestore(program) {
@@ -193,7 +194,7 @@ async function selectS3Backup(options, bucket) {
 
     const listCommand = new ListObjectsV2Command({
       Bucket: bucket,
-      Prefix: `backup/${siteName}-`
+      Prefix: `${s3KeyPrefix()}backup/${siteName}-`
     });
 
     const response = await client.send(listCommand);

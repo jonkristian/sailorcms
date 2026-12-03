@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir, readdir, unlink } from 'fs/promises';
 import { existsSync } from 'fs';
 import { join, basename, extname } from 'path';
 import { createHash } from 'crypto';
-import { createS3Client } from './s3-client.server';
+import { createS3Client, s3KeyPrefix } from './s3-client.server';
 import { getSettings } from 'sailorcms/core/settings/index';
 import { StorageProviderFactory, type StorageProvider } from './storage-provider.server';
 import { S3StorageService } from './storage-s3.server';
@@ -158,7 +158,7 @@ export class ImageProcessor {
 
   // Generate cache path for storage provider
   private static generateCachePath(cacheKey: string, format: string = 'webp'): string {
-    return `cache/${cacheKey}.${format}`;
+    return `${s3KeyPrefix()}cache/${cacheKey}.${format}`;
   }
 
   // Get filesystem cache path (for local storage)
@@ -747,7 +747,7 @@ export class ImageProcessor {
       const list = await s3.send(
         new ListObjectsV2Command({
           Bucket: s3Config.bucket,
-          Prefix: 'cache/',
+          Prefix: `${s3KeyPrefix()}cache/`,
           ContinuationToken: continuationToken
         })
       );
@@ -858,7 +858,7 @@ export class ImageProcessor {
       const list = await s3.send(
         new ListObjectsV2Command({
           Bucket: s3Config.bucket,
-          Prefix: 'cache/',
+          Prefix: `${s3KeyPrefix()}cache/`,
           ContinuationToken: continuationToken
         })
       );
@@ -1044,7 +1044,7 @@ export class ImageProcessor {
       const list = await s3.send(
         new ListObjectsV2Command({
           Bucket: s3Config.bucket,
-          Prefix: 'cache/',
+          Prefix: `${s3KeyPrefix()}cache/`,
           ContinuationToken: continuationToken
         })
       );

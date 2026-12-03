@@ -127,7 +127,18 @@ S3_ACCESS_KEY_ID=your-access-key
 S3_SECRET_ACCESS_KEY=your-secret-key
 S3_ENDPOINT=https://s3.amazonaws.com
 S3_PUBLIC_URL=https://your-bucket.s3.amazonaws.com
+S3_PREFIX=sailor  # Optional: keep everything in this folder of the bucket
 ```
+
+`S3_PREFIX` lets Sailor share a bucket you already use. Uploads, image variants
+(`cache/`) and database backups (`backup/`) all go under that folder, and the storage
+overview, file import and image cache purge only look inside it, so the rest of the
+bucket is never listed or deleted. Leave it unset to use the bucket root.
+
+Set it before uploading anything. Files uploaded earlier stay where they are and keep
+working, since each file's stored URL points at its object, but they sit outside the
+folder, so the overview and purge no longer see them. Changing the prefix later has
+the same effect.
 
 ## File Upload Settings
 

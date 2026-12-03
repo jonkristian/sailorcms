@@ -54,3 +54,14 @@ export async function createS3Client(config: S3ClientOptions, credentials: S3Cre
     }
   });
 }
+
+/**
+ * The folder Sailor keeps everything in within the bucket, from `S3_PREFIX`:
+ * '' for the bucket root, or e.g. 'sailor/'. Every key Sailor writes, lists or
+ * purges (uploads, image variants, backups) starts with it, so a shared bucket's
+ * other contents are never seen or touched.
+ */
+export function s3KeyPrefix(): string {
+  const folder = (process.env.S3_PREFIX ?? '').trim().replace(/^\/+|\/+$/g, '');
+  return folder ? `${folder}/` : '';
+}

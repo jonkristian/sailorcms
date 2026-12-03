@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createReadStream, createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
+import { s3KeyPrefix } from '../utils.js';
 import { createGzip } from 'zlib';
 
 export function registerDbBackup(program) {
@@ -57,7 +58,9 @@ export function registerDbBackup(program) {
           const bucket = validationResult.bucket;
           console.log(`Would create backup: ${siteName}-${timestamp}.sqlite.gz`);
           if (bucket) {
-            console.log(`Would upload to: ${bucket}/backup/${siteName}-${timestamp}.sqlite.gz`);
+            console.log(
+              `Would upload to: ${bucket}/${s3KeyPrefix()}backup/${siteName}-${timestamp}.sqlite.gz`
+            );
           } else {
             console.log(
               `Would save locally to: ${options.tempDir}/${siteName}-${timestamp}.sqlite.gz`
@@ -99,7 +102,9 @@ export function registerDbBackup(program) {
 
           console.log('✅ Backup completed successfully!');
           console.log(`Backup size: ${backupInfo.size}`);
-          console.log(`☁️ Uploaded to: ${bucket}/backup/${siteName}-${timestamp}.sqlite.gz`);
+          console.log(
+            `☁️ Uploaded to: ${bucket}/${s3KeyPrefix()}backup/${siteName}-${timestamp}.sqlite.gz`
+          );
         } else {
           // No S3 configured, save locally to ./backup/
           const localBackupPath = await saveLocalBackup(
@@ -386,7 +391,7 @@ async function uploadToS3(backupPath, options, siteName, timestamp, bucket) {
 
     const command = new PutObjectCommand({
       Bucket: bucket,
-      Key: `backup/${fileName}`,
+      Key: `${s3KeyPrefix()}backup/${fileName}`,
       Body: fileContent,
       ContentType: 'application/gzip',
       Metadata: {
@@ -397,7 +402,7 @@ async function uploadToS3(backupPath, options, siteName, timestamp, bucket) {
     });
 
     await client.send(command);
-    console.log(`✅ Uploaded to S3: ${bucket}/backup/${fileName}`);
+    console.log(`✅ Uploaded to S3: ${bucket}/${s3KeyPrefix()}backup/${fileName}`);
   } catch (error) {
     if (error.code === 'MODULE_NOT_FOUND') {
       throw new Error('AWS SDK not available. Run: npm install @aws-sdk/client-s3');
@@ -436,7 +441,7 @@ async function cleanupOldBackups(options, siteName, bucket) {
     // List backups for this site
     const listCommand = new ListObjectsV2Command({
       Bucket: bucket,
-      Prefix: `backup/${siteName}-`
+      Prefix: `${s3KeyPrefix()}backup/${siteName}-`
     });
 
     const response = await client.send(listCommand);

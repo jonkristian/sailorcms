@@ -75,6 +75,7 @@ S3_ACCESS_KEY_ID=your-access-key
 S3_SECRET_ACCESS_KEY=your-secret-key
 S3_ENDPOINT=https://your-r2-endpoint.com
 S3_PUBLIC_URL=https://your-public-url.com
+S3_PREFIX=sailor  # Optional: a folder in the bucket for everything Sailor stores
 
 # Optional: File Upload Configuration
 UPLOAD_FOLDER_STRUCTURE=flat

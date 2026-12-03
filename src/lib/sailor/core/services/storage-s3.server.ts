@@ -6,7 +6,7 @@ import {
   ListObjectsV2Command
 } from '@aws-sdk/client-s3';
 import type { S3Client } from '@aws-sdk/client-s3';
-import { createS3Client } from './s3-client.server';
+import { createS3Client, s3KeyPrefix } from './s3-client.server';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { generateFileName } from 'sailorcms/core/files/file.server';
 import { getSettings } from 'sailorcms/core/settings/index';
@@ -197,7 +197,7 @@ export class S3StorageService {
         break;
     }
 
-    return key;
+    return s3KeyPrefix() + key;
   }
 
   // List top-level "folders" (key prefixes) in the bucket with a one-page stat sweep per
@@ -219,10 +219,13 @@ export class S3StorageService {
       '.git/'
     ];
 
+    // Folders inside Sailor's own (S3_PREFIX), named relative to it
+    const root = s3KeyPrefix();
     try {
       const response = await s3Client.send(
         new ListObjectsV2Command({
           Bucket: s3Config.bucket,
+          Prefix: root || undefined,
           Delimiter: '/'
         })
       );
@@ -236,8 +239,10 @@ export class S3StorageService {
       // beyond 1000 keys is sacrificed for predictable page load time.
       const summaries = await Promise.all(
         prefixes.map(async (prefix) => {
-          const name = prefix.replace(/\/$/, '');
-          const excluded = excludePaths.some((ex) => prefix.startsWith(ex)) || name.startsWith('.');
+          const relative = prefix.slice(root.length);
+          const name = relative.replace(/\/$/, '');
+          const excluded =
+            excludePaths.some((ex) => relative.startsWith(ex)) || name.startsWith('.');
 
           try {
             const objs = await s3Client.send(
@@ -269,9 +274,11 @@ export class S3StorageService {
     const s3Config = await this.getS3Config();
     const settings = await getSettings();
 
+    const root = s3KeyPrefix();
     try {
       const listCommand = new ListObjectsV2Command({
         Bucket: s3Config.bucket,
+        Prefix: root || undefined,
         MaxKeys: 1000 // Limit for initial implementation
       });
 
@@ -288,8 +295,8 @@ export class S3StorageService {
 
       return (response.Contents || [])
         .filter((obj) => {
-          const key = obj.Key || '';
-          // Skip any configured exclude paths and hidden files/folders
+          // Exclude paths are relative to Sailor's folder; skip them and hidden files
+          const key = (obj.Key || '').slice(root.length);
           return !excludePaths.some((exclude) => key.startsWith(exclude)) && !key.startsWith('.');
         })
         .map((obj) => ({
