@@ -205,7 +205,7 @@
         <div
           class={editing
             ? 'flex flex-col gap-6'
-            : 'border-input divide-border/40 divide-y rounded-lg border px-6'}
+            : 'bg-card ring-border divide-border divide-y rounded-xl px-6 ring-1'}
         >
           {@render fieldList(columnFields, 'main')}
         </div>
