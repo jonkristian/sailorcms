@@ -4,14 +4,17 @@
   import { m } from '$sailor/i18n';
   import { keyLabel } from 'sailorcms/core/ui/keys';
   import type { BlockFocus } from './block-focus.svelte';
-  import type { RouteStop } from './blocks';
+  import { DETAILS_ID, type RouteStop } from './blocks';
+  import DropMarker from '../dnd/DropMarker.svelte';
   import type { Snippet } from 'svelte';
 
   /**
    * The page's blocks as stops on a route. Clicking a stop, or a group's label, narrows
    * the editor to just that, and clicking it again shows every block; Ctrl or Cmd adds
    * to what shows, Shift adds a range. A plus on the line adds a block after a stop, or
-   * after a group.
+   * after a group. With `onMove`, blocks can be dragged along the route: onto a block's
+   * upper or lower half, a group's label (first in the group), or the space around a
+   * group's box.
    */
   let {
     stops,
@@ -19,6 +22,7 @@
     active = null,
     onOpen,
     onInsert,
+    onMove,
     tools
   }: {
     stops: RouteStop[];
@@ -27,6 +31,8 @@
     onOpen: (id: string) => void;
     /** Add a block after the stop at this index; `outside` puts it after the stop's group. */
     onInsert: (index: number, outside?: boolean) => void;
+    /** Move a block before or after a stop or group, or first into a group. */
+    onMove?: (id: string, target: string, where: 'before' | 'after' | 'into') => void;
     /** Controls beside the route's title, e.g. removing the focused blocks. */
     tools?: Snippet;
   } = $props();
@@ -53,8 +59,55 @@
   let slot = $state<{ index: number; outside: boolean; y: number; label: string } | null>(null);
   let pointing = $state(false);
 
+  // Dragging a block along the route
+  type Where = 'before' | 'after' | 'into';
+  let dragging = $state<string | null>(null);
+  let over = $state<{ id: string; where: Where } | null>(null);
+
+  function startDrag(e: DragEvent, id: string) {
+    if (!onMove || !e.dataTransfer) return;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', id);
+    dragging = id;
+    pointing = false;
+  }
+
+  function endDrag() {
+    dragging = null;
+    over = null;
+  }
+
+  /** Over a target: `into` as given, else the half of it the pointer is in. */
+  function dragOver(e: DragEvent, id: string, into = false) {
+    if (!dragging || dragging === id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const where: Where = into
+      ? 'into'
+      : id === DETAILS_ID || e.clientY > box.top + box.height / 2
+        ? 'after'
+        : 'before';
+    if (over?.id !== id || over.where !== where) over = { id, where };
+  }
+
+  /** In a gap between stops: keep the place last shown, so dropping there still lands. */
+  function holdOver(e: DragEvent) {
+    if (!dragging) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  function drop(e: DragEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (dragging && over) onMove?.(dragging, over.id, over.where);
+    endDrag();
+  }
+
   function trackSlot(e: PointerEvent) {
-    if (!routeEl) return;
+    if (!routeEl || dragging) return;
     const top = routeEl.getBoundingClientRect().top;
     const y = e.clientY - top;
     const numbers = [...routeEl.querySelectorAll<HTMLElement>('[data-number]')];
@@ -127,11 +180,20 @@
   {@const on = focus.has(stop.id)}
   {@const current = !focus.active && active === stop.id}
   {@const dim = focus.active && !on}
+  {@const movable = !!onMove && stop.id !== DETAILS_ID}
   <li
-    class="relative flex items-start gap-2"
+    class={['relative flex items-start gap-2', dragging === stop.id && 'opacity-40']}
     data-slot={stop.index}
     data-label={m.editor_route_insert({ name: stop.name })}
+    draggable={movable ? 'true' : undefined}
+    ondragstart={movable ? (e) => startDrag(e, stop.id) : undefined}
+    ondragend={endDrag}
+    ondragover={(e) => dragOver(e, stop.id)}
+    ondrop={drop}
   >
+    {#if over?.id === stop.id}
+      <DropMarker class={over.where === 'before' ? '-top-3' : '-bottom-3'} />
+    {/if}
     <span
       aria-hidden="true"
       data-number
@@ -150,6 +212,7 @@
       <button
         type="button"
         onclick={(e) => pick([stop.id], e)}
+        draggable={movable ? 'true' : undefined}
         aria-pressed={on}
         aria-current={current ? 'step' : undefined}
         title={m.editor_route_focus_toggle({ add })}
@@ -199,6 +262,11 @@
     class="border-border relative ml-2.5 flex flex-col gap-6 border-l border-dashed pb-6 pl-5"
     onpointermove={trackSlot}
     onpointerleave={() => (pointing = false)}
+    ondragover={holdOver}
+    ondrop={drop}
+    ondragleave={(e) => {
+      if (!routeEl?.contains(e.relatedTarget as Node | null)) over = null;
+    }}
   >
     {#each segments as segment (segment.group ?? segment.stops[0].id)}
       {#if segment.group}
@@ -210,11 +278,19 @@
           data-slot={last.index}
           data-outside=""
           data-label={m.editor_route_insert_group()}
+          ondragover={(e) => dragOver(e, segment.group!)}
+          ondrop={drop}
         >
+          {#if over?.id === segment.group && over.where !== 'into'}
+            <DropMarker class={over.where === 'before' ? '-top-3' : '-bottom-3'} />
+          {/if}
           <div
             data-group-box
-            class="bg-muted/60 -ml-2 flex flex-col gap-6 rounded-lg pt-1.5 pr-1.5 pb-6 pl-2"
+            class="bg-muted/60 relative -ml-2 flex flex-col gap-6 rounded-lg pt-1.5 pr-1.5 pb-6 pl-2"
           >
+            {#if over?.id === segment.group && over.where === 'into'}
+              <DropMarker inside />
+            {/if}
             <button
               type="button"
               class={[
@@ -224,6 +300,8 @@
               aria-pressed={all}
               title={m.editor_route_focus_group()}
               onclick={(e) => pick(ids, e)}
+              ondragover={(e) => dragOver(e, segment.group!, true)}
+              ondrop={drop}
             >
               {m.block_group_label()}
               <CountPill
@@ -232,7 +310,7 @@
                 class="bg-background ml-1"
               />
             </button>
-            <ol class="flex flex-col gap-6">
+            <ol class="flex flex-col gap-6" ondragover={holdOver} ondrop={drop}>
               {#each segment.stops as stop (stop.id)}
                 {@render stopItem(stop)}
               {/each}

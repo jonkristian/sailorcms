@@ -689,6 +689,44 @@
     revealBlock(id);
   }
 
+  /**
+   * Move a block next to another stop on the page route: before or after a
+   * block (joining its group, if any), first into a group, or before or after
+   * a whole group. Dropping after the details card puts it first.
+   */
+  function placeBlock(id: string, targetId: string, where: 'before' | 'after' | 'into') {
+    const moving = dragDropData.find((item) => item.id === id);
+    if (!moving || moving.kind !== 'block' || id === targetId) return;
+    const items = dragDropData.filter((item) => item.id !== id);
+    let at: number;
+    let parent: string | null = null;
+
+    if (targetId === DETAILS_ID) {
+      at = 0;
+    } else {
+      const target = items.find((item) => item.id === targetId);
+      if (!target) return;
+      at = items.indexOf(target);
+      if (target.kind === 'group') {
+        if (where === 'into') {
+          parent = target.id;
+          at += 1;
+        } else if (where === 'after') {
+          // Past the group's own blocks
+          while (items[at + 1]?.parent_id === target.id) at++;
+          at += 1;
+        }
+      } else {
+        parent = target.parent_id ?? null;
+        if (where === 'after') at += 1;
+      }
+    }
+
+    items.splice(at, 0, { ...moving, parent_id: parent });
+    handleDragDropDataChange(items);
+    revealBlock(id);
+  }
+
   // A copy lands right below the original, in the same container
   function duplicateBlock(id: string) {
     const at = dragDropData.findIndex((item) => item.id === id);
@@ -997,6 +1035,7 @@
               active={activeBlock}
               onOpen={openBlock}
               onInsert={(index, outside) => openPicker(index - offset, outside)}
+              onMove={placeBlock}
               tools={blockTools}
             />
           {/if}
