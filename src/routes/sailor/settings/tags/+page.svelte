@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -7,7 +8,6 @@
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
-  import FilterBar from 'sailorcms/components/sailor/table/FilterBar.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
   import { deleteTag } from 'sailorcms/remote/tags.remote.js';
@@ -72,7 +72,12 @@
     title={m.settings_taggables_all_heading()}
     meta={m.settings_taggables_stats({ inUse: data.stats.inUse, unused: data.stats.unused })}
   >
-    <FilterBar config={{ search: true }} {tableFilters} />
+    <SearchField
+      bind:value={tableFilters.searchQuery}
+      oninput={tableFilters.handleSearchInput}
+      placeholder={m.filter_placeholder()}
+      class="w-full sm:w-72"
+    />
 
     <DataTable items={data.tags} {columns} footer={data.pagination ? pagination : undefined}>
       {#snippet cellRenderer(item: Tag, column: { key: string })}

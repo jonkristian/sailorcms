@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import Pencil from '@lucide/svelte/icons/pencil';
@@ -7,7 +8,6 @@
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import BulkActionsBar from 'sailorcms/components/sailor/table/BulkActionsBar.svelte';
-  import FilterBar from 'sailorcms/components/sailor/table/FilterBar.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import UserAvatar from 'sailorcms/components/sailor/UserAvatar.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
@@ -80,7 +80,12 @@
     ]}
   >
     {#snippet filters()}
-      <FilterBar config={{ search: true }} {tableFilters} />
+      <SearchField
+        bind:value={tableFilters.searchQuery}
+        oninput={tableFilters.handleSearchInput}
+        placeholder={m.filter_placeholder()}
+        class="w-full sm:w-72"
+      />
     {/snippet}
   </BulkActionsBar>
 

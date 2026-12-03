@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
@@ -15,7 +16,6 @@
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import BulkActionsBar from 'sailorcms/components/sailor/table/BulkActionsBar.svelte';
-  import FilterBar from 'sailorcms/components/sailor/table/FilterBar.svelte';
   import RelationFilter from 'sailorcms/components/sailor/table/RelationFilter.svelte';
   import { m } from '$sailor/i18n';
   import { generateUUID } from 'sailorcms/core/utils/common';
@@ -486,7 +486,12 @@
         ]}
       >
         {#snippet filters()}
-          <FilterBar config={{ search: true }} {tableFilters} />
+          <SearchField
+            bind:value={tableFilters.searchQuery}
+            oninput={tableFilters.handleSearchInput}
+            placeholder={m.filter_placeholder()}
+            class="w-full sm:w-72"
+          />
 
           <!-- Filter by a many-to-many relation, e.g. products in a category. -->
           <RelationFilter

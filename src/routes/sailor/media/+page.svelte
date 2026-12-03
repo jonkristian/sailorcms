@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { confirm } from 'sailorcms/core/ui/confirm.svelte';
@@ -8,7 +9,6 @@
   import { page } from '$app/state';
   import Upload from '@lucide/svelte/icons/upload';
   import UploadCloud from '@lucide/svelte/icons/cloud-upload';
-  import Search from '@lucide/svelte/icons/search';
   import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Table2 from '@lucide/svelte/icons/table-2';
   import TagIcon from '@lucide/svelte/icons/tag';
@@ -288,19 +288,12 @@
         ]}
       >
         {#snippet filters()}
-          <label
-            class="border-input bg-background flex h-9 w-full items-center gap-2 rounded-md border px-2.5 sm:w-72"
-          >
-            <Search class="text-muted-foreground size-4 shrink-0" />
-            <span class="sr-only">{m.media_search()}</span>
-            <input
-              type="search"
-              bind:value={search}
-              oninput={onSearch}
-              placeholder={m.media_search()}
-              class="min-w-0 flex-1 bg-transparent text-sm outline-none"
-            />
-          </label>
+          <SearchField
+            bind:value={search}
+            oninput={onSearch}
+            placeholder={m.media_search()}
+            class="w-full sm:w-72"
+          />
           <div class="ml-auto flex items-center gap-2">
             <span class="text-muted-foreground text-sm">{m.collections_sort_label()}</span>
             <Select.Root

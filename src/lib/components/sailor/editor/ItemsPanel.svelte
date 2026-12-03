@@ -1,9 +1,9 @@
 <script lang="ts">
+  import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import X from '@lucide/svelte/icons/x';
-  import Search from '@lucide/svelte/icons/search';
   import { m } from '$sailor/i18n';
   import { formatRelativeTime } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
@@ -93,16 +93,11 @@
     <h2 class="flex-1 text-sm font-semibold">{name}</h2>
     <IconAction icon={X} label={m.common_close()} onclick={onClose} />
   </div>
-  <label class="border-input bg-background flex h-9 items-center gap-2 rounded-md border px-2.5">
-    <Search class="text-muted-foreground size-4 shrink-0" />
-    <input
-      type="search"
-      bind:value={itemList.search}
-      oninput={onSearch}
-      placeholder={m.editor_items_search({ name: name.toLowerCase() })}
-      class="min-w-0 flex-1 bg-transparent text-sm outline-none"
-    />
-  </label>
+  <SearchField
+    bind:value={itemList.search}
+    oninput={onSearch}
+    placeholder={m.editor_items_search({ name: name.toLowerCase() })}
+  />
   <SegmentedControl
     options={[
       { value: false, label: m.editor_items_recent() },
