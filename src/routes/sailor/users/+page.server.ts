@@ -1,4 +1,4 @@
-import { redirect, error } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { db } from 'sailorcms/core/db/index.server';
 import { log } from 'sailorcms/core/utils/logger';
 import { users } from '$sailor/generated/schema';
@@ -6,6 +6,8 @@ import { or, like, desc, count } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
 import type { User } from '$sailor/generated/types';
 import type { Pagination } from 'sailorcms/core/types';
+
+type TransferCandidate = Pick<User, 'id' | 'name' | 'email'>;
 
 export const load: PageServerLoad = async ({ locals, url }) => {
   // Check permission to view users
@@ -22,7 +24,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       ? or(like(users.name, `%${searchQuery}%`), like(users.email, `%${searchQuery}%`))
       : undefined;
 
-    const [countResult, userResults] = await Promise.all([
+    // Everyone, not just this page: deleting users hands their content to one of them
+    const [countResult, userResults, transferCandidates] = await Promise.all([
       db.select({ total: count() }).from(users).where(where),
       db
         .select({
@@ -38,7 +41,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         .where(where)
         .orderBy(desc(users.created_at))
         .limit(pageSize)
-        .offset((page - 1) * pageSize)
+        .offset((page - 1) * pageSize),
+      db.select({ id: users.id, name: users.name, email: users.email }).from(users)
     ]);
 
     const totalItems = Number(countResult[0]?.total || 0);
@@ -47,6 +51,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
     return {
       users: userResults as User[],
+      transferCandidates: transferCandidates as TransferCandidate[],
       searchQuery,
       pagination: {
         page: validPage,
@@ -61,6 +66,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     log.error('Failed to load users', {}, error as Error);
     return {
       users: [] as User[],
+      transferCandidates: [] as TransferCandidate[],
       searchQuery,
       pagination: null as Pagination | null
     };

@@ -51,7 +51,7 @@
       if (result?.error) {
         error = result.error.message || m.auth_reset_error_generic();
       } else {
-        goto(`/sailor/auth/login?message=${encodeURIComponent(m.auth_reset_success_message())}`);
+        goto('/sailor/auth/login?message=password-reset');
       }
     } catch (e) {
       console.error('Reset password error:', e);

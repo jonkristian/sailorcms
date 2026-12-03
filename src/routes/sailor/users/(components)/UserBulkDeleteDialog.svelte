@@ -20,7 +20,7 @@
   }: {
     open?: boolean;
     userIds?: string[];
-    availableUsers?: User[];
+    availableUsers?: Pick<User, 'id' | 'name' | 'email'>[];
     onSuccess?: () => void;
     onCancel?: () => void;
     isLoading?: boolean;

@@ -120,7 +120,7 @@
   }
 
   // Build hierarchical structure when nestable is enabled
-  const hierarchicalItems = $derived((): HierarchicalItem[] => {
+  const hierarchicalItems: HierarchicalItem[] = $derived.by(() => {
     if (!items || !Array.isArray(items)) {
       return [];
     }
@@ -190,18 +190,13 @@
   });
 
   // Selection helpers
-  const visibleItems = $derived(() => {
-    const hierarchical = hierarchicalItems();
-    return Array.isArray(hierarchical) ? hierarchical.map((h) => h.item) : [];
-  });
-  const isAllSelected = $derived(() => {
-    const visible = visibleItems();
-    return selectedItems.length === visible.length && visible.length > 0;
-  });
-  const isSomeSelected = $derived(() => {
-    const visible = visibleItems();
-    return selectedItems.length > 0 && selectedItems.length < visible.length;
-  });
+  const visibleItems = $derived(hierarchicalItems.map((h) => h.item));
+  const isAllSelected = $derived(
+    visibleItems.length > 0 && selectedItems.length === visibleItems.length
+  );
+  const isSomeSelected = $derived(
+    selectedItems.length > 0 && selectedItems.length < visibleItems.length
+  );
 
   // Drag handlers
   function handleDragStart(event: DragEvent, index: number) {
@@ -241,7 +236,7 @@
       const height = rect.height;
 
       if (nestable) {
-        const hierarchicalArray = hierarchicalItems();
+        const hierarchicalArray = hierarchicalItems;
         const targetHierarchicalItem = hierarchicalArray[index];
         const draggedHierarchicalItem = hierarchicalArray[draggedIndex];
 
@@ -292,7 +287,7 @@
       return;
     }
 
-    const hierarchicalArray = hierarchicalItems();
+    const hierarchicalArray = hierarchicalItems;
 
     if (nestable && onNestChange) {
       let newParentId: string | null = null;
@@ -364,7 +359,7 @@
       onNestChange(draggedHierarchicalItem.item.id, newParentId, newIndex);
     } else {
       // Fallback to simple reordering for non-nestable tables
-      const hierarchicalArray = hierarchicalItems();
+      const hierarchicalArray = hierarchicalItems;
       if (draggedIndex >= hierarchicalArray.length || dropIndex >= hierarchicalArray.length) {
         return;
       }
@@ -468,8 +463,8 @@
         {#if selectable}
           <TableHead class="w-10 pl-4">
             <Checkbox
-              checked={isAllSelected()}
-              indeterminate={isSomeSelected()}
+              checked={isAllSelected}
+              indeterminate={isSomeSelected}
               onCheckedChange={handleSelectAll}
               aria-label={m.table_select_all()}
             />
@@ -546,8 +541,8 @@
       </TableRow>
     </TableHeader>
     <TableBody>
-      {#if hierarchicalItems().length > 0}
-        {#each hierarchicalItems() as hierarchicalItem, index (hierarchicalItem.item.id)}
+      {#if hierarchicalItems.length > 0}
+        {#each hierarchicalItems as hierarchicalItem, index (hierarchicalItem.item.id)}
           {@const item = hierarchicalItem.item}
           <TableRow
             data-state={selectedItems.includes(item.id) ? 'selected' : ''}

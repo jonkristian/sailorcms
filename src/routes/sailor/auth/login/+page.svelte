@@ -18,6 +18,13 @@
   let error = $state('');
   let loading = $state(false);
 
+  // Only known notices, so a link can't put its own text on the sign-in page
+  const notices: Record<string, () => string> = {
+    'account-created': m.auth_signup_account_created,
+    'password-reset': m.auth_reset_success_message
+  };
+  const notice = $derived(notices[page.url.searchParams.get('message') ?? '']?.());
+
   // Handle OAuth
   async function handleGitHubOAuth() {
     try {
@@ -89,10 +96,10 @@
 </svelte:head>
 
 <div class="container flex h-screen w-screen flex-col items-center justify-center">
-  {#if page.url.searchParams.get('message')}
+  {#if notice}
     <Alert class="mb-4 max-w-[400px]">
       <AlertCircle class="h-4 w-4" />
-      <AlertDescription>{page.url.searchParams.get('message')}</AlertDescription>
+      <AlertDescription>{notice}</AlertDescription>
     </Alert>
   {/if}
 
@@ -161,7 +168,6 @@
               <Label for="password">{m.auth_field_password()}</Label>
               <a
                 href="/sailor/auth/forgot-password"
-                tabindex={-1}
                 class="text-muted-foreground hover:text-foreground text-xs hover:underline"
               >
                 {m.auth_login_forgot_password()}

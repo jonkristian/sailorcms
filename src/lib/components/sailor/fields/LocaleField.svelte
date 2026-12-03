@@ -16,9 +16,17 @@
      */
     contentLocales?: string[];
     placeholder?: string;
+    disabled?: boolean;
   }
 
-  let { value = $bindable(), onChange, id, contentLocales = [], placeholder }: Props = $props();
+  let {
+    value = $bindable(),
+    onChange,
+    id,
+    contentLocales = [],
+    placeholder,
+    disabled = false
+  }: Props = $props();
 
   /**
    * Deliberately a combobox and not a select. BCP-47 is open-ended — `de-AT`,
@@ -85,7 +93,7 @@
 </script>
 
 <Popover.Root bind:open>
-  <Popover.Trigger {id} class="w-full">
+  <Popover.Trigger {id} {disabled} class="w-full">
     {#snippet child({ props }: { props: Record<string, any> })}
       <Button
         {...props}

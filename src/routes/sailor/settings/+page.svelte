@@ -116,6 +116,7 @@
         value={values.siteLang}
         onChange={(next) => (values.siteLang = next)}
         contentLocales={data.contentLocales ?? []}
+        disabled={readonly}
       />
     </SettingRow>
     <SettingRow

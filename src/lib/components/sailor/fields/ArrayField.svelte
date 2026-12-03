@@ -27,48 +27,24 @@
   let editingItem: any = $state(null);
   let editingIndex = $state(-1);
 
-  function generateId(): string {
-    // Use browser's crypto API
-    return crypto.randomUUID();
-  }
-
+  /** A new row: an id, plus each field's template default (switches start off, lists empty). */
   function addItem() {
-    // Create a new item with proper ID and default values based on schema
-    const newItem: any = {
-      id: generateId()
-    };
-
-    // Add default values based on schema
-    if (itemSchema.properties) {
-      Object.entries(itemSchema.properties).forEach(([key, prop]: [string, any]) => {
-        if (prop.type === 'string') {
-          newItem[key] = '';
-        } else if (prop.type === 'number') {
-          newItem[key] = 0;
-        } else if (prop.type === 'boolean') {
-          newItem[key] = false;
-        } else if (prop.type === 'array') {
-          newItem[key] = [];
-        } else if (prop.type === 'object') {
-          newItem[key] = {};
-        }
-      });
+    const newItem: Record<string, any> = { id: crypto.randomUUID() };
+    for (const [key, field] of Object.entries(itemSchema) as [string, any][]) {
+      if (field.default !== undefined) newItem[key] = structuredClone(field.default);
+      else if (field.type === 'boolean') newItem[key] = false;
+      else if (field.type === 'array' || field.type === 'tags') newItem[key] = [];
     }
-
     onChange([...(items || []), newItem]);
   }
 
-  // Convert items to flat data format for Blocks
-  function getFlatData(): FlatItem[] {
-    return (items || []).map((item: any, index: number) => {
-      // Try to find a good display name from common fields. The wildcard
-      // fallback walks the item's own string values but EXCLUDES `id`,
-      // any *_id foreign keys, and well-known system fields — otherwise a
-      // brand-new row's id or parent-fk UUID surfaces as the row's display
-      // label (e.g. '5a2038f1-...' from `global_id` on a fresh menu item).
-      const SKIP_DISPLAY_KEYS = new Set(['id', 'sort', 'created_at', 'updated_at', 'status']);
-      const isSystemKey = (k: string) =>
-        SKIP_DISPLAY_KEYS.has(k) || k.endsWith('_id') || k === 'locale';
+  // The display fallback walks the item's own string values, skipping ids,
+  // foreign keys and system fields so a new row isn't labelled with a UUID
+  const SKIP_DISPLAY_KEYS = new Set(['id', 'sort', 'created_at', 'updated_at', 'status', 'locale']);
+  const isSystemKey = (k: string) => SKIP_DISPLAY_KEYS.has(k) || k.endsWith('_id');
+
+  const flatData: FlatItem[] = $derived(
+    (items || []).map((item: any, index: number) => {
       const displayName =
         item.title ||
         item.name ||
@@ -77,13 +53,11 @@
         item.text ||
         item.content ||
         item.description ||
-        (item && typeof item === 'object'
-          ? Object.entries(item)
-              .filter(([k]) => !isSystemKey(k))
-              .map(([, v]) => v)
-          : []
-        ).find((val: any) => typeof val === 'string' && val.length > 0) ||
-        `Item ${index + 1}`;
+        Object.entries(item ?? {})
+          .filter(([k]) => !isSystemKey(k))
+          .map(([, v]) => v)
+          .find((val: any) => typeof val === 'string' && val.length > 0) ||
+        m.array_item_fallback({ index: index + 1 });
 
       return {
         id: item.id || `item-${index}`,
@@ -91,11 +65,10 @@
         description: item.description,
         status: item.status || 'active',
         parent_id: nestable ? item.parent_id || null : null,
-        // Include all original item data
         ...item
       };
-    });
-  }
+    })
+  );
 
   // A drag hands back the rows in their new order (and, when nestable, their new parents).
   // Map them back to the items themselves, so the list's display fields don't leak in.
@@ -121,11 +94,6 @@
       editingIndex = index;
       modalOpen = true;
     }
-  }
-
-  // Handle remove for drag and drop - from Blocks component
-  function handleRemove(nodeId: string) {
-    handleDelete(nodeId);
   }
 
   // Handle delete for drag and drop
@@ -166,11 +134,11 @@
 <div class="space-y-3">
   {#if items.length > 0}
     <NestedList
-      data={getFlatData()}
+      data={flatData}
       {nestable}
       showSelection={true}
       onDataChange={handleDataChange}
-      onRemove={handleRemove}
+      onRemove={handleDelete}
       onBulkDelete={handleBulkDelete}
     >
       {#snippet children({

@@ -143,7 +143,7 @@
 <UserBulkDeleteDialog
   bind:open={deleteOpen}
   userIds={deleteIds}
-  availableUsers={data.users}
+  availableUsers={data.transferCandidates}
   bind:isLoading={deleteLoading}
   onSuccess={() => {
     selection.clearSelection();

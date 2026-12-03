@@ -53,7 +53,7 @@
         }
       );
 
-      const successUrl = `/sailor/auth/login?message=${encodeURIComponent(m.auth_signup_account_created())}`;
+      const successUrl = '/sailor/auth/login?message=account-created';
       if (result && result.data && 'user' in result.data) {
         goto(successUrl);
       } else if (

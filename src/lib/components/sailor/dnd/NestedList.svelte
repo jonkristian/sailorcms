@@ -508,8 +508,6 @@
     // Bail when dropping on self, or when the drop fires without a visible
     // indicator (stale dropPosition from a prior hover). Without this, an
     // 'inside' drop on the dragged row sets parent_id = id, orphaning it.
-    // Also bail on out-of-range dropIndex (the bottom drop zone passes
-    // treeNodes.length, which has no corresponding tree node).
     if (
       draggedIndex === dropIndex ||
       dragOverIndex !== dropIndex ||
@@ -738,10 +736,7 @@
     {#if isDragging}
       <div
         class="pointer-events-auto absolute -top-2.5 right-0 left-0 z-10 h-4"
-        style="pointer-events: auto;"
-        role="button"
-        tabindex="0"
-        aria-label={m.blocks_drop_zone_first()}
+        role="presentation"
         ondragover={(e) => handleDragOver(e, 0)}
         ondrop={(e) => handleDrop(e, 0)}
       >
@@ -760,9 +755,7 @@
         class:opacity-40={draggedId === node.id}
         data-drag-item
         data-item-id={node.id}
-        role="button"
-        tabindex="0"
-        aria-label={m.blocks_drop_zone_item({ index: index + 1 })}
+        role="presentation"
         ondragover={(e) => handleDragOver(e, index)}
         ondragleave={handleDragLeave}
         ondrop={(e) => handleDrop(e, index)}
@@ -783,9 +776,7 @@
           <div
             class="absolute inset-x-0 z-20"
             style="top: -{reachTop}px; bottom: -{reachBottom}px;"
-            role="button"
-            tabindex="-1"
-            aria-label={m.blocks_drop_zone_item({ index: index + 1 })}
+            role="presentation"
             ondragover={(e) => handleDragOver(e, index)}
             ondragleave={handleDragLeave}
             ondrop={(e) => handleDrop(e, index)}
@@ -894,18 +885,6 @@
           {@render row(node, index, depth)}
         </div>
       {/each}
-    {/if}
-
-    <!-- Final drop zone -->
-    {#if isDragging}
-      <div
-        class="h-12 transition-all duration-200"
-        role="button"
-        tabindex="0"
-        aria-label={m.blocks_drop_zone_last()}
-        ondragover={(e) => handleDragOver(e, treeNodes.length)}
-        ondrop={(e) => handleDrop(e, treeNodes.length)}
-      ></div>
     {/if}
   </div>
 </div>
