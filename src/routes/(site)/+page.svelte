@@ -7,6 +7,8 @@
 
   const siteName = $derived(data.siteSettings?.siteName || 'Sailor');
   const lang = $derived(data.siteSettings?.siteLang);
+  // A fresh install has no content yet: the front page says where to start instead
+  const empty = $derived(!data.posts.length && !data.pages.length);
 </script>
 
 <svelte:head>
@@ -21,53 +23,66 @@
     <h1>{siteName}</h1>
     {#if data.siteSettings?.siteDescription}
       <p class="standfirst">{data.siteSettings.siteDescription}</p>
+    {:else if empty}
+      <p class="standfirst">
+        Your site is running. Sign in to add pages and posts, and set its name and description under
+        Settings.
+      </p>
     {/if}
     <div class="actions">
-      <a class="button primary" href={resolve('/(site)/blog')}>Read the blog</a>
-      <a class="button quiet" href="/sailor" data-sveltekit-reload>Edit this site</a>
+      {#if empty}
+        <a class="button primary" href="/sailor" data-sveltekit-reload>Open the admin</a>
+      {:else}
+        {#if data.posts.length}
+          <a class="button primary" href={resolve('/(site)/blog')}>Read the blog</a>
+        {/if}
+        <a class="button quiet" href="/sailor" data-sveltekit-reload>Edit this site</a>
+      {/if}
     </div>
   </div>
   <Horizon />
 </section>
 
-<div class="wrap columns">
-  <section class="latest" aria-labelledby="latest-heading">
-    <h2 id="latest-heading">Latest posts</h2>
-    {#if data.posts.length}
-      <ol class="entries">
-        {#each data.posts as post (post.id)}
-          <li class="entry dated">
-            <time class="meta" datetime={isoDate(post.created_at)}>
-              {formatDate(post.created_at, lang)}
-            </time>
-            <div class="entry-body">
-              <h3>
-                <a href={resolve('/(site)/blog/[slug]', { slug: post.slug })}>{post.title}</a>
-              </h3>
-              {#if post.excerpt}<p>{post.excerpt}</p>{/if}
-            </div>
-          </li>
-        {/each}
-      </ol>
-      <a class="more" href={resolve('/(site)/blog')}>All posts</a>
-    {:else}
-      <p class="empty">Posts you publish in the admin show up here.</p>
-    {/if}
-  </section>
+{#if !empty}
+  <div class="wrap columns">
+    <section class="latest" aria-labelledby="latest-heading">
+      <h2 id="latest-heading">Latest posts</h2>
+      {#if data.posts.length}
+        <ol class="entries">
+          {#each data.posts as post (post.id)}
+            <li class="entry dated">
+              <time class="meta" datetime={isoDate(post.created_at)}>
+                {formatDate(post.created_at, lang)}
+              </time>
+              <div class="entry-body">
+                <h3>
+                  <a href={resolve('/(site)/blog/[slug]', { slug: post.slug })}>{post.title}</a>
+                </h3>
+                {#if post.excerpt}<p>{post.excerpt}</p>{/if}
+              </div>
+            </li>
+          {/each}
+        </ol>
+        <a class="more" href={resolve('/(site)/blog')}>All posts</a>
+      {:else}
+        <p class="empty">Posts you publish in the admin show up here.</p>
+      {/if}
+    </section>
 
-  <section class="pages" aria-labelledby="pages-heading">
-    <h2 id="pages-heading">Pages</h2>
-    {#if data.pages.length}
-      <ul class="page-list">
-        {#each data.pages as item (item.id)}
-          <li><a href={resolve('/(site)/pages/[slug]', { slug: item.slug })}>{item.title}</a></li>
-        {/each}
-      </ul>
-    {:else}
-      <p class="empty">Published pages are listed here.</p>
-    {/if}
-  </section>
-</div>
+    <section class="pages" aria-labelledby="pages-heading">
+      <h2 id="pages-heading">Pages</h2>
+      {#if data.pages.length}
+        <ul class="page-list">
+          {#each data.pages as item (item.id)}
+            <li><a href={resolve('/(site)/pages/[slug]', { slug: item.slug })}>{item.title}</a></li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">Published pages are listed here.</p>
+      {/if}
+    </section>
+  </div>
+{/if}
 
 <style>
   .hero {
