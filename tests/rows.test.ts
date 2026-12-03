@@ -226,3 +226,34 @@ describe('lists', () => {
     ]);
   });
 });
+
+describe('lists with any translation', () => {
+  it('shows an item only translated into another language', async () => {
+    const save = createSaveModule({
+      db,
+      schema: schema as never,
+      definitions: fieldConfigurations as never,
+      relations: forwardRelations as never,
+      defaultLocale: () => 'en'
+    });
+    await save.saveEntity({
+      kind: 'collection',
+      slug: 'guides',
+      id: 'g3',
+      locale: 'nb',
+      user,
+      data: { title: 'Bare norsk', status: 'published' }
+    });
+    const source = rows.listSource('collection', 'guides', { missing: 'any' })!;
+    const listed = await source
+      .from({ id: source.main.id, ownerId: source.ownerId, isFallback: source.isFallback })
+      .where(and(...source.where))
+      .orderBy(asc(source.main.id));
+    const items = await rows.hydrate('collection', 'guides', listed);
+    expect(items.map((item) => [item.id, item.title])).toEqual([
+      ['g1', 'Guide'],
+      ['g2', 'Other'],
+      ['g3', 'Bare norsk']
+    ]);
+  });
+});

@@ -4,11 +4,15 @@
 // each carrying the full set of alternates so any crawled URL has complete
 // hreflang context).
 //
-// Server-only — uses `getCollections` which pulls in the DB layer. Lives in
+// Server-only: reads the DB through the row resolver. Lives in
 // `utils/site` rather than `utils/data` because it composes data reads into a
 // site-level artifact, not a primitive query.
 
-import { getCollections } from '../data/collections';
+import { and } from 'drizzle-orm';
+import { hydrate, listSource, translationsOf } from '../../core/content/rows.server';
+import { getCollectionType } from '../../core/utils/db.server';
+import { assertAccess } from '../data/access';
+import type { AccessRule } from '../../core/types';
 import { getContentSettings, buildLocaleHref, buildLocalePath } from '../../core/settings/i18n';
 import { getHomeSlug } from '../data/home';
 
@@ -258,16 +262,44 @@ interface CollectionItemForSitemap {
 async function readCollectionForSitemap(
   collection: SitemapCollectionEntry
 ): Promise<CollectionItemForSitemap[]> {
-  // Every status: a translated item is listed when any translation is
-  // published (decided per translation below), whatever its default
-  // language's status. Plain items need to be published themselves.
-  const result = await getCollections(collection.slug, {
-    status: 'all',
-    includeTranslations: true,
-    includeBlocks: false,
-    limit: collection.limit ?? 50000
-  });
-  const items = (result as { items: CollectionItemForSitemap[] }).items ?? [];
+  // The sitemap is public: collections that need a signed-in user stay out
+  const type = await getCollectionType(collection.slug);
+  try {
+    assertAccess((type?.options as { access?: AccessRule })?.access, null, collection.slug);
+  } catch {
+    return [];
+  }
+
+  // Every live item in every status, including ones translated only into a
+  // non-default language. A translated item is listed when any translation
+  // is published (decided per translation); plain items when they are.
+  const source = listSource('collection', collection.slug, { missing: 'any', status: 'all' });
+  if (!source) return [];
+  const listed = await source
+    .from({ id: source.main.id, ownerId: source.ownerId, isFallback: source.isFallback })
+    .where(and(...source.where))
+    .limit(collection.limit ?? 50000);
+  const items = (await hydrate(
+    'collection',
+    collection.slug,
+    listed
+  )) as CollectionItemForSitemap[];
+
+  if (source.localized) {
+    const translations = await translationsOf(
+      'collection',
+      collection.slug,
+      listed.map((row: { id: string }) => row.id)
+    );
+    items.forEach((item, i) => {
+      item.translations = (translations.get(listed[i].id) ?? []).map((t) => ({
+        locale: t.locale,
+        slug: t.slug ?? null,
+        status: t.status ?? null,
+        updated_at: t.updated_at as Date | string | null | undefined
+      }));
+    });
+  }
   return items.filter((item) =>
     item.translations?.length ? true : !item.status || item.status === 'published'
   );

@@ -76,10 +76,11 @@ export interface ListOptions {
   locale?: string | null;
   /**
    * `fallback`: items without the requested translation show in the default
-   * locale, marked `isFallback`. `strict`: they're left out. Defaults to the
-   * settings' `content.i18n.fallback`.
+   * locale, marked `isFallback`. `any`: in the default locale, else in any
+   * locale they have. `strict`: they're left out. Defaults to the settings'
+   * `content.i18n.fallback`.
    */
-  missing?: 'strict' | 'fallback';
+  missing?: 'strict' | 'fallback' | 'any';
   /** Only rows with this status (the translation's when localized). */
   status?: string;
   /** Defaults to `live`. */
@@ -397,7 +398,7 @@ export function createRowResolver(deps: RowDeps) {
     const missing = opts.missing ?? (deps.settings().fallback === 'strict' ? 'strict' : 'fallback');
     const own = aliasedTable(locales, 'own_translation');
     const base =
-      missing === 'fallback' && defaultLocale && defaultLocale !== locale
+      missing === 'any' || (missing === 'fallback' && defaultLocale && defaultLocale !== locale)
         ? aliasedTable(locales, 'base_translation')
         : null;
 
@@ -419,6 +420,27 @@ export function createRowResolver(deps: RowDeps) {
           status ? eq(alias.status, status) : undefined
         ].filter(Boolean)
       );
+    // `any`: the default locale's translation if it has one, else its first
+    const pick = aliasedTable(locales, 'pick_translation');
+    const anyTranslation = (alias: Loose) =>
+      eq(
+        alias.id,
+        sql`(${db
+          .select({ id: pick.id })
+          .from(pick)
+          .where(
+            and(
+              ...[eq(pick[fk], main.id), status ? eq(pick.status, status) : undefined].filter(
+                Boolean
+              )
+            )
+          )
+          .orderBy(
+            sql`CASE WHEN ${pick.locale} = ${defaultLocale ?? ''} THEN 0 ELSE 1 END`,
+            pick.locale
+          )
+          .limit(1)})`
+      );
     const where = [
       deletedFilter(main, opts.deleted),
       base ? or(isNotNull(own.id), isNotNull(base.id)) : isNotNull(own.id)
@@ -436,7 +458,10 @@ export function createRowResolver(deps: RowDeps) {
       from: (selection: Record<string, Loose>) => {
         let query = db.select(selection).from(main).leftJoin(own, joinOn(own, locale)).$dynamic();
         if (base) {
-          query = query.leftJoin(base, joinOn(base, defaultLocale!));
+          query = query.leftJoin(
+            base,
+            missing === 'any' ? anyTranslation(base) : joinOn(base, defaultLocale!)
+          );
         }
         return query;
       }
