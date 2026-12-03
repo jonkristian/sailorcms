@@ -26,6 +26,15 @@ interface ImageTransformOptions {
   focus?: { x: number; y: number };
 }
 
+/** A stored file, as the files table holds it. */
+export interface ImageFile {
+  path?: string | null;
+  url?: string | null;
+}
+
+/** What to transform: a stored file, or a source path or URL as is. */
+export type ImageSource = ImageFile | string;
+
 interface ProcessedImage {
   buffer: Buffer;
   mimeType: string;
@@ -33,6 +42,22 @@ interface ProcessedImage {
 }
 
 export class ImageProcessor {
+  /**
+   * The path or URL a stored file's variants are generated from, and keyed
+   * on: its `static/` path when stored locally, otherwise its URL.
+   */
+  static sourceOf(source: ImageSource): string | null {
+    if (typeof source === 'string') return source || null;
+    if (source.path && source.path.startsWith('static/')) return source.path;
+    return source.url || source.path || null;
+  }
+
+  private static requireSource(source: ImageSource): string {
+    const path = this.sourceOf(source);
+    if (!path) throw new Error('Image has no path or URL');
+    return path;
+  }
+
   private static memoryCache = new Map<string, CacheEntry>();
   /**
    * Generations currently running, keyed by cache key.
@@ -314,12 +339,13 @@ export class ImageProcessor {
   // cache hits, so the browser fetches bytes directly from R2 / S3 / the static handler
   // instead of streaming them through Node on every request.
   static async getCacheRedirectUrl(
-    imagePath: string,
+    source: ImageSource,
     options: ImageTransformOptions
   ): Promise<string | null> {
     const { enabled, provider } = await this.getCacheConfig();
     if (!enabled) return null;
 
+    const imagePath = this.requireSource(source);
     const cacheKey = this.generateCacheKey(imagePath, options);
     const format = options.format || 'webp';
     const cachePath = this.generateCachePath(cacheKey, format);
@@ -508,9 +534,10 @@ export class ImageProcessor {
 
   // Main method to get processed image
   static async getProcessedImage(
-    imagePath: string,
+    source: ImageSource,
     options: ImageTransformOptions
   ): Promise<ProcessedImage> {
+    const imagePath = this.requireSource(source);
     const cacheKey = this.generateCacheKey(imagePath, options);
     const format = options.format || 'webp'; // Always prefer WebP
     const cachePath = this.generateCachePath(cacheKey, format);
@@ -637,7 +664,9 @@ export class ImageProcessor {
    * resizing — those variants would be written to cache and never read,
    * since every URL points at the service instead.
    */
-  static async prewarmImageVariants(imagePath: string): Promise<{ ok: number; failed: number }> {
+  static async prewarmImageVariants(source: ImageSource): Promise<{ ok: number; failed: number }> {
+    const imagePath = this.sourceOf(source);
+    if (!imagePath) return { ok: 0, failed: 0 };
     const settings = await getSettings();
     const breakpoints = settings.storage?.images?.prewarmBreakpoints;
     if (!Array.isArray(breakpoints) || breakpoints.length === 0) {
@@ -744,28 +773,16 @@ export class ImageProcessor {
    * that file. Wired into the file-delete path so cache doesn't leak after
    * a file is removed.
    *
-   * `file.path` and `file.url` are both hashed (the transform endpoint may
-   * have resolved either form depending on storage backend), so we catch
-   * variants generated from either resolution. Memory + exists caches are
-   * also cleared for matching keys.
+   * Variants are keyed on {@link sourceOf}, which every generation goes
+   * through, so only that form is hashed. Memory + exists caches are also
+   * cleared for matching keys.
    *
    * Returns the count of variants removed for caller logging.
    */
-  static async purgeVariantsForFile(file: {
-    path?: string | null;
-    url?: string | null;
-  }): Promise<{ removed: number }> {
-    const candidates = new Set<string>();
-    if (file.path) candidates.add(file.path);
-    if (file.url) candidates.add(file.url);
-    if (candidates.size === 0) return { removed: 0 };
-
-    // Each candidate path produces a distinct hash; collect them all so we
-    // catch variants regardless of which resolution generated them.
-    const hashes = new Set<string>();
-    for (const p of candidates) {
-      hashes.add(createHash('sha1').update(p).digest('hex').slice(0, 10));
-    }
+  static async purgeVariantsForFile(file: ImageFile): Promise<{ removed: number }> {
+    const source = this.sourceOf(file);
+    if (!source) return { removed: 0 };
+    const hashes = new Set([createHash('sha1').update(source).digest('hex').slice(0, 10)]);
 
     const nameMatches = (name: string): boolean => {
       for (const h of hashes) {

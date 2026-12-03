@@ -66,13 +66,7 @@ export const GET: RequestHandler = async ({ url }) => {
         // even when the caller did not pass one.
         focus ??= focusOf(file);
         fileUrl = file.url || null;
-        // Use path for local files, URL for S3/cloud files
-        // If file.path exists and looks like a local path, use it; otherwise use URL
-        if (file.path && file.path.startsWith('static/')) {
-          fullImagePath = file.path;
-        } else {
-          fullImagePath = file.url || file.path;
-        }
+        fullImagePath = ImageProcessor.sourceOf(file) ?? '';
       } catch (err) {
         log.error('Failed to resolve file ID', { fileId, error: err });
         throw error(404, 'File not found');
@@ -90,12 +84,7 @@ export const GET: RequestHandler = async ({ url }) => {
           }
           focus ??= focusOf(file);
           fileUrl = file.url || null;
-          // Use path for local files, URL for S3/cloud files
-          if (file.path && file.path.startsWith('static/')) {
-            fullImagePath = file.path;
-          } else {
-            fullImagePath = file.url || file.path;
-          }
+          fullImagePath = ImageProcessor.sourceOf(file) ?? '';
         } catch (err) {
           log.error('Failed to resolve file ID via path', { imagePath, error: err });
           throw error(404, 'File not found');

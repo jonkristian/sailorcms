@@ -301,18 +301,12 @@ export const uploadFiles = command(
           // failures here aren't user-facing. Skips silently if
           // `storage.images.prewarmBreakpoints` is unset.
           if (fileRecord.mime_type?.startsWith('image/')) {
-            const fullImagePath =
-              fileRecord.path && fileRecord.path.startsWith('static/')
-                ? fileRecord.path
-                : fileRecord.url || fileRecord.path;
-            if (fullImagePath) {
-              void ImageProcessor.prewarmImageVariants(fullImagePath).catch((err) => {
-                console.warn(
-                  `prewarm dispatch failed for ${fileRecord.name}:`,
-                  err instanceof Error ? err.message : err
-                );
-              });
-            }
+            void ImageProcessor.prewarmImageVariants(fileRecord).catch((err) => {
+              console.warn(
+                `prewarm dispatch failed for ${fileRecord.name}:`,
+                err instanceof Error ? err.message : err
+              );
+            });
           }
 
           uploadResults.push(fileRecord as FileType);

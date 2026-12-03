@@ -121,9 +121,8 @@ export class ImageEditService {
   }
 
   private static prewarm(row: { path: string; url: string }) {
-    const fullPath = row.path.startsWith('static/') ? row.path : row.url || row.path;
-    void ImageProcessor.prewarmImageVariants(fullPath).catch((error) =>
-      log.warn('Prewarm after image edit failed', { path: fullPath, error })
+    void ImageProcessor.prewarmImageVariants(row).catch((error) =>
+      log.warn('Prewarm after image edit failed', { path: row.path, error })
     );
   }
 
