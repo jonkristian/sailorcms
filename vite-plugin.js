@@ -60,7 +60,10 @@ export function sailor() {
       paraglideVitePlugin({
         project: './src/lib/sailor/project.inlang',
         outdir: './src/lib/sailor/i18n/paraglide',
-        outputStructure: 'message-modules'
+        // Served by Vite, not written as a file per message: editing a message
+        // doesn't rewrite thousands of files mid-session, and builds still
+        // tree-shake per message (Paraglide's recommendation for Vite)
+        outputStructure: 'virtual-modules'
       })
     ),
     {
