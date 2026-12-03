@@ -15,7 +15,7 @@
   import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
   import { isEditableImage } from 'sailorcms/core/files/image-edits';
   import { replaceFile } from 'sailorcms/core/files/upload';
-  import { getFileTypeBadge } from 'sailorcms/core/ui/file-type-badge';
+  import { getFileTypeLabel } from 'sailorcms/core/ui/file-type-badge';
   import { toast } from 'sailorcms/core/ui/toast';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
   import { getFileUses, updateFile } from 'sailorcms/remote/files.remote.js';
@@ -139,7 +139,7 @@
     <div class="min-w-0 flex-1">
       <h2 class="truncate font-bold" title={file.name}>{file.title || file.name}</h2>
       <p class="text-muted-foreground text-xs">
-        {getFileTypeBadge(file.mime_type).label}, {formatFileSize(file.size ?? 0)}
+        {getFileTypeLabel(file.mime_type)}, {formatFileSize(file.size ?? 0)}
       </p>
     </div>
     <IconAction icon={X} label={m.common_close()} onclick={onClose} />
@@ -208,12 +208,7 @@
       {#if replacing}<WakeLoader label={m.media_replace()} />{:else}<Replace />{/if}
       {m.media_replace()}
     </Button>
-    <Button
-      variant="ghost"
-      size="sm"
-      class="text-destructive hover:bg-destructive/10 hover:text-destructive ml-auto"
-      onclick={onDelete}
-    >
+    <Button variant="destructive" size="sm" class="ml-auto" onclick={onDelete}>
       <Trash2 />{m.common_delete()}
     </Button>
   </div>

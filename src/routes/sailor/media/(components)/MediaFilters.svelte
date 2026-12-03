@@ -79,15 +79,13 @@
     aria-current={current ? 'page' : undefined}
     class="hover:bg-muted aria-[current=page]:bg-secondary flex items-center gap-2 rounded-md px-2 py-1.5 text-sm aria-[current=page]:font-semibold"
   >
-    <Icon
-      class={['size-4 shrink-0', alert && count ? 'text-destructive' : 'text-muted-foreground']}
-    />
+    <Icon class={['size-4 shrink-0', alert && count ? 'text-warning' : 'text-muted-foreground']} />
     <span class="min-w-0 flex-1 truncate">{label}</span>
     {#if count !== undefined}
       <span
         class={[
           'text-xs tabular-nums',
-          alert && count ? 'text-destructive font-semibold' : 'text-muted-foreground'
+          alert && count ? 'text-warning font-semibold' : 'text-muted-foreground'
         ]}
       >
         {count}

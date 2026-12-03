@@ -270,7 +270,7 @@
             <button
               type="button"
               onclick={() => removeTag(index)}
-              class="ml-1 rounded transition-colors hover:text-red-500 focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:outline-none"
+              class="hover:text-foreground focus:ring-ring ml-1 rounded transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none"
               title={m.tags_remove_tag()}
             >
               <X class="h-3 w-3" />

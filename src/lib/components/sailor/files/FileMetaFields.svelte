@@ -40,13 +40,13 @@
         id="{uid}-alt"
         bind:value={alt}
         placeholder={m.media_edit_alt_placeholder()}
-        class={['min-h-20 resize-none', !alt.trim() && 'border-destructive']}
+        class={['min-h-20 resize-none', !alt.trim() && 'border-warning']}
         aria-describedby="{uid}-alt-hint"
         {disabled}
       />
       <p id="{uid}-alt-hint" class="text-muted-foreground flex gap-2 text-xs">
         {#if !alt.trim()}
-          <span class="text-destructive font-medium">{m.media_alt_missing()}</span>
+          <span class="text-warning font-medium">{m.media_alt_missing()}</span>
         {:else if alt.length > ALT_MAX}
           <span class="text-warning">{m.media_edit_alt_long_warning()}</span>
         {:else}

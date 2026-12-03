@@ -1099,15 +1099,14 @@
     <PrefillNotice from={data.page?._localePrefilledFrom} locale={data.currentLocale} />
     {#if isInRecovery}
       <div
-        class="flex items-center justify-between gap-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+        class="border-warning/40 bg-warning/10 text-warning flex items-center justify-between gap-4 rounded-md border px-4 py-3 text-sm"
       >
         <div class="flex items-center gap-2">
           <AlertTriangle class="size-4 shrink-0" />
           <span>{m.editor_recovery_banner()}</span>
         </div>
         <Button variant="outline" size="sm" onclick={handleRestoreFromBanner}>
-          <RotateCcw class="mr-1 size-3.5" />
-          {m.editor_recovery_restore()}
+          <RotateCcw />{m.editor_recovery_restore()}
         </Button>
       </div>
     {/if}

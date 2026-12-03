@@ -56,7 +56,7 @@
         <FileTile {file} class="rounded-none" label={false}>
           {#if image && !file.alt?.trim()}
             <span
-              class="bg-background text-destructive absolute bottom-1.5 left-1.5 rounded px-1.5 text-[11px] font-semibold"
+              class="bg-background text-warning absolute bottom-1.5 left-1.5 rounded px-1.5 text-[11px] font-semibold"
             >
               {m.media_no_alt()}
             </span>

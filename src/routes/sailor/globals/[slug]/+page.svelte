@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import PrefillNotice from 'sailorcms/components/sailor/PrefillNotice.svelte';
   import type { PageData } from './$types';
   import { toast } from 'sailorcms/core/ui/toast';
@@ -236,9 +237,7 @@
           />
         {:else}
           <!-- Fallback for unknown dataType -->
-          <div class="rounded-lg border border-dashed border-red-300 p-4 text-center text-red-500">
-            Unknown dataType: {data.global.dataType}
-          </div>
+          <EmptyState text={m.global_unknown_type({ type: String(data.global.dataType) })} />
         {/if}
       </div>
     {/if}

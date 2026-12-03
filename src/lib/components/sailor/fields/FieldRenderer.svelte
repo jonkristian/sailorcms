@@ -153,7 +153,7 @@
           >
             {fieldLabel(fieldKey, field)}
             {#if field.required}
-              <span class="text-red-500">*</span>
+              <span class="text-primary" aria-hidden="true">*</span>
             {/if}
           </Label>
         {/if}

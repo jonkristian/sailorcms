@@ -8,7 +8,7 @@
   import FileTile from 'sailorcms/components/sailor/files/FileTile.svelte';
   import { formatRelativeTime } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { getFileTypeBadge } from 'sailorcms/core/ui/file-type-badge';
+  import { getFileTypeLabel } from 'sailorcms/core/ui/file-type-badge';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
 
@@ -76,12 +76,12 @@
         <span class="flex min-w-0 flex-col">
           <span class="truncate font-medium" title={item.name}>{item.title || item.name}</span>
           {#if image && !item.alt?.trim()}
-            <span class="text-destructive text-xs font-medium">{m.media_no_alt()}</span>
+            <span class="text-warning text-xs font-medium">{m.media_no_alt()}</span>
           {/if}
         </span>
       </span>
     {:else if column.key === 'type'}
-      <span class="text-muted-foreground text-sm">{getFileTypeBadge(item.mime_type).label}</span>
+      <span class="text-muted-foreground text-sm">{getFileTypeLabel(item.mime_type)}</span>
     {:else if column.key === 'size'}
       <span class="text-sm tabular-nums">{formatFileSize(item.size ?? 0)}</span>
     {:else if column.key === 'tags'}

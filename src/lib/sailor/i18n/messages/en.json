@@ -1192,5 +1192,10 @@
   "locale_field_use_custom": "Use “{code}”",
   "locale_display_language": "en",
   "relation_open_in_new_tab": "Open in new tab",
-  "wysiwyg_tooltip_plain_list": "List without bullets"
+  "wysiwyg_tooltip_plain_list": "List without bullets",
+  "password_strength_weak": "Weak",
+  "password_strength_fair": "Fair",
+  "password_strength_strong": "Strong",
+  "password_strength_very_strong": "Very strong",
+  "global_unknown_type": "Unknown global type: {type}"
 }

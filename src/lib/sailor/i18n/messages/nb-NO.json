@@ -1192,5 +1192,10 @@
   "locale_field_use_custom": "Bruk «{code}»",
   "locale_display_language": "nb-NO",
   "relation_open_in_new_tab": "Åpne i ny fane",
-  "wysiwyg_tooltip_plain_list": "Liste uten punkter"
+  "wysiwyg_tooltip_plain_list": "Liste uten punkter",
+  "password_strength_weak": "Svakt",
+  "password_strength_fair": "Middels",
+  "password_strength_strong": "Sterkt",
+  "password_strength_very_strong": "Svært sterkt",
+  "global_unknown_type": "Ukjent globaltype: {type}"
 }

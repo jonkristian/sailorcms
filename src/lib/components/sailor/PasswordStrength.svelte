@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { m } from '$sailor/i18n';
+
   let { password }: { password: string } = $props();
 
   // Simple password strength calculation without external library
@@ -27,26 +29,32 @@
     return 4; // Very strong
   });
 
-  const strengthLabels = ['', 'Weak', 'Fair', 'Strong', 'Very strong'];
+  const label = $derived(
+    [
+      '',
+      m.password_strength_weak(),
+      m.password_strength_fair(),
+      m.password_strength_strong(),
+      m.password_strength_very_strong()
+    ][strength]
+  );
+  const fill = $derived(
+    strength <= 2 ? 'bg-destructive' : strength === 3 ? 'bg-warning' : 'bg-success'
+  );
 </script>
 
 <div class="flex items-center gap-2">
   <div class="flex h-1.5 min-w-24 flex-1 gap-1">
     {#each Array(4) as _, i (i)}
       <div
-        class={`flex-1 rounded-sm transition-colors duration-200 ${
-          i < strength && strength <= 2
-            ? 'bg-red-500'
-            : i < strength && strength === 3
-              ? 'bg-yellow-500'
-              : i < strength && strength >= 4
-                ? 'bg-green-500'
-                : 'bg-muted/20'
-        }`}
+        class={[
+          'flex-1 rounded-sm transition-colors duration-200',
+          i < strength ? fill : 'bg-muted'
+        ]}
       ></div>
     {/each}
   </div>
   <p class="text-muted-foreground text-xs whitespace-nowrap">
-    {password ? strengthLabels[strength] : ''}
+    {password ? label : ''}
   </p>
 </div>

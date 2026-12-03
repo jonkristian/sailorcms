@@ -215,7 +215,7 @@
         }),
         Link.configure({
           openOnClick: false,
-          HTMLAttributes: { class: 'text-blue-600 underline hover:text-blue-800' }
+          HTMLAttributes: { class: 'text-primary underline' }
         }),
         Underline
       ];
@@ -234,7 +234,7 @@
         PlainBulletList,
         Link.configure({
           openOnClick: false,
-          HTMLAttributes: { class: 'text-blue-600 underline hover:text-blue-800' }
+          HTMLAttributes: { class: 'text-primary underline' }
         }),
         Underline
       ];
@@ -246,7 +246,7 @@
       PlainBulletList,
       Link.configure({
         openOnClick: false,
-        HTMLAttributes: { class: 'text-blue-600 underline hover:text-blue-800' }
+        HTMLAttributes: { class: 'text-primary underline' }
       }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Underline,

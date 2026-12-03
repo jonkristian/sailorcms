@@ -21,16 +21,14 @@
   type Kind =
     'collection' | 'global' | 'block' | 'globalData' | 'blockData' | 'junction' | 'meta' | 'system';
   const tone: Record<Kind, string> = {
-    collection: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
-    global: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200',
-    block: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
-    globalData:
-      'border-cyan-200 bg-transparent text-cyan-600 dark:border-cyan-800 dark:text-cyan-400',
-    blockData:
-      'border-purple-200 bg-transparent text-purple-600 dark:border-purple-800 dark:text-purple-400',
-    junction: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
-    meta: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
-    system: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'
+    collection: 'bg-primary/10 text-primary',
+    global: 'bg-primary/10 text-primary',
+    block: 'bg-primary/10 text-primary',
+    globalData: 'border-border bg-transparent text-muted-foreground',
+    blockData: 'border-border bg-transparent text-muted-foreground',
+    junction: 'bg-muted text-muted-foreground',
+    meta: 'bg-muted text-muted-foreground',
+    system: 'bg-muted text-muted-foreground'
   };
 
   type ContentType = {
@@ -113,19 +111,19 @@
       label: m.settings_db_stat_collections(),
       count: collections.length,
       icon: DatabaseIcon,
-      color: 'text-blue-600 dark:text-blue-400'
+      color: 'text-primary'
     },
     {
       label: m.settings_db_stat_globals(),
       count: globals.length,
       icon: Globe,
-      color: 'text-cyan-600 dark:text-cyan-400'
+      color: 'text-primary'
     },
     {
       label: m.settings_db_stat_blocks(),
       count: blocks.length,
       icon: FileJson,
-      color: 'text-purple-600 dark:text-purple-400'
+      color: 'text-primary'
     },
     {
       label: m.settings_db_stat_tables(),

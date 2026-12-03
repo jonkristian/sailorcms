@@ -70,7 +70,7 @@
         {:else}
           <ChevronRight class="text-muted-foreground h-3 w-3" />
         {/if}
-        <span class="font-medium text-blue-400 dark:text-blue-300">"{category}"</span>
+        <span class="text-primary font-medium">"{category}"</span>
         <span class="text-muted-foreground text-xs"
           >({Object.keys((categoryData as Record<string, any>) || {}).length})</span
         >
