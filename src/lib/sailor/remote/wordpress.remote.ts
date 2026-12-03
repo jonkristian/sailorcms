@@ -1,4 +1,5 @@
 import { command, getRequestEvent } from '$app/server';
+import { can } from 'sailorcms/core/security.server';
 import {
   WordPressImportService,
   type WordPressAPIConfig
@@ -23,6 +24,7 @@ export const previewWordPressAPI = command(
     if (!locals.user?.id) {
       return { success: false, error: 'Unauthorized' };
     }
+    if (!(await can('create', 'content'))) return { success: false, error: 'Forbidden' };
 
     try {
       if (!apiConfig || !apiConfig.baseUrl) {
@@ -76,6 +78,7 @@ export const importWordPressContent = command(
     if (!locals.user?.id) {
       return { success: false, error: 'Unauthorized' };
     }
+    if (!(await can('create', 'content'))) return { success: false, error: 'Forbidden' };
 
     try {
       if (!options.collectionSlug || !options.apiConfig) {

@@ -1,16 +1,12 @@
 import { db } from 'sailorcms/core/db/index.server';
-import { sql, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { uploadFile } from '../../utils/files/server';
-import { TagService } from './tag.server';
 import * as schema from '$sailor/generated/schema';
-import { taggables } from '$sailor/generated/schema';
 import crypto from 'crypto';
-import { getCurrentTimestamp, getCurrentTimestampSeconds } from '../utils/date';
 import { generateSlug } from '../utils/common';
-import { childTableName } from '../utils/string';
-import { ensureUniqueSlug } from '../utils/slug';
-import { replaceOwnerEdges } from '../data/persisters/owner-edges.server';
-import { fieldsOf } from '../content/definitions';
+import { definitionOf, fieldsOf } from '../content/definitions';
+import { saveEntity } from '../content/save.server';
+import { localesTable, mainTable, type EntityKind } from '../content/storage';
 
 // WordPress REST API Response Interfaces
 export interface WordPressAPIPost {
@@ -168,7 +164,6 @@ export interface WordPressImportOptions {
     excerpt: 'keep-html' | 'strip-html' | 'markdown';
   };
   authorMapping?: Record<string, string>;
-  categoryCollectionSlug?: string; // Optional: which collection to use for categories
   // Author handling options
   useCurrentUserAsAuthor?: boolean; // If true, use current user ID as author
   currentUserId?: string; // Current user ID to use as author
@@ -193,6 +188,46 @@ export interface ImportResult {
 
 export interface ImportProgressCallback {
   (processed: number, total: number, current: string): void;
+}
+
+/** The kind and slug a many-to-many relation field points at. */
+function relationTarget(field: any): { kind: EntityKind; slug: string } | null {
+  if (field?.type !== 'relation' || field.relation?.type !== 'many-to-many') return null;
+  if (field.relation.targetGlobal) return { kind: 'global', slug: field.relation.targetGlobal };
+  if (field.relation.targetCollection) {
+    return { kind: 'collection', slug: field.relation.targetCollection };
+  }
+  return null;
+}
+
+/** The table an entity's title and slug live in: its translations when localized. */
+function contentTable(kind: EntityKind, slug: string): any {
+  const localized = definitionOf(kind, slug)?.localized === true;
+  return (schema as Record<string, any>)[
+    localized ? localesTable(kind, slug) : mainTable(kind, slug)
+  ];
+}
+
+/** The item id with this title, if any. */
+async function findByTitle(kind: EntityKind, slug: string, title: string): Promise<string | null> {
+  const table = contentTable(kind, slug);
+  if (!table?.title) return null;
+  const idColumn =
+    table === (schema as Record<string, any>)[mainTable(kind, slug)] ? 'id' : `${slug}_id`;
+  const [row] = await db
+    .select({ id: table[idColumn] })
+    .from(table)
+    .where(eq(table.title, title))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/** Whether a collection item already uses this slug. */
+async function slugTaken(collectionSlug: string, slug: string): Promise<boolean> {
+  const table = contentTable('collection', collectionSlug);
+  if (!table?.slug) return false;
+  const [row] = await db.select({ id: table.id }).from(table).where(eq(table.slug, slug)).limit(1);
+  return !!row;
 }
 
 export class WordPressImportService {
@@ -407,56 +442,6 @@ export class WordPressImportService {
   }
 
   /**
-   * Detect junction table for categories relationship
-   */
-  private static async detectCategoryJunctionTable(
-    collectionSlug: string,
-    collectionFields: any,
-    categoryCollectionSlug?: string
-  ): Promise<{ junctionTable: string; categoryCollection: string } | null> {
-    // Check if collection has categories field
-    if (!collectionFields.categories) {
-      return null;
-    }
-
-    // Categories are always stored in global_categories table
-    const targetCategoryCollection = 'categories';
-
-    // Common junction table naming patterns for categories
-    const possibleTableNames = [
-      `junction_${collectionSlug}_categories`,
-      `junction_categories_${collectionSlug}`,
-      `${collectionSlug}_categories`,
-      `categories_${collectionSlug}`
-    ];
-
-    // Try to find the junction table in the schema
-    for (const tableName of possibleTableNames) {
-      try {
-        if (schema[tableName as keyof typeof schema]) {
-          return {
-            junctionTable: tableName,
-            categoryCollection: targetCategoryCollection
-          };
-        }
-      } catch {
-        // Table doesn't exist, continue
-      }
-    }
-
-    // If no standard naming found, try to infer from the field configuration
-    const categoriesField = collectionFields.categories;
-    if (categoriesField?.type === 'relation' && categoriesField?.junction_table) {
-      return {
-        junctionTable: categoriesField.junction_table,
-        categoryCollection: targetCategoryCollection
-      };
-    }
-
-    return null;
-  }
-
-  /**
    * Import WordPress posts into a Sailor collection
    */
   static async importPosts(
@@ -472,12 +457,8 @@ export class WordPressImportService {
       files: { imported: 0, failed: 0 }
     };
 
-    // Get collection schema
-    const collectionType = await db.query.collectionTypes.findFirst({
-      where: (collectionTypes: any, { eq }: any) => eq(collectionTypes.slug, options.collectionSlug)
-    });
-
-    if (!collectionType) {
+    const definition = definitionOf('collection', options.collectionSlug);
+    if (!definition) {
       result.success = false;
       result.errors.push(`Collection '${options.collectionSlug}' not found`);
       return result;
@@ -488,103 +469,49 @@ export class WordPressImportService {
     // Use field mappings to determine what to import
     const fieldMappings = options.fieldMappings;
 
-    // Only detect category junction table if categories field is mapped
-    let categoryConfig = null;
-    if (fieldMappings.categories) {
-      categoryConfig = await this.detectCategoryJunctionTable(
-        options.collectionSlug,
-        collectionFields,
-        options.categoryCollectionSlug
-      );
-    }
+    // Categories go to the mapped many-to-many field's target
+    const categoriesField = fieldMappings.categories
+      ? collectionFields[fieldMappings.categories]
+      : undefined;
+    const categoryTarget = relationTarget(categoriesField);
+    // Tags go to the collection's tags field, when it has one
+    const tagsField = Object.keys(collectionFields).find(
+      (key) => collectionFields[key]?.type === 'tags'
+    );
 
-    // Create tags and categories if needed
-    const allTags = new Set<string>();
     const allCategories = new Set<string>();
+    posts.forEach((post) => post.categories.forEach((cat) => allCategories.add(cat)));
 
-    posts.forEach((post) => {
-      post.tags.forEach((tag) => allTags.add(tag));
-      post.categories.forEach((cat) => allCategories.add(cat));
-    });
-
-    // Create tags
-    if (options.createTags) {
-      for (const tagName of allTags) {
-        try {
-          await TagService.createTag({ name: tagName });
-        } catch (error) {
-          console.warn(`Failed to create tag '${tagName}':`, error);
-        }
-      }
-    }
-
-    // Create categories in the target collection table
+    // Find or create each category in the target
     const categoryMap = new Map<string, string>(); // categoryName -> categoryId
-
-    if (options.createCategories && categoryConfig) {
-      // Categories are always stored in global_categories table
-      const categoryTableName = 'global_categories';
-
+    if (options.createCategories && categoryTarget) {
       for (const categoryName of allCategories) {
         try {
-          // Get the category table from schema
-          const categoryTable = schema[categoryTableName as keyof typeof schema];
-
-          let existingCategory;
-          if (categoryTable) {
-            // Use typed query if table exists in schema
-            const result = await db
-              .select({ id: (categoryTable as any).id })
-              .from(categoryTable)
-              .where(eq((categoryTable as any).title, categoryName))
-              .limit(1);
-            existingCategory = result[0];
-          } else {
-            // Fallback to raw SQL for dynamic tables
-            const result = await db.all(
-              sql`SELECT id FROM ${sql.identifier(categoryTableName)} WHERE title = ${categoryName} LIMIT 1`
-            );
-            existingCategory = result[0];
-          }
-
-          if (existingCategory) {
-            categoryMap.set(categoryName, existingCategory.id);
-          } else {
-            // Create new category
-            const categoryId = crypto.randomUUID();
-            const categoryData = {
-              id: categoryId,
-              title: categoryName,
-              slug: generateSlug(categoryName),
-              status: 'active',
-              sort: 0,
-              created_at: getCurrentTimestamp(),
-              updated_at: getCurrentTimestamp()
-            };
-
-            if (categoryTable) {
-              await db.insert(categoryTable).values(categoryData);
-            } else {
-              // Fallback to raw SQL
-              await db.run(
-                sql`INSERT INTO ${sql.identifier(categoryTableName)}
-                    (id, title, slug, status, sort, created_at, updated_at)
-                    VALUES (${categoryId}, ${categoryName}, ${generateSlug(categoryName)}, 'active', 0, ${getCurrentTimestampSeconds()}, ${getCurrentTimestampSeconds()})`
-              );
-            }
-            categoryMap.set(categoryName, categoryId);
-          }
-        } catch (error) {
-          console.error(
-            `Failed to create/find category '${categoryName}' in ${categoryTableName}:`,
-            error
+          const existing = await findByTitle(
+            categoryTarget.kind,
+            categoryTarget.slug,
+            categoryName
           );
-          // Don't add to map if creation failed
+          if (existing) {
+            categoryMap.set(categoryName, existing);
+            continue;
+          }
+          const created = await saveEntity({
+            kind: categoryTarget.kind,
+            slug: categoryTarget.slug,
+            data: { title: categoryName, slug: generateSlug(categoryName), status: 'published' },
+            user: { id: options.currentUserId! },
+            hooks: false
+          });
+          if (created.success) categoryMap.set(categoryName, created.itemId);
+          else result.errors.push(`Failed to create category '${categoryName}': ${created.error}`);
+        } catch (error) {
+          console.error(`Failed to create/find category '${categoryName}':`, error);
         }
       }
-    } else if (options.createCategories && !categoryConfig) {
+    } else if (options.createCategories && allCategories.size > 0) {
       console.warn(
-        `Categories creation requested but no category collection or junction table detected for '${options.collectionSlug}'`
+        `Categories requested but '${fieldMappings.categories}' is not a many-to-many relation on '${options.collectionSlug}'`
       );
     }
 
@@ -646,14 +573,16 @@ export class WordPressImportService {
 
         // Prepare post data
         const postData: Record<string, any> = {
-          id: post.id,
           title: post.title,
           slug: post.slug || generateSlug(post.title),
           status,
-          author: authorValue,
-          created_at: createdDate || getCurrentTimestamp(),
-          updated_at: modifiedDate || getCurrentTimestamp()
+          author: authorValue
         };
+
+        if (options.skipExistingSlugs && (await slugTaken(options.collectionSlug, postData.slug))) {
+          result.skipped++;
+          continue;
+        }
 
         // Handle content field (wysiwyg or textarea) and process images
         if (fieldMappings.content && collectionFields[fieldMappings.content]) {
@@ -685,27 +614,22 @@ export class WordPressImportService {
           postData[fieldMappings.excerpt] = processedExcerpt;
         }
 
-        // Handle tags - use the proper taggables system
-        if (post.tags.length > 0 && options.createTags) {
-          // We'll create the taggables after the post is inserted
-          const tagsToCreate = post.tags;
-          postData._tagsToCreate = tagsToCreate; // Store for later processing
+        if (tagsField && options.createTags && post.tags.length > 0) {
+          postData[tagsField] = post.tags;
         }
 
-        // Handle categories if they exist as a relation field
-        if (
-          fieldMappings.categories &&
-          collectionFields[fieldMappings.categories] &&
-          options.createCategories
-        ) {
-          // Store categories for later processing through the junction table
-          if (post.categories.length > 0) {
-            postData._categoriesToCreate = post.categories;
-          }
+        if (categoriesField && options.createCategories && post.categories.length > 0) {
+          postData[fieldMappings.categories] = post.categories
+            .map((name) => categoryMap.get(name))
+            .filter(Boolean);
         }
 
         // Import featured image if available - always process through deduplication
-        if (fieldMappings.featured_image && post.featured_image) {
+        if (
+          fieldMappings.featured_image?.trim() &&
+          collectionFields[fieldMappings.featured_image.trim()] &&
+          post.featured_image
+        ) {
           try {
             const imageFile = await this.downloadAndUploadFile(
               post.featured_image,
@@ -715,8 +639,7 @@ export class WordPressImportService {
               authorValue
             );
             if (imageFile) {
-              // Store the file ID for later processing
-              postData._featuredImageFileId = imageFile.id;
+              postData[fieldMappings.featured_image.trim()] = [imageFile.id];
               if (imageFile.wasDownloaded) {
                 result.files.imported++;
               }
@@ -728,161 +651,19 @@ export class WordPressImportService {
           }
         }
 
-        // Remove temporary fields before insert
-        const tagsToCreate = postData._tagsToCreate;
-        const featuredImageFileId = postData._featuredImageFileId;
-        const categoriesToCreate = postData._categoriesToCreate;
-        delete postData._tagsToCreate;
-        delete postData._featuredImageFileId;
-        delete postData._categoriesToCreate;
-
-        // Insert the post with slug handling based on options.
-        // TODO: WordPress import assumes a non-localized target collection.
-        // For localized collections, `main.slug` may have been dropped by
-        // `doctor --fix` (slug lives on `_locales`). Adding localized-aware
-        // imports is a separate feature.
-        try {
-          const collectionTable =
-            schema[`collection_${options.collectionSlug}` as keyof typeof schema];
-          if (collectionTable) {
-            if (options.skipExistingSlugs) {
-              // Check if slug exists and skip if it does
-              const existingPost = await db
-                .select({ id: (collectionTable as any).id })
-                .from(collectionTable)
-                .where(eq((collectionTable as any).slug, postData.slug))
-                .limit(1);
-
-              if (existingPost.length > 0) {
-                result.skipped++;
-                continue; // Skip to next post
-              }
-            } else {
-              postData.slug = await ensureUniqueSlug({
-                table: collectionTable as any,
-                slug: postData.slug
-              });
-            }
-
-            // Insert with the final slug
-            await db.insert(collectionTable).values(postData);
-          } else {
-            // Fallback to raw SQL if table not found in schema. Convert any
-            // Date values to seconds — raw-SQL binding has no column awareness,
-            // so Dates would otherwise serialize as ms and read back as far-
-            // future timestamps.
-            const rawValues = Object.values(postData).map((v) =>
-              v instanceof Date ? Math.floor(v.getTime() / 1000) : v
-            );
-            await db.run(
-              sql`INSERT INTO ${sql.identifier(`collection_${options.collectionSlug}`)}
-                  (${sql.join(
-                    Object.keys(postData).map((key) => sql.identifier(key)),
-                    sql`, `
-                  )})
-                  VALUES (${sql.join(
-                    rawValues.map((v) => sql`${v}`),
-                    sql`, `
-                  )})`
-            );
-          }
-        } catch (error) {
-          throw error;
-        }
-
-        // Create taggables for tags
-        if (tagsToCreate && tagsToCreate.length > 0) {
-          for (const tagName of tagsToCreate) {
-            try {
-              const tag = await TagService.findOrCreateTag(tagName);
-              // Create taggable relationship
-              await db.insert(taggables).values({
-                id: crypto.randomUUID(),
-                tag_id: tag.id,
-                taggable_type: `collection_${options.collectionSlug}`,
-                taggable_id: post.id,
-                created_at: getCurrentTimestamp()
-              });
-            } catch (error) {
-              console.warn(`Failed to create taggable for tag '${tagName}':`, error);
-            }
-          }
-        }
-
-        // Create category relationships through junction table
-        if (categoriesToCreate && categoriesToCreate.length > 0 && categoryConfig) {
-          const categoryIds: string[] = [];
-          for (const categoryName of categoriesToCreate) {
-            const categoryId = categoryMap.get(categoryName);
-            if (categoryId) {
-              categoryIds.push(categoryId);
-            } else {
-              console.error(
-                `Category '${categoryName}' not found in category map. Available categories:`,
-                Array.from(categoryMap.keys())
-              );
-              console.error(`Category map contents:`, Object.fromEntries(categoryMap));
-            }
-          }
-          // Same writer as the editor, so an imported post lands at the end
-          // of a category editors have already ordered, not at the top.
-          try {
-            await replaceOwnerEdges(
-              db,
-              categoryConfig.junctionTable,
-              'collection_id',
-              post.id,
-              categoryIds
-            );
-          } catch (error) {
-            console.error(`Failed to create category relationships for post '${post.id}':`, error);
-          }
-        } else if (categoriesToCreate && categoriesToCreate.length > 0 && !categoryConfig) {
-          console.warn(
-            `Categories found in WordPress data but no junction table detected for collection '${options.collectionSlug}'. Categories will be skipped.`
-          );
-        }
-
-        // Handle featured image - store file ID in relation table (all file fields use relation tables)
-        if (
-          featuredImageFileId &&
-          fieldMappings.featured_image &&
-          fieldMappings.featured_image.trim() !== '' &&
-          collectionFields[fieldMappings.featured_image]
-        ) {
-          try {
-            const fieldName = fieldMappings.featured_image.trim();
-            const relationTableName = childTableName(
-              `collection_${options.collectionSlug}`,
-              fieldName
-            );
-            const relationTable = schema[relationTableName as keyof typeof schema];
-
-            // All file fields use relation tables
-            const fileRelationData = {
-              id: crypto.randomUUID(),
-              parent_id: post.id,
-              parent_type: 'collection' as const,
-              file_id: featuredImageFileId,
-              sort: 0,
-              created_at: getCurrentTimestamp()
-            };
-
-            if (relationTable) {
-              await db.insert(relationTable).values(fileRelationData);
-            } else {
-              // Fallback to raw SQL for dynamic relation tables. Use seconds
-              // for created_at since raw-SQL binding can't infer the column mode.
-              await db.run(
-                sql`INSERT INTO ${sql.identifier(relationTableName)}
-                    (id, parent_id, parent_type, file_id, sort, created_at)
-                    VALUES (${fileRelationData.id}, ${fileRelationData.parent_id}, ${fileRelationData.parent_type}, ${fileRelationData.file_id}, ${fileRelationData.sort}, ${getCurrentTimestampSeconds()})`
-              );
-            }
-          } catch (error) {
-            console.warn(`Failed to insert featured image relation for '${post.title}':`, error);
-          }
-        }
+        const saved = await saveEntity({
+          kind: 'collection',
+          slug: options.collectionSlug,
+          id: post.id,
+          data: postData,
+          user: { id: options.currentUserId! },
+          dates: {
+            created: createdDate || undefined,
+            updated: modifiedDate || undefined
+          },
+          hooks: false
+        });
+        if (!saved.success) throw new Error(saved.error);
 
         // Track WordPress ID to Sailor ID mapping for parent relationships
         if (post.wp_id) {
@@ -921,23 +702,15 @@ export class WordPressImportService {
           const parentSailorId = wpIdToSailorIdMap.get(postWithParent.wpParentId);
 
           if (parentSailorId) {
-            // Update the parent_id field in the collection table
-            const collectionTable =
-              schema[`collection_${options.collectionSlug}` as keyof typeof schema];
-
-            if (collectionTable) {
-              await db
-                .update(collectionTable)
-                .set({ parent_id: parentSailorId })
-                .where(eq((collectionTable as any).id, postWithParent.sailorId));
-            } else {
-              // Fallback to raw SQL for dynamic collection tables
-              await db.run(
-                sql`UPDATE ${sql.identifier(`collection_${options.collectionSlug}`)} 
-                    SET parent_id = ${parentSailorId} 
-                    WHERE id = ${postWithParent.sailorId}`
-              );
-            }
+            const saved = await saveEntity({
+              kind: 'collection',
+              slug: options.collectionSlug,
+              id: postWithParent.sailorId,
+              data: { parent_id: parentSailorId },
+              user: { id: options.currentUserId! },
+              hooks: false
+            });
+            if (!saved.success) throw new Error(saved.error);
           } else {
             console.warn(
               `Parent with WordPress ID ${postWithParent.wpParentId} not found for child ${postWithParent.sailorId}`

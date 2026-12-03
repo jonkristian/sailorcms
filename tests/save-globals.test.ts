@@ -400,6 +400,22 @@ describe('failures', () => {
     expect(row).toMatchObject({ author: null, last_modified_by: null });
   });
 
+  it('records given dates and can skip hooks, for imports', async () => {
+    const created = new Date('2014-10-07T13:08:47Z');
+    const updated = new Date('2015-01-02T03:04:05Z');
+    await ok(
+      global('topics', {
+        id: 't1',
+        data: { title: 'Old', status: 'published' },
+        dates: { created, updated },
+        hooks: false
+      })
+    );
+    const [row] = await db.select().from(schema.global_topics);
+    expect([row.created_at, row.updated_at]).toEqual([created, updated]);
+    expect(saved.map((s) => s.hooks)).toEqual([false]);
+  });
+
   it('names an unknown global', async () => {
     expect(await save.saveEntity(global('nope', {}))).toMatchObject({
       success: false,

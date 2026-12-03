@@ -48,7 +48,7 @@ async function afterSave(saved: SavedEntity): Promise<void> {
   }
 
   const hooks = templates[kind]?.[slug]?.hooks;
-  if (hooks) {
+  if (hooks && saved.hooks) {
     try {
       const item = await savedRow(saved);
       await runTemplateHook(saved.created ? 'afterCreate' : 'afterUpdate', hooks as never, {

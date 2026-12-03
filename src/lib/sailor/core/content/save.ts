@@ -51,6 +51,10 @@ export interface SaveInput {
   user: SaveUser | null;
   /** What the user may do. Both default to true (CLI and imports). */
   allow?: { create: boolean; update: boolean };
+  /** Dates to record instead of now, for imports that carry their own. */
+  dates?: { created?: Date; updated?: Date };
+  /** Run the template's lifecycle hooks after the save. Defaults to true; imports turn them off. */
+  hooks?: boolean;
 }
 
 export type SaveResult =
@@ -72,6 +76,7 @@ export interface SavedEntity {
   created: boolean;
   data: Record<string, unknown>;
   user: SaveUser | null;
+  hooks: boolean;
 }
 
 /** A many-to-many as `generated/relations.ts` lists it. */
@@ -169,7 +174,8 @@ export function createSaveModule(deps: SaveDeps) {
     if ('parent_id' in columns) columns.parent_id = unwrapId(columns.parent_id);
     if (columns.parent_id === itemId) columns.parent_id = null;
 
-    const now = new Date();
+    const now = input.dates?.updated ?? new Date();
+    const createdAt = input.dates?.created ?? now;
     const [existingMain] = await tx
       .select({ id: main.id })
       .from(main)
@@ -200,7 +206,7 @@ export function createSaveModule(deps: SaveDeps) {
           ...defaults(fields, main, user, values),
           ...values,
           id: itemId,
-          ...(hasColumn(main, 'created_at') ? { created_at: now } : {}),
+          ...(hasColumn(main, 'created_at') ? { created_at: createdAt } : {}),
           ...stamp(main, now, user)
         });
       }
@@ -228,7 +234,7 @@ export function createSaveModule(deps: SaveDeps) {
           ...defaults(fields, main, user, mainValues),
           ...mainValues,
           id: itemId,
-          ...(hasColumn(main, 'created_at') ? { created_at: now } : {})
+          ...(hasColumn(main, 'created_at') ? { created_at: createdAt } : {})
         });
       }
 
@@ -288,7 +294,17 @@ export function createSaveModule(deps: SaveDeps) {
       }
     }
 
-    return { kind, slug, itemId, entityId, locale, created, data, user };
+    return {
+      kind,
+      slug,
+      itemId,
+      entityId,
+      locale,
+      created,
+      data,
+      user,
+      hooks: input.hooks !== false
+    };
   }
 
   /**
@@ -602,7 +618,8 @@ export function createSaveModule(deps: SaveDeps) {
       locale: null,
       created: false,
       data: input.data ?? {},
-      user
+      user,
+      hooks: input.hooks !== false
     };
   }
 
