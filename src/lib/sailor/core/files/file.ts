@@ -3,6 +3,7 @@
 import { buildTransformUrl, type ImageTransformConfig } from './transform-provider';
 import { focusApplies, formatFocusParam, type ImageEditPoint } from './image-edits';
 import { settings as generatedSettings } from '$sailor/generated/settings';
+import { getLocale } from '$sailor/i18n';
 
 export type FileTransformOptions = {
   width?: number;
@@ -207,14 +208,25 @@ export function getFileTypeFromMime(
   return 'other';
 }
 
-export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 Bytes';
+const SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const;
 
-  const k = 1024;
-  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+/** A byte count as "1.5 MB", with the locale's decimal separator (the UI's by default). */
+export function formatFileSize(bytes: number, locale?: string): string {
+  const i = bytes > 0 ? Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), 4) : 0;
+  let lang = locale;
+  if (!lang) {
+    try {
+      lang = getLocale();
+    } catch {
+      // No request locale (e.g. a script); the runtime default will do
+    }
+  }
+  return new Intl.NumberFormat(lang, {
+    style: 'unit',
+    unit: SIZE_UNITS[i],
+    unitDisplay: 'short',
+    maximumFractionDigits: i === 0 ? 0 : 1
+  }).format(bytes / 1024 ** i);
 }
 
 export function validateFile(

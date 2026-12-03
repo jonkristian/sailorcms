@@ -306,23 +306,5 @@ export function getFileExtension(filePath: string): string {
   return parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
 }
 
-/**
- * Format file size in human-readable format
- *
- * @example
- * ```typescript
- * import { formatFileSize } from 'sailorcms/utils/index';
- *
- * const size = formatFileSize(1024); // '1 KB'
- * const size2 = formatFileSize(1048576); // '1 MB'
- * ```
- */
-export function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B';
-
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-}
+/** A byte count as "1.5 MB", in the UI's locale; see `core/files/file`. */
+export { formatFileSize } from 'sailorcms/core/files/file';
