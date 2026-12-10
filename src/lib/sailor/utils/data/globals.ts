@@ -5,7 +5,8 @@ import { loadChildren } from 'sailorcms/core/content/children.server';
 import { globalTypes } from '$sailor/generated/schema';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
-import type { GlobalTypes } from '$sailor/generated/types';
+import type { FlatGlobalSlug, GlobalMap, GlobalTypes } from '$sailor/generated/types';
+import type { EditRef } from 'sailorcms/core/edit/edit-ref';
 import type { Pagination } from 'sailorcms/core/types';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { generateUUID } from 'sailorcms/core/utils/common';
@@ -17,6 +18,7 @@ import { parseDate, groupItemsByField } from './internal';
 import { getContentSettings, buildLocaleHref, getAllDescendantItems } from './collections';
 import { resolveRelationFilter } from './loaders/relation-filter';
 import { fieldsOf } from 'sailorcms/core/content/definitions';
+import { attachEditRefs } from 'sailorcms/core/edit/edit-mode.server';
 
 /**
  * True if the consumer marked this global `localized: true` in its template.
@@ -145,6 +147,29 @@ export type GlobalsMultipleResult<T extends GlobalTypes = GlobalTypes> = {
   pagination?: Pagination;
 };
 
+/** An entry of a known global as `getGlobals` returns it: the generated type plus what the read adds. */
+export type GlobalEntry<S extends keyof GlobalMap> = GlobalMap[S] & {
+  /** With `includeTranslations`: the entry's languages. */
+  translations?: Array<{ locale: string; slug?: string; status?: string; updated_at?: Date }>;
+  /** Set when another language's row stands in for the one asked for. */
+  isFallback?: boolean;
+  requestedLocale?: string;
+  /** For an editor in edit mode: what `edit()` reads. */
+  _edit?: EditRef;
+};
+
+/** A repeatable global, the ones listed as `{ items }`. */
+export type RepeatableGlobalSlug = Exclude<keyof GlobalMap, FlatGlobalSlug>;
+
+/** A list of entries, as a known repeatable global returns it. */
+export type GlobalList<I> = {
+  items: I[];
+  total: number;
+  hasMore: boolean;
+  grouped?: Record<string, I[]>;
+  pagination?: Pagination;
+};
+
 /**
  * Get globals - single function for all global queries
  *
@@ -168,6 +193,22 @@ export type GlobalsMultipleResult<T extends GlobalTypes = GlobalTypes> = {
  * });
  * ```
  */
+// Overloads for a global the project defines, by its slug: a flat global
+// returns its one entry, a repeatable one an entry or a list, each in its
+// generated type. Any other slug, or an explicit type argument, falls through
+// to the generic ones below.
+export async function getGlobals<S extends FlatGlobalSlug>(
+  globalSlug: S,
+  options?: GlobalsOptions
+): Promise<GlobalEntry<S> | null>;
+export async function getGlobals<S extends RepeatableGlobalSlug>(
+  globalSlug: S,
+  options: GlobalsOptions & ({ itemSlug: string } | { itemId: string })
+): Promise<GlobalEntry<S> | null>;
+export async function getGlobals<S extends RepeatableGlobalSlug>(
+  globalSlug: S,
+  options?: GlobalsOptions
+): Promise<GlobalList<GlobalEntry<S>>>;
 // Overload: When itemSlug is provided, return single result
 export async function getGlobals<T extends GlobalTypes = GlobalTypes>(
   globalSlug: string,
@@ -207,6 +248,22 @@ export async function getGlobals<T extends GlobalTypes = GlobalTypes>(
  * };
  * ```
  */
+// Typed by slug, as getGlobals.
+export async function getGlobalsFor<S extends FlatGlobalSlug>(
+  event: { locals: App.Locals; depends?: (id: string) => void },
+  globalSlug: S,
+  options?: GlobalsOptions
+): Promise<GlobalEntry<S> | null>;
+export async function getGlobalsFor<S extends RepeatableGlobalSlug>(
+  event: { locals: App.Locals; depends?: (id: string) => void },
+  globalSlug: S,
+  options: GlobalsOptions & ({ itemSlug: string } | { itemId: string })
+): Promise<GlobalEntry<S> | null>;
+export async function getGlobalsFor<S extends RepeatableGlobalSlug>(
+  event: { locals: App.Locals; depends?: (id: string) => void },
+  globalSlug: S,
+  options?: GlobalsOptions
+): Promise<GlobalList<GlobalEntry<S>>>;
 export async function getGlobalsFor<T extends GlobalTypes = GlobalTypes>(
   event: { locals: App.Locals; depends?: (id: string) => void },
   globalSlug: string,
@@ -715,6 +772,8 @@ async function enrichGlobalItem<T extends GlobalTypes = GlobalTypes>(
   if (includeTranslations) {
     enrichedItem.translations = await loadGlobalTranslations(enrichedItem.id, globalSlug);
   }
+
+  await attachEditRefs('global', globalSlug, enrichedItem);
 
   return enrichedItem as T;
 }

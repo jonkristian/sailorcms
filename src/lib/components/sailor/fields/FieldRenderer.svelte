@@ -40,6 +40,7 @@
   import SelectField from './SelectField.svelte';
   import ColorField from './ColorField.svelte';
   import TextField from './TextField.svelte';
+  import InlineTextField from './InlineTextField.svelte';
   import TextareaField from './TextareaField.svelte';
   import RelationField from './RelationField.svelte';
   import RelationBrowserField from './RelationBrowserField.svelte';
@@ -211,6 +212,15 @@
             <p class="text-muted-foreground">{m.field_wysiwyg_load_failed()}</p>
           </div>
         {/await}
+      {:else if (field.type === 'string' || field.type === 'text') && field.marks?.length}
+        <InlineTextField
+          id={inputId}
+          {describedBy}
+          value={value || ''}
+          marks={field.marks}
+          placeholder={field.placeholder}
+          onChange={updateValue}
+        />
       {:else if field.type === 'textarea'}
         <TextareaField
           id={inputId}

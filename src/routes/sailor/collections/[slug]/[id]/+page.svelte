@@ -34,9 +34,13 @@
     fromDndItems,
     buildGroupsFromPage,
     makeGroup,
-    groupsToPayload,
     type EditorGroup
   } from 'sailorcms/core/content/block-groups';
+  import {
+    buildBlocksFromPage,
+    buildFormData,
+    collectionPayload
+  } from 'sailorcms/core/content/editor-snapshot';
   import { blockGroupsEnabled } from '$sailor/generated/block-groups';
   import NestedList from 'sailorcms/components/sailor/dnd/NestedList.svelte';
   import BlockGroupContainer from 'sailorcms/components/sailor/BlockGroupContainer.svelte';
@@ -80,82 +84,6 @@
   const unsavedChanges = useUnsavedChanges(
     () => Object.keys(userChanges).length > 0 || blocksChanged
   );
-
-  function buildFormData(page: any): Record<string, any> {
-    return {
-      ...(page || {}),
-      title: page?.title || '',
-      slug: page?.slug || '',
-      status: page?.status || 'draft',
-      meta_title: page?.meta_title || '',
-      meta_description: page?.meta_description || ''
-    };
-  }
-
-  // Reshape the load function's `data.page.blocks` (server-side shape with
-  // `data` / `relations` / `fileRelations` split out) into the UI shape the
-  // form components consume (`{ id, blockType, content, sort, blockSchema }`).
-  // Used at component init *and* after a revision restore, when we re-init
-  // the local state from a freshly-invalidated load.
-  function buildBlocksFromPage(page: any): any[] {
-    return (page?.blocks || []).map((block: any) => {
-      const blockData = block.data;
-      const blockSchema = block.blockSchema;
-      const content: Record<string, any> = {};
-
-      Object.keys(blockData).forEach((key) => {
-        if (
-          !['id', 'collection_id', 'group_id', 'created_at', 'updated_at', 'sort'].includes(key)
-        ) {
-          content[key] = blockData[key];
-        }
-      });
-
-      if (block.relations && block.relations.length > 0) {
-        const arrayField = Object.entries(blockSchema.fields).find(
-          ([_, field]) => (field as any).type === 'array'
-        );
-        if (arrayField) {
-          const [fieldName, fieldDef] = arrayField;
-          const typedFieldDef = fieldDef as any;
-          content[fieldName] = block.relations.map((item: any) => {
-            const processedItem = { ...item };
-            if (typedFieldDef.items?.properties) {
-              Object.entries(typedFieldDef.items.properties).forEach(
-                ([itemFieldName, itemFieldDef]) => {
-                  const t = itemFieldDef as any;
-                  if (t.type === 'file' && processedItem[itemFieldName]) {
-                    if (
-                      typeof processedItem[itemFieldName] === 'object' &&
-                      processedItem[itemFieldName].id
-                    ) {
-                      processedItem[itemFieldName] = processedItem[itemFieldName].id;
-                    }
-                  }
-                }
-              );
-            }
-            return processedItem;
-          });
-        }
-      }
-
-      if (block.fileRelations) {
-        Object.entries(block.fileRelations).forEach(([fieldName, fileIds]) => {
-          content[fieldName] = fileIds as string[];
-        });
-      }
-
-      return {
-        id: block.id,
-        blockType: block.blockType,
-        content,
-        group_id: blockData.group_id ?? null,
-        sort: blockData.sort,
-        blockSchema
-      };
-    });
-  }
 
   let formData: Record<string, any> = $state(untrack(() => buildFormData(data.page)));
 
@@ -248,18 +176,11 @@
     submitting = true;
     try {
       // Prepare form data
-      const formPayload: Record<string, any> = {
-        ...formData,
-        ...(next ? { status: next } : {}),
-        blocks: blocks.map((block: any) => ({
-          id: block.id,
-          blockType: block.blockType,
-          group_id: block.group_id ?? null,
-          sort: block.sort,
-          content: block.content
-        })),
-        blockGroups: groupsToPayload(groups)
-      };
+      const formPayload = collectionPayload(
+        { ...formData, ...(next ? { status: next } : {}) },
+        blocks,
+        groups
+      );
 
       // Add SEO fields if SEO is enabled
       if (data.collectionType?.options?.seo) {

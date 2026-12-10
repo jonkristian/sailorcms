@@ -39,6 +39,10 @@ The building blocks of your content structure. Sailor provides many field types 
 
 Opt any collection or repeatable global into per-locale translations with `localized: true`. Editors get a locale switcher; each translation owns its own slug, status, blocks, and selections. Read API accepts `locale` + `fallback`.
 
+### On-Page Editing
+
+Mark parts of your templates with `edit()` and editors can change text, rich text and images right on the site, with undo and revisions.
+
 ---
 
 ## Next Steps
@@ -46,3 +50,4 @@ Opt any collection or repeatable global into per-locale translations with `local
 - [Learn about Templates]({{ site.baseurl }}{% link core-concepts/templates.md %})
 - [Explore Field Types]({{ site.baseurl }}{% link core-concepts/field-types.md %})
 - [Translate Content]({{ site.baseurl }}{% link core-concepts/content-translation.md %})
+- [Edit on the Page]({{ site.baseurl }}{% link core-concepts/on-page-editing.md %})

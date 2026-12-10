@@ -24,19 +24,19 @@ export interface Article {
   meta_description?: string;
   og_title?: string;
   og_description?: string;
-  og_image?: string;
+  og_image?: FileValue | null;
   canonical_url?: string;
   noindex?: boolean;
   summary?: string;
   featured?: boolean;
   readingTime?: number;
-  heroImage?: string;
-  gallery?: string;
+  heroImage?: FileValue | null;
+  gallery?: FileValue[];
   tags?: Tag[];
   categories?: TopicGlobal[];
   section?: TopicGlobal;
   guides?: Guide[];
-  linkGroups?: { label?: string; pinned?: boolean; icon?: string; links?: { title?: string; href?: string }[] }[];
+  linkGroups?: { id: string; label?: string; pinned?: boolean; icon?: FileValue | null; links?: { id: string; title?: string; href?: string }[] }[];
 }
 
 export interface Guide {
@@ -51,10 +51,10 @@ export interface Guide {
   parent_id?: string;
   last_modified_by?: string;
   body?: string;
-  cover?: string;
+  cover?: FileValue | null;
   tags?: Tag[];
   related?: Article[];
-  steps?: { title?: string; parent_id?: string }[];
+  steps?: { id: string; title?: string; parent_id?: string }[];
 }
 
 // Global Types
@@ -65,9 +65,9 @@ export interface SiteGlobal {
   last_modified_by?: string;
   email?: string;
   maintenance?: boolean;
-  logo?: string;
-  socialLinks?: { title?: string; url?: string }[];
-  footerColumns?: { heading?: string; icon?: string; links?: { label?: string; url?: string }[] }[];
+  logo?: FileValue | null;
+  socialLinks?: { id: string; title?: string; url?: string }[];
+  footerColumns?: { id: string; heading?: string; icon?: FileValue | null; links?: { id: string; label?: string; url?: string }[] }[];
 }
 
 export interface TopicGlobal {
@@ -82,7 +82,7 @@ export interface TopicGlobal {
   parent_id?: TopicGlobal;
   last_modified_by?: string;
   description?: string;
-  image?: string;
+  image?: FileValue | null;
   articles?: Article[];
 }
 
@@ -100,7 +100,7 @@ export interface FaqGlobal {
   answer?: string;
   featured?: boolean;
   tags?: Tag[];
-  attachments?: string;
+  attachments?: FileValue[];
   relatedTopics?: TopicGlobal[];
 }
 
@@ -115,31 +115,35 @@ export interface NavGlobal {
   sort?: number;
   parent_id?: string;
   last_modified_by?: string;
-  items?: { label?: string; url?: string; parent_id?: string }[];
+  items?: { id: string; label?: string; url?: string; parent_id?: string }[];
 }
 
 // Block Types
 export interface HeroBlock {
   blockType: 'hero';
   id: string;
+  collection_id: string;
+  group_id?: string | null;
   created_at: Date;
   updated_at: Date;
   title?: string;
   sort: number;
-  image?: string;
-  ctaButtons?: { text?: string; url?: string }[];
+  image?: FileValue | null;
+  ctaButtons?: { id: string; text?: string; url?: string }[];
 }
 
 export interface CardsBlock {
   blockType: 'cards';
   id: string;
+  collection_id: string;
+  group_id?: string | null;
   created_at: Date;
   updated_at: Date;
   title?: string;
   sort: number;
   heading?: string;
   picks?: Article[];
-  cards?: { title?: string; image?: string; links?: { label?: string; url?: string }[] }[];
+  cards?: { id: string; title?: string; image?: FileValue | null; links?: { id: string; label?: string; url?: string }[] }[];
 }
 
 // Union Types
@@ -148,6 +152,35 @@ export type CollectionTypes = Article | Guide;
 export type GlobalTypes = SiteGlobal | TopicGlobal | FaqGlobal | NavGlobal;
 
 export type BlockTypes = HeroBlock | CardsBlock;
+
+// Slug Maps
+export interface CollectionMap {
+  'articles': Article;
+  'guides': Guide;
+}
+
+export interface GlobalMap {
+  'site': SiteGlobal;
+  'topics': TopicGlobal;
+  'faq': FaqGlobal;
+  'nav': NavGlobal;
+}
+
+export interface BlockMap {
+  'hero': HeroBlock;
+  'cards': CardsBlock;
+}
+
+/** Globals with one entry (`dataType: 'flat'`): `getGlobals` returns the entry itself. */
+export type FlatGlobalSlug = 'site';
+
+/** A file field: its id, or the file itself when loaded with `loadFullFileObjects`. */
+export type FileValue = string | File;
+
+/** A block group's settings (`blocks.groups` in settings.ts), as its node carries them. */
+export interface BlockGroupSettings {
+  layout?: 'stack' | 'grid' | null;
+}
 
 // Core Table Types
 export interface User {

@@ -161,7 +161,8 @@ async function generateSchema() {
     blockDefinitions,
     CORE_FIELDS,
     SEO_FIELDS,
-    FIELD_TS_TYPES
+    FIELD_TS_TYPES,
+    groupFields
   });
 
   generateFieldConfigs(targetDir, {
@@ -516,7 +517,8 @@ function generateTypes(
     blockDefinitions,
     CORE_FIELDS,
     SEO_FIELDS,
-    FIELD_TS_TYPES
+    FIELD_TS_TYPES,
+    groupFields = {}
   }
 ) {
   // Shared field-type → TS map (single source of truth in core/types.ts), read
@@ -682,9 +684,12 @@ function generateTypes(
     const coreFields = [
       `  blockType: '${slug}';`,
       '  id: string;',
+      '  collection_id: string;',
+      '  group_id?: string | null;',
+      '  sort: number;',
       '  created_at: Date;',
       '  updated_at: Date;'
-    ];
+    ].filter((line) => !(line.trim().split(/[?:]/)[0] in config.fields));
 
     const fields = Object.entries(config.fields)
       .map(([fieldName, fieldDef]) => {
@@ -703,31 +708,57 @@ function generateTypes(
     typeDefinitions.push('');
   }
 
-  // Generate union types
+  // Generate union types; `never` for a kind the project has none of, so
+  // Sailor's own code can always import them
   typeDefinitions.push('// Union Types');
-  const collectionTypes = Object.values(fieldConfigs.collections)
-    .map((config) => collectionTypeName(config))
-    .join(' | ');
-  if (collectionTypes) {
-    typeDefinitions.push(`export type CollectionTypes = ${collectionTypes};`);
-    typeDefinitions.push('');
-  }
+  const union = (configs, name) => configs.map((config) => name(config)).join(' | ') || 'never';
+  const collectionConfigs = Object.values(fieldConfigs.collections);
+  const globalConfigs = Object.values(fieldConfigs.globals);
+  const blockConfigs = Object.values(fieldConfigs.blocks);
+  typeDefinitions.push(
+    `export type CollectionTypes = ${union(collectionConfigs, collectionTypeName)};`
+  );
+  typeDefinitions.push('');
+  typeDefinitions.push(`export type GlobalTypes = ${union(globalConfigs, globalTypeName)};`);
+  typeDefinitions.push('');
+  typeDefinitions.push(`export type BlockTypes = ${union(blockConfigs, blockTypeName)};`);
+  typeDefinitions.push('');
 
-  const globalTypes = Object.values(fieldConfigs.globals)
-    .map((config) => globalTypeName(config))
-    .join(' | ');
-  if (globalTypes) {
-    typeDefinitions.push(`export type GlobalTypes = ${globalTypes};`);
+  // Slug → type maps, so `getCollections('posts')` and `getGlobals('faq')`
+  // return their own types without a cast
+  const map = (name, configs, typeName) => {
+    typeDefinitions.push(`export interface ${name} {`);
+    for (const config of configs) typeDefinitions.push(`  '${config.slug}': ${typeName(config)};`);
+    typeDefinitions.push('}');
     typeDefinitions.push('');
+  };
+  typeDefinitions.push('// Slug Maps');
+  map('CollectionMap', collectionConfigs, collectionTypeName);
+  map('GlobalMap', globalConfigs, globalTypeName);
+  map('BlockMap', blockConfigs, blockTypeName);
+  const flat = globalConfigs.filter((config) => config.dataType === 'flat');
+  typeDefinitions.push(
+    "/** Globals with one entry (`dataType: 'flat'`): `getGlobals` returns the entry itself. */"
+  );
+  typeDefinitions.push(
+    `export type FlatGlobalSlug = ${flat.map((config) => `'${config.slug}'`).join(' | ') || 'never'};`
+  );
+  typeDefinitions.push('');
+  typeDefinitions.push(
+    '/** A file field: its id, or the file itself when loaded with `loadFullFileObjects`. */'
+  );
+  typeDefinitions.push('export type FileValue = string | File;');
+  typeDefinitions.push('');
+  // Unset settings come back null, so each is optional and nullable
+  typeDefinitions.push(
+    "/** A block group's settings (`blocks.groups` in settings.ts), as its node carries them. */"
+  );
+  typeDefinitions.push('export interface BlockGroupSettings {');
+  for (const [name, def] of Object.entries(groupFields)) {
+    typeDefinitions.push(`  ${name}?: ${getTypeScriptType(def)} | null;`);
   }
-
-  const blockTypes = Object.values(fieldConfigs.blocks)
-    .map((config) => blockTypeName(config))
-    .join(' | ');
-  if (blockTypes) {
-    typeDefinitions.push(`export type BlockTypes = ${blockTypes};`);
-    typeDefinitions.push('');
-  }
+  typeDefinitions.push('}');
+  typeDefinitions.push('');
 
   // Add core table types
   typeDefinitions.push('// Core Table Types');
@@ -905,7 +936,9 @@ function getTypeScriptType(fieldDef) {
 
     case 'array': {
       const itemType = fieldDef.items ? getTypeScriptType(fieldDef.items) : 'any';
-      return `${itemType}[]`;
+      // Rows are stored one per table row, so each comes back with its id
+      const row = itemType.startsWith('{ ') ? `{ id: string; ${itemType.slice(2)}` : itemType;
+      return `${row}[]`;
     }
 
     case 'object': {
@@ -922,6 +955,11 @@ function getTypeScriptType(fieldDef) {
 
     case 'blocks':
       return 'any[]'; // Block array
+
+    case 'file': {
+      const multiple = fieldDef.items?.multiple ?? fieldDef.file?.multiple;
+      return multiple ? 'FileValue[]' : 'FileValue | null';
+    }
 
     // Legacy aliases accepted in templates but not in the FieldType union.
     case 'url':

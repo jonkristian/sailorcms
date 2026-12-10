@@ -400,6 +400,8 @@ export const settingsGlobal: GlobalDefinition = {
 };
 ```
 
+A flat global keeps its one row under the global's slug as the row id (`id = 'settings'` here). The admin does this for you; a seed or migration script that writes the row itself must do the same, or `getGlobals('settings')` won't find it. `npx sailor doctor` reports a row stored under another id.
+
 ### Repeatable Global (Multiple Entries)
 
 ```typescript

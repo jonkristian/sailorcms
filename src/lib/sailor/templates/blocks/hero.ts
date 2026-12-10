@@ -15,7 +15,9 @@ export const heroBlock = {
     },
     subtitle: {
       type: 'string',
-      label: 'Subtitle'
+      label: 'Subtitle',
+      // An accent word in the line, in the site's own italic or bold
+      marks: ['italic', 'bold']
     },
     content: {
       type: 'wysiwyg',

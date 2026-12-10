@@ -2,6 +2,36 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.3.0] - 10 December 2026
+
+### Upgrading
+
+- Run `npx sailor core:update`, then `npx sailor db:update`.
+- Block group settings are typed from the template now, without the `unknown` index signature; code reading a setting the template doesn't declare stops compiling.
+- The default site serves pages at `/<slug>` through a catch-all route and redirects other paths to the page's url. `core:init` leaves existing site routes alone; copy the new ones over if you want them.
+
+### Added
+
+- On-page editing: signed-in editors switch on edit mode from the site widget and edit the page in place. Text and rich text are typed on the page, images open the file picker, select, boolean and date fields open a chooser, and list rows are editable too. Saves publish with undo and record a revision.
+- `edit()`, `withEdit` and `EditSource` mark up a page's fields and blocks for editing; see the on-page editing docs.
+- A block badge names the block and lists the fields the page doesn't show, with a link to the admin.
+- `marks` option on string and text fields: bold, italic and the like, stored as inline HTML, with a one-line editor.
+- Generated types by slug: `CollectionMap`, `GlobalMap`, `BlockMap` and `BlockGroupSettings`; `getCollections` and `getGlobals` are typed by slug, and array rows carry `id`.
+- Gmail sender: an admin can connect the sending account from the mail settings page.
+
+### Changed
+
+- The site widget is an account menu with edit mode, admin and profile links and sign out.
+- Sail loader: one wave, as in the logo.
+- File picker: clicking a row selects the file.
+- SEO falls back to the site description; the search page is noindex.
+
+### Fixed
+
+- Blocks marked deleted showed on the site and in the editor.
+- SVGs broke in the image transform.
+- Leaving unsaved changes asks in the browser's own prompt again; the admin dialog in 2.2.0 broke back, reload and external links.
+
 ## [2.2.0] - 3 December 2026
 
 ### Upgrading

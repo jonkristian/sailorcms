@@ -842,7 +842,6 @@
   fileType="image"
   multiple={false}
   open={showImagePicker}
-  selectOnRowClick={true}
   onSelect={handleImageSelect}
   onOpenChange={(isOpen) => (showImagePicker = isOpen)}
 />

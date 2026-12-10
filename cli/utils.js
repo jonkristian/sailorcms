@@ -254,7 +254,7 @@ async function mirrorSailorIntoConsumer({ targetDir, mode, force = false }) {
   }
 
   if (isInit) {
-    await setupRoutes(targetDir);
+    await setupRoutes(targetDir, force);
     const cfgResult = await setupConfigFiles(targetDir, force);
     return { manual: cfgResult?.manual || [] };
   }
@@ -307,13 +307,24 @@ export async function updateSailorCoreFiles(targetDir) {
   await mirrorSailorIntoConsumer({ targetDir, mode: 'update' });
 }
 
-export async function setupRoutes(targetDir) {
+/**
+ * The admin's routes are Sailor's and always replaced. The starter site's are
+ * the project's once copied: only files that don't exist yet are added, so
+ * running init in an existing app never replaces its own layout or pages.
+ */
+export async function setupRoutes(targetDir, force = false) {
   const routesDir = path.join(targetDir, 'src', 'routes');
   const sailorRoutesDir = path.join(routesDir, 'sailor');
   await fs.ensureDir(sailorRoutesDir);
   const mainProjectRoutesDir = path.join(__dirname, '..', 'src', 'routes');
   if (await fs.pathExists(mainProjectRoutesDir)) {
-    await fs.copy(mainProjectRoutesDir, routesDir, { overwrite: true });
+    const mainSailorRoutesDir = path.join(mainProjectRoutesDir, 'sailor');
+    await fs.copy(mainProjectRoutesDir, routesDir, {
+      overwrite: force,
+      filter: (src) =>
+        src !== mainSailorRoutesDir && !src.startsWith(mainSailorRoutesDir + path.sep)
+    });
+    await fs.copy(mainSailorRoutesDir, sailorRoutesDir, { overwrite: true });
   }
 }
 

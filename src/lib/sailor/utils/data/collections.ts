@@ -1,3 +1,5 @@
+import { dev } from '$app/env';
+import { log } from 'sailorcms/core/utils/logger';
 import { db } from 'sailorcms/core/db/index.server';
 import { sql, ne, eq, and, asc, desc, count, inArray, type SQL } from 'drizzle-orm';
 import { hydrate, listSource, resolveItem } from 'sailorcms/core/content/rows.server';
@@ -8,7 +10,9 @@ import {
   type BlockWithRelations,
   type BlockOrGroup
 } from './blocks';
-import type { CollectionTypes } from '$sailor/generated/types';
+import type { BlockTypes, CollectionMap, CollectionTypes } from '$sailor/generated/types';
+import type { TypedBlockOrGroup } from '../blocks';
+import type { EditRef } from 'sailorcms/core/edit/edit-ref';
 import type { Pagination } from 'sailorcms/core/types';
 import type { BreadcrumbItem } from '../types';
 import { getCollectionType } from 'sailorcms/core/utils/db.server';
@@ -18,6 +22,7 @@ import { getGlobals } from './globals';
 import { type RelationStatus } from './loaders/relation-loader';
 import { resolveRelationFilter } from './loaders/relation-filter';
 import { assertAccess, AccessDeniedError } from './access';
+import { attachEditRefs } from 'sailorcms/core/edit/edit-mode.server';
 import { parseDate, groupItemsByField } from './internal';
 // Internal use of the pure i18n config helper. Re-export below makes it part
 // of this module's public surface for back-compat with existing server-side
@@ -215,6 +220,35 @@ export type CollectionsMultipleResult<T extends CollectionTypes = CollectionType
 };
 
 /**
+ * An item of a known collection as `getCollections` returns it: the generated
+ * type plus what the read adds. `B` is what its blocks are, flat or grouped.
+ */
+export type CollectionEntry<S extends keyof CollectionMap, B = BlockTypes> = CollectionMap[S] & {
+  url: string;
+  breadcrumbs?: BreadcrumbItem[];
+  blocks?: B[];
+  /** With `includeTranslations`: the item's languages. */
+  translations?: Array<{ locale: string; slug?: string; status?: string; updated_at?: Date }>;
+  /** Set when another language's row stands in for the one asked for. */
+  isFallback?: boolean;
+  requestedLocale?: string;
+  /** For an editor in edit mode: what `edit()` reads. */
+  _edit?: EditRef;
+};
+
+/** A list of items, as a known collection returns it. */
+export type CollectionList<I> = {
+  items: I[];
+  total: number;
+  hasMore: boolean;
+  pagination?: Pagination;
+  grouped?: Record<string, I[]>;
+};
+
+type SingleOptions = CollectionsOptions & ({ itemSlug: string } | { itemId: string });
+type Grouped = { includeBlocks: 'grouped' };
+
+/**
  * Get collections - single function for all collection queries
  *
  * ⚠️  SECURITY: Always pass user context for permission filtering in production!
@@ -246,6 +280,25 @@ export type CollectionsMultipleResult<T extends CollectionTypes = CollectionType
  * });
  * ```
  */
+// Overloads for a collection the project defines, by its slug: the result is
+// its generated type, with no cast. Listed first; any other slug, or an
+// explicit type argument, falls through to the generic ones below.
+export async function getCollections<S extends keyof CollectionMap>(
+  collectionSlug: S,
+  options: SingleOptions & Grouped
+): Promise<CollectionEntry<S, TypedBlockOrGroup> | null>;
+export async function getCollections<S extends keyof CollectionMap>(
+  collectionSlug: S,
+  options: SingleOptions
+): Promise<CollectionEntry<S> | null>;
+export async function getCollections<S extends keyof CollectionMap>(
+  collectionSlug: S,
+  options: CollectionsOptions & Grouped
+): Promise<CollectionList<CollectionEntry<S, TypedBlockOrGroup>>>;
+export async function getCollections<S extends keyof CollectionMap>(
+  collectionSlug: S,
+  options?: CollectionsOptions
+): Promise<CollectionList<CollectionEntry<S>>>;
 // Overload: single item + `includeBlocks: 'grouped'` → `.blocks` is the grouping
 // tree (`BlockOrGroup[]`), so a page loads its item and grouped blocks in one
 // call — no separate `getBlockTree(item.id)` round-trip. Listed before the plain
@@ -312,6 +365,27 @@ export async function getCollections<T extends CollectionTypes = CollectionTypes
  * non-localized reads. `getCollectionsFor` is the sugar for the "this is a
  * request-scoped read" common case.
  */
+// Typed by slug, as getCollections.
+export async function getCollectionsFor<S extends keyof CollectionMap>(
+  event: { locals: App.Locals; depends?: (id: string) => void },
+  collectionSlug: S,
+  options: SingleOptions & Grouped
+): Promise<CollectionEntry<S, TypedBlockOrGroup> | null>;
+export async function getCollectionsFor<S extends keyof CollectionMap>(
+  event: { locals: App.Locals; depends?: (id: string) => void },
+  collectionSlug: S,
+  options: SingleOptions
+): Promise<CollectionEntry<S> | null>;
+export async function getCollectionsFor<S extends keyof CollectionMap>(
+  event: { locals: App.Locals; depends?: (id: string) => void },
+  collectionSlug: S,
+  options: CollectionsOptions & Grouped
+): Promise<CollectionList<CollectionEntry<S, TypedBlockOrGroup>>>;
+export async function getCollectionsFor<S extends keyof CollectionMap>(
+  event: { locals: App.Locals; depends?: (id: string) => void },
+  collectionSlug: S,
+  options?: CollectionsOptions
+): Promise<CollectionList<CollectionEntry<S>>>;
 // Single item + grouped blocks in one call — see the matching getCollections overload.
 export async function getCollectionsFor<T extends CollectionTypes = CollectionTypes>(
   event: { locals: App.Locals; depends?: (id: string) => void },
@@ -771,6 +845,22 @@ async function loadCollectionTranslations(
 /**
  * Enrich a single collection item with blocks, breadcrumbs, authors, etc.
  */
+const warnedGrouped = new Set<string>();
+
+/**
+ * In development, says once per collection when a flat block list comes from
+ * an item whose blocks sit in groups: the page renders without them as rows,
+ * which is easy to miss. `includeBlocks: 'grouped'` returns the tree.
+ */
+function warnIfGrouped(collectionSlug: string, blocks: unknown) {
+  if (warnedGrouped.has(collectionSlug) || !Array.isArray(blocks)) return;
+  if (!blocks.some((block) => (block as { group_id?: unknown })?.group_id)) return;
+  warnedGrouped.add(collectionSlug);
+  log.warn(
+    `getCollections('${collectionSlug}'): includeBlocks: true returns blocks flat, but this item groups them. Use includeBlocks: 'grouped' to get the groups.`
+  );
+}
+
 async function enrichCollectionItem(
   item: any,
   collectionSlug: string,
@@ -825,6 +915,7 @@ async function enrichCollectionItem(
       includeBlocks === 'grouped'
         ? await loadGroupedBlocksForCollection(blockParentId, { status, loadFullFileObjects })
         : await loadBlocksForCollection(blockParentId, { status, loadFullFileObjects });
+    if (dev && includeBlocks === true) warnIfGrouped(collectionSlug, enrichedItem.blocks);
   }
 
   // Populate user references if requested
@@ -860,6 +951,8 @@ async function enrichCollectionItem(
       collectionSlug
     );
   }
+
+  await attachEditRefs('collection', collectionSlug, enrichedItem);
 
   return enrichedItem;
 }

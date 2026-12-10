@@ -10,6 +10,7 @@ export const pagesCollection: CollectionDefinition = {
   icon: 'Layout',
   options: {
     titleField: 'title',
+    basePath: '/', // Pages live at /<slug>, a child page at /<parent>/<slug>
     seo: true,
     blocks: true, // Enable blocks for flexible page layouts
     sortable: true, // Enable sortable up/down reordering for pages

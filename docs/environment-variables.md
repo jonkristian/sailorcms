@@ -88,8 +88,8 @@ Sends mail as a Google account that an admin has connected to a Sailor user — 
 1. Create a Google OAuth 2.0 client in [Google Cloud Console](https://console.cloud.google.com) (type: Web application). Add redirect URI `{PUBLIC_BASE_URL}/sailor/api/auth/callback/google`.
 2. **Enable the Gmail API** for the same project in the API Library — otherwise sends fail with `403 Gmail API has not been used`.
 3. Move the OAuth consent screen to **In Production** in Google Cloud Console — Testing-mode refresh tokens expire after 7 days.
-4. Set the env vars below, restart, then go to `/sailor/account` and click **Connect Google** to grant the `gmail.send` scope.
-5. In `/sailor/settings/mail`, switch driver to **gmail** and pick the active sender account.
+4. Set the env vars below and restart.
+5. In `/sailor/settings/mail`, switch driver to **gmail**, click **Connect Google** to grant the `gmail.send` scope (or connect from `/sailor/account`), then pick the active sender account.
 
 ```env
 GOOGLE_CLIENT_ID=

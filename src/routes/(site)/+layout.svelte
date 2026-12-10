@@ -4,6 +4,7 @@
   import SailLogo from 'sailorcms/components/sailor/harbour/SailLogo.svelte';
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
+  import { edit } from 'sailorcms/utils/edit';
 
   let { children, data } = $props();
 
@@ -37,26 +38,28 @@
   </main>
 
   <footer class="site-footer">
-    <div class="wrap footer-grid">
+    <div class="wrap footer-grid" {...edit(data.details)}>
       <div class="footer-about">
         <p class="footer-name">{siteName}</p>
-        {#if data.details.address}
+        {#if data.details?.address}
           <!-- The address is rich text from Site Details -->
-          <div class="footer-address">{@html data.details.address}</div>
+          <div class="footer-address" {...edit(data.details, 'address')}>
+            {@html data.details?.address}
+          </div>
         {/if}
       </div>
-      {#if data.details.email || data.details.socialMedia?.length}
+      {#if data.details?.email || data.details?.socialMedia?.length}
         <ul class="footer-links">
-          {#if data.details.email}
-            <li><a href="mailto:{data.details.email}">{data.details.email}</a></li>
+          {#if data.details?.email}
+            <li><a href="mailto:{data.details?.email}">{data.details?.email}</a></li>
           {/if}
-          {#each data.details.socialMedia ?? [] as link (link.url)}
+          {#each data.details?.socialMedia ?? [] as link (link.url)}
             <li><a href={link.url} rel="noopener noreferrer" target="_blank">{link.title}</a></li>
           {/each}
         </ul>
       {/if}
       <p class="footer-small">
-        {data.details.footerText || `© ${new Date().getFullYear()} ${siteName}`}
+        {data.details?.footerText || `© ${new Date().getFullYear()} ${siteName}`}
         <span>Runs on <a href="https://github.com/jonkristian/sailorcms">Sailor</a></span>
       </p>
     </div>

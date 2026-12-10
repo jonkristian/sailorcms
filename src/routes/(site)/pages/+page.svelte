@@ -22,7 +22,7 @@
     <ul class="entries">
       {#each data.pages as item (item.id || item.slug)}
         <li class="entry">
-          <h2><a href={resolve('/(site)/pages/[slug]', { slug: item.slug })}>{item.title}</a></h2>
+          <h2><a href={resolve('/(site)/[...path]', { path: item.url.slice(1) })}>{item.title}</a></h2>
           {#if item.excerpt}<p>{item.excerpt}</p>{/if}
         </li>
       {/each}

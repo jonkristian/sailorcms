@@ -1,4 +1,5 @@
 import { blockGroupColumns } from '$sailor/generated/block-groups';
+import type { BlockGroupSettings, BlockTypes } from '$sailor/generated/types';
 
 // Pure, client-safe block types + guard. These live here (not in
 // `utils/data/blocks.ts`, which pulls in `db`) so `.svelte` components can
@@ -6,11 +7,9 @@ import { blockGroupColumns } from '$sailor/generated/block-groups';
 
 export interface BlockWithRelations {
   id: string;
-  // Deliberately generic `string`, not the generated discriminated `BlockTypes`:
-  // keeps this client-safe type decoupled from generation and preserves the meta
-  // fields below (`collection_id`/`group_id`/`sort`) that `BlockTypes` omits.
-  // Consumers narrow at the render boundary via `node as unknown as BlockTypes`;
-  // full auto-narrowing is blocked by file fields (typed `string`, loaded as objects).
+  // Generic `string`, for blocks read without knowing their collection. Reads of
+  // a known collection give the generated `BlockTypes` union instead, which
+  // narrows on `blockType`.
   blockType: string;
   collection_id: string;
   group_id?: string | null;
@@ -33,9 +32,26 @@ export interface BlockGroupNode {
 
 export type BlockOrGroup = BlockWithRelations | BlockGroupNode;
 
+/**
+ * A group in the block tree with its blocks and settings typed: what
+ * `getCollections` gives for a known collection with `includeBlocks: 'grouped'`. Narrow a block with
+ * `switch (block.blockType)`.
+ */
+export interface TypedBlockGroup extends BlockGroupSettings {
+  _type: 'group';
+  id: string;
+  sort: number;
+  blocks: BlockTypes[];
+}
+
+/** A node of the typed block tree: a block of one of the project's templates, or a group. */
+export type TypedBlockOrGroup = BlockTypes | TypedBlockGroup;
+
 /** Type guard: is this tree node a group container? */
-export function isBlockGroup(node: BlockOrGroup): node is BlockGroupNode {
-  return (node as BlockGroupNode)?._type === 'group';
+export function isBlockGroup(node: TypedBlockOrGroup): node is TypedBlockGroup;
+export function isBlockGroup(node: BlockOrGroup): node is BlockGroupNode;
+export function isBlockGroup(node: BlockOrGroup | TypedBlockOrGroup): boolean {
+  return (node as { _type?: string })?._type === 'group';
 }
 
 /**

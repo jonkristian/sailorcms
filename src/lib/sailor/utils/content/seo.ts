@@ -94,6 +94,8 @@ export async function extractSEO(
   item: SEOItemInput,
   options: {
     siteName?: string;
+    /** The site's description from settings, for items with no description of their own. */
+    siteDescription?: string;
     /** BCP-47 — pass `siteConfig.lang` from `getSiteSettings()`. The static
      *  site language; used as the og:locale fallback when `contentLocale`
      *  isn't provided (i.e. on non-localized sites). */
@@ -117,6 +119,7 @@ export async function extractSEO(
 ): Promise<SEOData> {
   const {
     siteName,
+    siteDescription,
     siteLang,
     contentLocale,
     ogType = 'website',
@@ -131,8 +134,9 @@ export async function extractSEO(
     title = generateTitle(title, siteName);
   }
 
-  // Description with fallbacks: meta_description > excerpt > description
-  const description = item.meta_description || item.excerpt || item.description || '';
+  // Description with fallbacks: meta_description > excerpt > description > the site's
+  const description =
+    item.meta_description || item.excerpt || item.description || siteDescription || '';
 
   // Open Graph with fallbacks
   const ogTitle = item.og_title || item.meta_title || title;

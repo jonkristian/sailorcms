@@ -55,6 +55,11 @@ export interface SaveInput {
   dates?: { created?: Date; updated?: Date };
   /** Run the template's lifecycle hooks after the save. Defaults to true; imports turn them off. */
   hooks?: boolean;
+  /**
+   * Record a revision of the submitted values. Defaults to true; a save of a
+   * single field records its own snapshot of the whole item instead.
+   */
+  revision?: boolean;
 }
 
 export type SaveResult =
@@ -77,6 +82,7 @@ export interface SavedEntity {
   data: Record<string, unknown>;
   user: SaveUser | null;
   hooks: boolean;
+  revision: boolean;
 }
 
 /** A many-to-many as `generated/relations.ts` lists it. */
@@ -187,6 +193,7 @@ export function createSaveModule(deps: SaveDeps) {
 
     if (!locales) {
       const values = only(columns, main);
+      fillSlug(values, main, !existingMain);
       if (values.slug) {
         values.slug = await findUniqueSlug(tx, {
           table: main,
@@ -245,10 +252,7 @@ export function createSaveModule(deps: SaveDeps) {
         .where(and(eq(locales[fk], itemId), eq(locales.locale, locale)))
         .limit(1);
 
-      if (!existingLocale && !localeValues.slug && hasColumn(locales, 'slug')) {
-        const title = localeValues.title ?? columns.title;
-        if (typeof title === 'string' && title) localeValues.slug = slugify(title);
-      }
+      fillSlug(localeValues, locales, !existingLocale, columns.title);
       if (localeValues.slug) {
         localeValues.slug = await findUniqueSlug(tx, {
           table: locales,
@@ -303,7 +307,8 @@ export function createSaveModule(deps: SaveDeps) {
       created,
       data,
       user,
-      hooks: input.hooks !== false
+      hooks: input.hooks !== false,
+      revision: input.revision !== false
     };
   }
 
@@ -542,6 +547,21 @@ export function createSaveModule(deps: SaveDeps) {
     await writeChildren(tx, 'block', type, id, id, children, now);
   }
 
+  /**
+   * An item needs a slug for its URL: an empty one, or none on a new row, is
+   * made from the title, as the editor's "Generate slug from title" would.
+   */
+  function fillSlug(
+    values: Record<string, unknown>,
+    t: Loose,
+    creating: boolean,
+    title: unknown = values.title
+  ): void {
+    if (!hasColumn(t, 'slug') || values.slug) return;
+    if (!creating && !('slug' in values)) return;
+    if (typeof title === 'string' && title.trim()) values.slug = slugify(title);
+  }
+
   /** Empty values for required block columns the submission left out. */
   function requiredBlanks(
     fields: Record<string, FieldConfig>,
@@ -620,7 +640,8 @@ export function createSaveModule(deps: SaveDeps) {
       created: false,
       data: input.data ?? {},
       user,
-      hooks: input.hooks !== false
+      hooks: input.hooks !== false,
+      revision: input.revision !== false
     };
   }
 

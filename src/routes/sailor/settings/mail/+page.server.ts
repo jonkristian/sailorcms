@@ -46,9 +46,11 @@ export const load = async ({ locals, url }: { locals: App.Locals; url: URL }) =>
   // Gmail will send). Future drivers (Outlook etc.) appear here automatically
   // once they declare their oauthRequirement.
   const candidatesByDriver: Record<string, Array<{ id: string; userLabel: string }>> = {};
+  const requirementByDriver: Record<string, { providerId: string; scope: string }> = {};
   for (const name of driverNames) {
     const req = getMailOAuthRequirementFor(name);
     if (!req) continue;
+    requirementByDriver[name] = { providerId: req.providerId, scope: req.scope };
     const rows = await db
       .select({
         id: accounts.id,
@@ -103,6 +105,7 @@ export const load = async ({ locals, url }: { locals: App.Locals; url: URL }) =>
     activeDriver,
     senderAccountId,
     candidatesByDriver,
+    requirementByDriver,
     mailConfigured: await isMailConfigured(),
     envSettings,
     events,

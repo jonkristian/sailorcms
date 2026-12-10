@@ -115,7 +115,7 @@ const posts = await getCollections<Post>('posts', {
 | `siblingOf`           | `string`                          | Get siblings of this item                                                                                                                                                                                                                                |
 | `excludeCurrent`      | `boolean`                         | Exclude current item from siblings query (default: `true`)                                                                                                                                                                                               |
 | `status`              | `'published' \| 'draft' \| 'all'` | Filter by status (default: `'published'`)                                                                                                                                                                                                                |
-| `includeBlocks`       | `boolean`                         | Load blocks for items (default: `true`)                                                                                                                                                                                                                  |
+| `includeBlocks`       | `boolean \| 'grouped'`            | Load blocks for items (default: `true`). `true` gives a flat list; `'grouped'` gives the tree with block groups as nodes, which a page built with groups needs. In development a warning says when `true` meets grouped blocks.                          |
 | `includeBreadcrumbs`  | `boolean`                         | Generate breadcrumb navigation (default: `false`)                                                                                                                                                                                                        |
 | `includeAuthors`      | `boolean`                         | Populate author details (default: `false`)                                                                                                                                                                                                               |
 | `loadFullFileObjects` | `boolean`                         | File fields, the item's and its blocks', as file objects with url, alt and title instead of IDs (default: `false`)                                                                                                                                       |
@@ -164,6 +164,30 @@ type CollectionsMultipleResult<T> = {
 ## Globals
 
 The `getGlobals()` function handles all global queries with the same intelligent single/multiple return pattern.
+
+What comes back depends on the global and the options:
+
+| Global and options                      | Returns                                              |
+| --------------------------------------- | ---------------------------------------------------- |
+| Repeatable, no `itemSlug` / `itemId`    | `{ items, total, hasMore }`, always, even when empty |
+| Repeatable, with `itemSlug` or `itemId` | The item, or `null`                                  |
+| Flat (`dataType: 'flat'`)               | Its one item, or `null`; no options needed           |
+
+### Types come from the slug
+
+Called with the slug of a collection or global your templates define, `getCollections` and `getGlobals` return its generated type, with no type argument or cast:
+
+```typescript
+const page = await getCollections('pages', { itemSlug: 'about' }); // Page & { url, blocks, … } | null
+const details = await getGlobals('details'); // DetailGlobal | null (a flat global)
+const faq = await getGlobals('faq'); // { items: FaqGlobal[], … }
+
+for (const block of page?.blocks ?? []) {
+  if (block.blockType === 'hero') block.subtitle; // narrowed to HeroBlock
+}
+```
+
+With `includeBlocks: 'grouped'`, blocks are `TypedBlockOrGroup`: tell groups apart with `isBlockGroup(node)`. A file field is `FileValue`: its id, or the file object with `loadFullFileObjects`. A slug only known at runtime, or an explicit type argument (`getCollections<Post>(…)`), gives the looser types as before.
 
 ```typescript
 import { getGlobals } from 'sailorcms/utils/index';
@@ -217,25 +241,26 @@ const faq = await getGlobals('faq', { locale: 'nb-NO', fallback: 'default' });
 
 ### Global Options
 
-| Option                | Type                    | Description                                                                                                                                                                                                                                            |
-| --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `itemSlug`            | `string`                | Get specific item by slug (returns single item)                                                                                                                                                                                                        |
-| `itemId`              | `string`                | Get specific item by ID (returns single item)                                                                                                                                                                                                          |
-| `parentId`            | `string`                | Get children of this parent                                                                                                                                                                                                                            |
-| `siblingOf`           | `string`                | Get siblings of this item                                                                                                                                                                                                                              |
-| `excludeCurrent`      | `boolean`               | Exclude current item from siblings query (default: `true`)                                                                                                                                                                                             |
-| `withRelations`       | `boolean`               | Include relations for items (default: `true`)                                                                                                                                                                                                          |
-| `withTags`            | `boolean`               | Include tags for items (default: `false`)                                                                                                                                                                                                              |
-| `loadFullFileObjects` | `boolean`               | Load full file objects vs just IDs (default: `false`)                                                                                                                                                                                                  |
-| `groupBy`             | `string`                | Group results by field                                                                                                                                                                                                                                 |
-| `orderBy`             | `string`                | Field to order by (default: `'sort'`)                                                                                                                                                                                                                  |
-| `order`               | `'asc' \| 'desc'`       | Sort order (default: `'asc'`)                                                                                                                                                                                                                          |
-| `limit`               | `number`                | Limit number of results                                                                                                                                                                                                                                |
-| `offset`              | `number`                | Offset for pagination                                                                                                                                                                                                                                  |
-| `whereRelated`        | `object`                | Filter by related content: `{ field, value, recursive? }`. Repeatable globals with a `many-to-many` field only.                                                                                                                                        |
-| `user`                | `User \| null`          | User context for ACL filtering                                                                                                                                                                                                                         |
-| `locale`              | `string`                | BCP-47 locale for localized repeatable globals. Defaults to `content.i18n.default`. Ignored for flat globals and non-localized templates.                                                                                                              |
-| `fallback`            | `'default' \| 'strict'` | Behavior when the requested locale has no row: `'default'` returns the default-locale row stamped `isFallback: true` + `requestedLocale` (the asked-for code); `'strict'` omits / returns null. Defaults to `content.i18n.fallback`, then `'default'`. |
+| Option                | Type                              | Description                                                                                                                                                                                                                                            |
+| --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `itemSlug`            | `string`                          | Get specific item by slug (returns single item)                                                                                                                                                                                                        |
+| `itemId`              | `string`                          | Get specific item by ID (returns single item)                                                                                                                                                                                                          |
+| `parentId`            | `string`                          | Get children of this parent                                                                                                                                                                                                                            |
+| `siblingOf`           | `string`                          | Get siblings of this item                                                                                                                                                                                                                              |
+| `excludeCurrent`      | `boolean`                         | Exclude current item from siblings query (default: `true`)                                                                                                                                                                                             |
+| `withRelations`       | `boolean`                         | Include relations for items (default: `true`)                                                                                                                                                                                                          |
+| `withTags`            | `boolean`                         | Include tags for items (default: `false`)                                                                                                                                                                                                              |
+| `loadFullFileObjects` | `boolean`                         | Load full file objects vs just IDs (default: `false`)                                                                                                                                                                                                  |
+| `groupBy`             | `string`                          | Group results by field                                                                                                                                                                                                                                 |
+| `orderBy`             | `string`                          | Field to order by (default: `'sort'`)                                                                                                                                                                                                                  |
+| `order`               | `'asc' \| 'desc'`                 | Sort order (default: `'asc'`)                                                                                                                                                                                                                          |
+| `limit`               | `number`                          | Limit number of results                                                                                                                                                                                                                                |
+| `offset`              | `number`                          | Offset for pagination                                                                                                                                                                                                                                  |
+| `status`              | `'published' \| 'draft' \| 'all'` | Filter repeatable globals by status (default: `'published'`, so drafts never reach the site). Flat globals have no status and ignore it.                                                                                                               |
+| `whereRelated`        | `object`                          | Filter by related content: `{ field, value, recursive? }`. Repeatable globals with a `many-to-many` field only.                                                                                                                                        |
+| `user`                | `User \| null`                    | User context for ACL filtering                                                                                                                                                                                                                         |
+| `locale`              | `string`                          | BCP-47 locale for localized repeatable globals. Defaults to `content.i18n.default`. Ignored for flat globals and non-localized templates.                                                                                                              |
+| `fallback`            | `'default' \| 'strict'`           | Behavior when the requested locale has no row: `'default'` returns the default-locale row stamped `isFallback: true` + `requestedLocale` (the asked-for code); `'strict'` omits / returns null. Defaults to `content.i18n.fallback`, then `'default'`. |
 
 ### Return Types
 
@@ -517,7 +542,7 @@ if (!(await isMailConfigured())) {
 **Drivers:**
 
 - `smtp` — uses `SMTP_*` env vars (see [Environment Variables](../environment-variables.md)).
-- `gmail` — uses an OAuth-linked Google account with the `gmail.send` scope. Admin connects via `/sailor/account` → **Connect Google**, picks the active sender in `/sailor/settings/mail`.
+- `gmail` — uses an OAuth-linked Google account with the `gmail.send` scope. Connect it with **Connect Google** in `/sailor/settings/mail` (or `/sailor/account`), then pick the active sender there.
 
 **Templates:** `sailorcms/utils/mail/templates/` ships a generic HTML email layout (Inter font, dark-mode-aware) with helpers — `emailLayout`, `emailButton`, `infoBox`, `infoRow`, `sectionHeading` — plus ready-made templates returning `{ subject, html, text }`:
 
@@ -830,6 +855,8 @@ Collections load blocks by default. File fields contain complete file objects:
 {/each}
 ```
 
+To let editors change blocks right on the page, spread `edit()` from `sailorcms/utils/edit` onto them. See [On-Page Editing]({{ site.baseurl }}{% link core-concepts/on-page-editing.md %}).
+
 ## Working with Content
 
 Use content utilities to handle TipTap JSON content and create excerpts:
@@ -952,6 +979,8 @@ const menu = await getGlobals('menus', { itemSlug: 'missing' }); // null
 ```
 
 ## Image Options
+
+SVGs come back as they are, whatever the options ask for: resizing or converting a vector would only rasterise it. So `getImage(file, { width: 800, format: 'webp' })` is safe for any image, photo or logo.
 
 **Basic Transform Options:**
 

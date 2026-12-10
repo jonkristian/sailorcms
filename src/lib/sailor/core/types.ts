@@ -171,6 +171,18 @@ export interface FieldDefinition {
   showInTable?: boolean; // Show this field as a column in table views
   readonly?: boolean; // Make this specific field readonly (overrides global readonly for this field)
   /**
+   * On-page editing: whether the block badge offers this field when the page
+   * doesn't show it. Defaults to true; turn it off for fields that are rarely
+   * edited on the page, like URLs.
+   */
+  offer?: boolean;
+  /**
+   * `string` and `text` only: formatting allowed inside the one line, like an
+   * accent word in a heading. Stored as inline HTML (`Hva vi <em>gjør</em>`),
+   * with no paragraph around it; render it with `{@html}`.
+   */
+  marks?: Array<'bold' | 'italic' | 'underline'>;
+  /**
    * `wysiwyg` only — what the Enter key does.
    *
    * `'paragraph'` (default) starts a new paragraph, with Shift+Enter for a line

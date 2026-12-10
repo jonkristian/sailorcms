@@ -74,7 +74,7 @@
       {#if data.pages.length}
         <ul class="page-list">
           {#each data.pages as item (item.id)}
-            <li><a href={resolve('/(site)/pages/[slug]', { slug: item.slug })}>{item.title}</a></li>
+            <li><a href={resolve('/(site)/[...path]', { path: item.url.slice(1) })}>{item.title}</a></li>
           {/each}
         </ul>
       {:else}

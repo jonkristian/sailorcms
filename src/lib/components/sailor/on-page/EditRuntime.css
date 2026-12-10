@@ -1,0 +1,115 @@
+/* On-page editing. Page outlines only apply while <html> has .sailor-editing;
+   the floating controls are in EditChrome, in a shadow root. */
+
+html.sailor-editing {
+  --sailor-edit-accent: #0b6e7f;
+  --sailor-edit-soft: rgb(11 110 127 / 0.45);
+}
+
+html.sailor-editing [data-sailor-label]:hover {
+  outline: 1px dashed var(--sailor-edit-soft);
+  outline-offset: 2px;
+}
+
+html.sailor-editing [data-sailor-field] {
+  cursor: text;
+  outline: 1px dashed transparent;
+  outline-offset: 4px;
+  border-radius: 2px;
+  transition: outline-color 0.12s ease;
+}
+
+html.sailor-editing [data-sailor-label]:hover [data-sailor-field] {
+  outline-color: var(--sailor-edit-soft);
+}
+
+html.sailor-editing [data-sailor-field]:hover {
+  outline: 2px solid var(--sailor-edit-accent);
+}
+
+/* Image fields open the picker */
+html.sailor-editing [data-sailor-type='file'] {
+  cursor: pointer;
+}
+
+/* One image of several: only it lights up, not the whole list around it */
+html.sailor-editing [data-sailor-field]:has([data-sailor-item]:hover) {
+  outline: 1px dashed var(--sailor-edit-soft);
+}
+
+html.sailor-editing [data-sailor-item] img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+html.sailor-dragging {
+  user-select: none;
+}
+
+.sailor-edit-active {
+  outline: 2px solid var(--sailor-edit-accent, #0b6e7f);
+  outline-offset: 4px;
+  border-radius: 2px;
+  cursor: text;
+  min-height: 1lh;
+}
+
+.sailor-edit-active:focus {
+  outline: none;
+}
+
+.sailor-edit-active:focus-within {
+  outline: 2px solid var(--sailor-edit-accent, #0b6e7f);
+}
+
+/* An empty field shows what the page shows in its place, greyed out */
+.sailor-edit-active[data-sailor-placeholder]:empty::before,
+/* In a one-line editor it sits under the caret rather than before it */
+.sailor-edit-active.sailor-edit-empty[data-sailor-placeholder]::before {
+  content: attr(data-sailor-placeholder);
+  float: left;
+  height: 0;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.sailor-edit-active .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.sailor-edit-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.sailor-edit-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  cursor: grabbing;
+}
+
+.sailor-edit-drop {
+  position: fixed;
+  z-index: 10003;
+  border-radius: 2px;
+  background: #3fb0c2;
+  pointer-events: none;
+}
+
+.sailor-edit-ghost {
+  position: fixed;
+  z-index: 10004;
+  width: 6rem;
+  height: 6rem;
+  object-fit: cover;
+  border-radius: 0.4rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  opacity: 0.85;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}

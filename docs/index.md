@@ -51,6 +51,7 @@ Sailor CMS is a modern, template-driven headless CMS built with SvelteKit. It pr
 - [Field Types Reference]({{ site.baseurl }}{% link core-concepts/field-types.md %})
 - [Content Translation]({{ site.baseurl }}{% link core-concepts/content-translation.md %})
 - [Template Hooks]({{ site.baseurl }}{% link core-concepts/template-hooks.md %})
+- [On-Page Editing]({{ site.baseurl }}{% link core-concepts/on-page-editing.md %})
 
 ### Reference
 

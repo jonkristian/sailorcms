@@ -13,7 +13,7 @@ import { RevisionsService, resolveRevisionsKeep } from '../services/revisions.se
 import { runTemplateHook } from '../hooks/template-hooks';
 import { getContentSettings } from '../settings/i18n';
 import { log } from '../utils/logger';
-import { createSaveModule, type SavedEntity } from './save';
+import { createSaveModule, type SaveUser, type SavedEntity } from './save';
 import { definitionOf } from './definitions';
 import { localesTable, mainTable } from './storage';
 
@@ -31,21 +31,7 @@ async function afterSave(saved: SavedEntity): Promise<void> {
 
   await SearchIndexService.onSaveSafe(kind, slug, itemId, locale ?? undefined);
 
-  // Revisions are per translation: keyed on the Owner
-  const keep = resolveRevisionsKeep(definitionOf(kind, slug)?.options?.revisions);
-  if (keep !== null) {
-    try {
-      await RevisionsService.create({
-        entityType: `${kind}:${slug}`,
-        entityId,
-        data: saved.data,
-        userId: user?.id ?? null,
-        keep
-      });
-    } catch (error) {
-      log.error('Failed to create revision', { kind, slug, itemId }, error as Error);
-    }
-  }
+  if (saved.revision) await recordRevision(kind, slug, entityId, saved.data, user);
 
   const hooks = templates[kind]?.[slug]?.hooks;
   if (hooks && saved.hooks) {
@@ -69,6 +55,32 @@ async function afterSave(saved: SavedEntity): Promise<void> {
     } catch (error) {
       log.error('Template hook failed', { kind, slug, itemId }, error as Error);
     }
+  }
+}
+
+/**
+ * Snapshot an item's values as a revision, when its template keeps them.
+ * Revisions are per translation, keyed on the Owner. Never throws.
+ */
+export async function recordRevision(
+  kind: 'collection' | 'global',
+  slug: string,
+  entityId: string,
+  data: Record<string, unknown>,
+  user: SaveUser | null
+): Promise<void> {
+  const keep = resolveRevisionsKeep(definitionOf(kind, slug)?.options?.revisions);
+  if (keep === null) return;
+  try {
+    await RevisionsService.create({
+      entityType: `${kind}:${slug}`,
+      entityId,
+      data,
+      userId: user?.id ?? null,
+      keep
+    });
+  } catch (error) {
+    log.error('Failed to create revision', { kind, slug, entityId }, error as Error);
   }
 }
 

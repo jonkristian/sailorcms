@@ -27,6 +27,8 @@
   import { highlightHtmlSync } from 'sailorcms/core/ui/syntax-highlighting';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { m } from '$sailor/i18n';
+  import { authClient } from 'sailorcms/core/auth';
+  import Link from '@lucide/svelte/icons/link';
 
   let { data } = $props();
 
@@ -107,6 +109,31 @@
     candidates.find((c) => c.id === form.senderAccountId)?.userLabel ??
       m.settings_mail_sender_auto()
   );
+
+  const requirement = $derived(data.requirementByDriver[form.driver]);
+  const providerName = $derived(
+    requirement
+      ? requirement.providerId.charAt(0).toUpperCase() + requirement.providerId.slice(1)
+      : ''
+  );
+  let connecting = $state(false);
+
+  // Links the signed-in admin's own account with the driver's scope, so the
+  // sender can be set up here without a trip to the account page.
+  async function connect() {
+    if (!requirement) return;
+    connecting = true;
+    try {
+      await authClient.linkSocial({
+        provider: requirement.providerId,
+        scopes: [requirement.scope],
+        callbackURL: '/sailor/settings/mail'
+      });
+    } catch {
+      toast.error(m.account_mail_connect_error());
+      connecting = false;
+    }
+  }
 
   async function save() {
     saving = true;
@@ -214,7 +241,7 @@
     {#if driverNeedsAccount}
       <SettingRow label={m.settings_mail_sender_label()} hint={m.settings_mail_sender_hint()}>
         {#if candidates.length === 0}
-          <p class="text-destructive text-sm">{m.settings_mail_sender_none()}</p>
+          <p class="text-muted-foreground text-sm">{m.settings_mail_sender_none()}</p>
         {:else}
           <Select.Root
             type="single"
@@ -230,6 +257,9 @@
             </Select.Content>
           </Select.Root>
         {/if}
+        <Button variant="outline" class="self-start" onclick={connect} disabled={connecting}>
+          <Link />{m.account_mail_connect_cta({ provider: providerName })}
+        </Button>
       </SettingRow>
     {/if}
 

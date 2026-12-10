@@ -22,7 +22,9 @@ export {
   type CollectionItem,
   type CollectionsOptions,
   type CollectionsMultipleResult,
-  type CollectionsSingleResult
+  type CollectionsSingleResult,
+  type CollectionEntry,
+  type CollectionList
 } from './collections';
 
 // Global utilities
@@ -35,6 +37,9 @@ export {
   type GlobalsMultipleResult,
   type GlobalsOptions,
   type GlobalsSingleResult,
+  type GlobalEntry,
+  type GlobalList,
+  type RepeatableGlobalSlug,
   type CreateGlobalItemOptions,
   type CreateGlobalItemResult
 } from './globals';

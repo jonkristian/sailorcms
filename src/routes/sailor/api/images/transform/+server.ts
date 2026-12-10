@@ -6,6 +6,10 @@ import { getFileObject } from 'sailorcms/utils/files/server';
 import { log } from 'sailorcms/core/utils/logger';
 import { focusApplies, focusOf, parseFocusParam } from 'sailorcms/core/files/image-edits';
 
+function isVector(file: { mime_type?: string | null; path?: string | null }): boolean {
+  return file.mime_type === 'image/svg+xml' || /\.svg$/i.test(file.path ?? '');
+}
+
 export const GET: RequestHandler = async ({ url }) => {
   try {
     // Parse query parameters
@@ -54,6 +58,8 @@ export const GET: RequestHandler = async ({ url }) => {
     // Set when the URL names a file by id. Such a URL outlives edits to the
     // file, so its responses must not be cached as immutable.
     let fileUrl: string | null = null;
+    // An SVG is served as it is: resizing or converting it would only rasterise it
+    let vector = !!imagePath && /\.svg$/i.test(imagePath.split('?')[0]);
 
     if (fileId) {
       // Handle file ID parameter - always resolve via utility
@@ -66,6 +72,7 @@ export const GET: RequestHandler = async ({ url }) => {
         // even when the caller did not pass one.
         focus ??= focusOf(file);
         fileUrl = file.url || null;
+        vector = isVector(file);
         fullImagePath = ImageProcessor.sourceOf(file) ?? '';
       } catch (err) {
         log.error('Failed to resolve file ID', { fileId, error: err });
@@ -84,6 +91,7 @@ export const GET: RequestHandler = async ({ url }) => {
           }
           focus ??= focusOf(file);
           fileUrl = file.url || null;
+          vector = isVector(file);
           fullImagePath = ImageProcessor.sourceOf(file) ?? '';
         } catch (err) {
           log.error('Failed to resolve file ID via path', { imagePath, error: err });
@@ -113,14 +121,17 @@ export const GET: RequestHandler = async ({ url }) => {
     // If transformation is disabled, just redirect to the resolved URL. By
     // id that is the file's current URL, re-resolved once the pointer
     // expires so it follows edits; rich text images use this form.
-    if (!transform && fileUrl) {
+    if ((!transform || vector) && fileUrl) {
       return new Response(null, {
         status: 302,
         headers: { Location: fileUrl, 'Cache-Control': `public, max-age=${redirectMaxAge}` }
       });
     }
-    if (!transform && fullImagePath.startsWith('http')) {
+    if ((!transform || vector) && fullImagePath.startsWith('http')) {
       return Response.redirect(fullImagePath, 302);
+    }
+    if (vector && imagePath?.startsWith('/')) {
+      return new Response(null, { status: 302, headers: { Location: imagePath } });
     }
 
     // Fast path: if this variant is already cached on the storage provider, 302 the browser

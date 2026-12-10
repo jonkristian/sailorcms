@@ -48,6 +48,9 @@
     </div>
   {:else if field.type === 'textarea'}
     <div class="leading-relaxed whitespace-pre-wrap">{value}</div>
+  {:else if field.marks?.length}
+    <!-- A one-line field with marks holds inline HTML -->
+    <span>{@html value}</span>
   {:else if field.type === 'boolean'}
     {value ? m.common_yes() : m.common_no()}
   {:else if field.type === 'date'}

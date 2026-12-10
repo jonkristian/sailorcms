@@ -265,7 +265,7 @@ export async function loadCollectionItem(
     for (const [blockSlug, blockDef] of Object.entries(availableBlocks)) {
       try {
         const blocksResult = await db.run(
-          sql`SELECT * FROM ${sql.identifier(`block_${blockSlug}`)} WHERE collection_id = ${entityId} ORDER BY "sort"`
+          sql`SELECT * FROM ${sql.identifier(`block_${blockSlug}`)} WHERE collection_id = ${entityId} AND deleted_at IS NULL ORDER BY "sort"`
         );
 
         for (const block of blocksResult.rows) {

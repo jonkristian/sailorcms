@@ -1,6 +1,4 @@
 import { getCollections } from 'sailorcms/utils/index';
-import type { CollectionsMultipleResult } from 'sailorcms/utils/types';
-import type { Post } from '$sailor/generated/types';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url }) => {
@@ -10,7 +8,7 @@ export const load: PageServerLoad = async ({ url }) => {
   const offset = (page - 1) * limit;
 
   // Get published posts with pagination using the new utility API
-  const result = (await getCollections('posts', {
+  const result = await getCollections('posts', {
     status: 'published',
     includeBlocks: false, // Better performance for listing page
     limit,
@@ -19,7 +17,7 @@ export const load: PageServerLoad = async ({ url }) => {
     order: 'desc',
     baseUrl: '/blog',
     currentPage: page
-  })) as CollectionsMultipleResult<Post>;
+  });
 
   return {
     posts: result.items, // Items automatically include .url property

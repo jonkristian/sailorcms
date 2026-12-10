@@ -18,6 +18,8 @@
 
 <svelte:head>
   <title>{data.query ? `Search: ${data.query}` : 'Search'}</title>
+  <!-- Results pages are endless variations of the site's own content -->
+  <meta name="robots" content="noindex, follow" />
 </svelte:head>
 
 <div class="wrap">

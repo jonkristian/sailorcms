@@ -10,9 +10,9 @@
   import { formatDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
-  import { debounce } from 'sailorcms/core/utils/debounce';
   import { toast } from 'sailorcms/core/ui/toast';
   import { getFiles } from 'sailorcms/remote/files.remote.js';
+  import { FilePicking, libraryPage, pickedFiles } from 'sailorcms/core/files/file-picking.svelte';
   import { UploadTracker } from 'sailorcms/components/sailor/files/upload-tracker.svelte';
   import FileUploadProgress from 'sailorcms/components/sailor/FileUploadProgress.svelte';
   import VerticalList from 'sailorcms/components/sailor/dnd/VerticalList.svelte';
@@ -32,7 +32,6 @@
     fileType = 'document',
     multiple = false,
     open = $bindable(false),
-    selectOnRowClick = false,
     onSelect,
     onOpenChange = (isOpen: boolean) => (open = isOpen)
   }: {
@@ -41,65 +40,30 @@
     fileType?: 'image' | 'document' | 'all';
     multiple?: boolean;
     open?: boolean;
-    selectOnRowClick?: boolean;
     onOpenChange?: (open: boolean) => void;
   } = $props();
 
-  let search = $state('');
-  let query = $state('');
-  let page = $state(1);
-  let pageSize = $state(20);
   let previewFile: FileType | null = $state(null);
   const uploads = new UploadTracker();
+  const picking = new FilePicking(() => ({ fileType, multiple, value }));
 
-  // The library page on show, fetched while the sheet is open
-  const listing = $derived(
-    open
-      ? getFiles({
-          limit: pageSize,
-          offset: (page - 1) * pageSize,
-          type: fileType,
-          search: query || undefined
-        })
-      : null
+  // The library page on show, fetched while the sheet is open, and the picked files
+  const listing = $derived(open ? getFiles(picking.listArgs) : null);
+  const library = $derived(libraryPage(listing?.current, picking.pageSize));
+  const selectedFiles = $derived(
+    picking.selected.length
+      ? pickedFiles(getFiles({ ids: picking.selected }).current, picking.selected)
+      : []
   );
-  const files = $derived((listing?.current?.success ? listing.current.files : []) as FileType[]);
-  const total = $derived(listing?.current?.success ? (listing.current.total ?? 0) : 0);
-  const totalPages = $derived(Math.max(1, Math.ceil(total / pageSize)));
-
-  const selectedValues = $derived(Array.isArray(value) ? value : value ? [value] : []);
-  const selectedFiles: any[] = $derived.by(() => {
-    if (selectedValues.length === 0) return [];
-    const result = getFiles({ ids: selectedValues }).current;
-    if (!result?.success || !result.files) return [];
-    return selectedValues.map((id) => result.files?.find((f: any) => f.id === id)).filter(Boolean);
-  });
 
   function handleSelect(id: string) {
-    if (!onSelect) return;
-    if (multiple) {
-      onSelect(
-        selectedValues.includes(id)
-          ? selectedValues.filter((v) => v !== id)
-          : [...selectedValues, id]
-      );
-    } else {
-      // Stays open, so the pick can still be changed
-      onSelect(id === value ? '' : id);
-    }
+    onSelect?.(picking.toggle(id));
   }
-
-  const isSelected = (id: string) => selectedValues.includes(id);
 
   function goTo(next: number) {
-    page = next;
+    picking.goTo(next);
     previewFile = null;
   }
-
-  const runSearch = debounce((term: string) => {
-    query = term.trim();
-    goTo(1);
-  }, 400);
 
   async function copyFilename(name: string) {
     try {
@@ -114,7 +78,8 @@
     const uploaded = await uploads.upload(fileList);
     if (!uploaded.length) return;
     await listing?.refresh();
-    if (!multiple && uploaded.length === 1) handleSelect(uploaded[0].id);
+    const next = picking.afterUpload(uploaded);
+    if (next !== null) onSelect?.(next);
   }
 
   function pickToUpload() {
@@ -134,13 +99,13 @@
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       handleSelect(file.id);
-    } else if (e.key === 'ArrowDown' && index < files.length - 1) {
+    } else if (e.key === 'ArrowDown' && index < library.files.length - 1) {
       e.preventDefault();
-      previewFile = files[index + 1];
+      previewFile = library.files[index + 1];
       (row.nextElementSibling as HTMLElement)?.focus();
     } else if (e.key === 'ArrowUp' && index > 0) {
       e.preventDefault();
-      previewFile = files[index - 1];
+      previewFile = library.files[index - 1];
       (row.previousElementSibling as HTMLElement)?.focus();
     } else if (e.key === 'Escape') {
       previewFile = null;
@@ -156,8 +121,8 @@
     >
       <Sheet.Header class="flex-row flex-wrap items-center gap-3 border-b p-4">
         <SearchField
-          bind:value={search}
-          oninput={() => runSearch(search)}
+          bind:value={picking.search}
+          oninput={() => picking.runSearch(picking.search)}
           placeholder={m.file_picker_search_placeholder()}
           class="w-full sm:w-72"
         />
@@ -208,7 +173,7 @@
             <div class="flex flex-1 items-center justify-center">
               <WakeLoader class="text-muted-foreground size-6" />
             </div>
-          {:else if files.length === 0}
+          {:else if library.files.length === 0}
             <div class="flex flex-1 items-center justify-center p-4">
               <EmptyState text={m.file_picker_no_files_found()} />
             </div>
@@ -227,8 +192,8 @@
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
-                  {#each files as file, index (file.id)}
-                    {@const selected = isSelected(file.id)}
+                  {#each library.files as file, index (file.id)}
+                    {@const selected = picking.isSelected(file.id)}
                     <Table.Row
                       class={[
                         'cursor-pointer',
@@ -238,7 +203,7 @@
                       ]}
                       onclick={() => {
                         previewFile = file;
-                        if (selectOnRowClick) handleSelect(file.id);
+                        handleSelect(file.id);
                       }}
                       onkeydown={(e) => onRowKey(e, file, index)}
                       tabindex={0}
@@ -281,16 +246,16 @@
           {/if}
           <Pagination
             class="border-t px-4 py-2"
-            page={Math.min(page, totalPages)}
-            {pageSize}
-            totalItems={total}
-            {totalPages}
-            hasNextPage={page < totalPages}
-            hasPreviousPage={page > 1}
+            page={Math.min(picking.page, library.totalPages)}
+            pageSize={picking.pageSize}
+            totalItems={library.total}
+            totalPages={library.totalPages}
+            hasNextPage={picking.page < library.totalPages}
+            hasPreviousPage={picking.page > 1}
             onPageChange={async (next) => goTo(next)}
             onPageSizeChange={async (size) => {
-              pageSize = size;
-              goTo(1);
+              picking.setPageSize(size);
+              previewFile = null;
             }}
           />
         </div>

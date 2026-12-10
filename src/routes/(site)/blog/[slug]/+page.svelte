@@ -3,6 +3,8 @@
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import { formatDate, isoDate } from '../../format';
+  import { edit } from 'sailorcms/utils/edit';
+  import { getImage } from 'sailorcms/utils/files/index';
 
   const { data }: { data: PageData } = $props();
   const lang = $derived(page.data.siteSettings?.siteLang);
@@ -10,6 +12,14 @@
     data.post.updated_at &&
       formatDate(data.post.updated_at, lang) !== formatDate(data.post.created_at, lang)
   );
+
+  // A file field comes as a file id, or as a file object with alt text
+  type SiteFile = string | { id: string; alt?: string | null };
+  const featured = $derived.by(() => {
+    const value = (data.post as { featured_image?: SiteFile | SiteFile[] | null }).featured_image;
+    const file = Array.isArray(value) ? value[0] : value;
+    return typeof file === 'string' ? { id: file, alt: null } : (file ?? null);
+  });
 </script>
 
 <svelte:head>
@@ -17,18 +27,33 @@
   {@html data.jsonLd}
 </svelte:head>
 
-<article class="wrap post">
+<article class="wrap post" {...edit(data.post)}>
   <header class="page-head">
     <p class="meta">
       <time datetime={isoDate(data.post.created_at)}>{formatDate(data.post.created_at, lang)}</time
       >{#if updated}, updated {formatDate(data.post.updated_at, lang)}{/if}
     </p>
-    <h1>{data.post.title}</h1>
-    {#if data.post.excerpt}<p class="standfirst">{data.post.excerpt}</p>{/if}
+    <h1 {...edit(data.post, 'title')}>{data.post.title}</h1>
+    {#if data.post.excerpt}<p class="standfirst" {...edit(data.post, 'excerpt')}>
+        {data.post.excerpt}
+      </p>{/if}
   </header>
 
+  {#if featured}
+    {@const img = getImage(featured.id, {
+      widths: [800, 1600],
+      aspectRatio: 16 / 9,
+      quality: 85,
+      format: 'webp',
+      sizes: '(max-width: 60rem) 100vw, 60rem'
+    })}
+    <figure class="featured" {...edit(data.post, 'featured_image')}>
+      <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt={featured.alt || ''} />
+    </figure>
+  {/if}
+
   {#if data.post.content}
-    <div class="prose">{@html data.post.content}</div>
+    <div class="prose" {...edit(data.post, 'content')}>{@html data.post.content}</div>
   {/if}
 
   {#if data.relatedPosts.length > 0}
@@ -52,6 +77,17 @@
   .post {
     display: flex;
     flex-direction: column;
+  }
+
+  .featured {
+    margin: 0 0 2rem;
+    max-width: var(--read);
+  }
+
+  .featured img {
+    display: block;
+    width: 100%;
+    border-radius: 0.6rem;
   }
 
   .related {

@@ -98,6 +98,28 @@ describe('collections', () => {
     const [row] = await db.select().from(schema.collection_articles);
     expect(row.author).toBe('someone');
   });
+
+  it('makes an empty slug from the title, and leaves one the save does not send', async () => {
+    await ok(article({ title: 'First Post', slug: '' }));
+    let [row] = await db.select().from(schema.collection_articles);
+    expect(row.slug).toBe('first-post');
+
+    await ok(collection('articles', { id: 'a1', data: { title: 'Renamed' } }));
+    [row] = await db.select().from(schema.collection_articles);
+    expect(row.slug).toBe('first-post');
+
+    await ok(article({ title: 'Renamed', slug: '' }));
+    [row] = await db.select().from(schema.collection_articles);
+    expect(row.slug).toBe('renamed');
+  });
+
+  it('makes an empty slug from the title on a translation too', async () => {
+    await ok(
+      collection('guides', { id: 'g1', data: { title: 'Guide', slug: '', status: 'draft' } })
+    );
+    const [row] = await db.select().from(schema.collection_guides_locales);
+    expect(row.slug).toBe('guide');
+  });
 });
 
 describe('blocks', () => {

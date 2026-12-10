@@ -356,7 +356,9 @@ All fields support these options:
   readonly: false,                // Make field read-only
   showInTable: true,              // Show field in table overview
   position: 'main',               // 'main' or 'sidebar' layout position
-  placeholder: 'Enter value...'   // Placeholder text
+  placeholder: 'Enter value...',  // Placeholder text
+  offer: true,                    // Offered on the block badge in on-page editing when the page doesn't show it
+  marks: ['italic']               // string and text: allowed marks (bold, italic, underline), stored as inline HTML
 }
 ```
 

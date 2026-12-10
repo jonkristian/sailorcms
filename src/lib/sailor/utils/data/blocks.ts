@@ -21,6 +21,10 @@ import {
 import { fieldsOf } from 'sailorcms/core/content/definitions';
 export { isBlockGroup, type BlockWithRelations, type BlockGroupNode, type BlockOrGroup };
 
+/** Leaves out blocks marked deleted, as block groups are. Block tables are looked up by name. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const notDeleted = (table: any) => isNull(table.deleted_at);
+
 export interface LoadBlocksOptions {
   collectionId?: string;
   blockTypes?: string[];
@@ -241,9 +245,11 @@ export async function loadBlocks(options: LoadBlocksOptions = {}): Promise<Block
 
       let query = db.select().from(blockTable);
 
-      if (collectionId) {
-        query = query.where(eq((blockTable as any).collection_id, collectionId));
-      }
+      query = query.where(
+        collectionId
+          ? and(eq((blockTable as any).collection_id, collectionId), notDeleted(blockTable))
+          : notDeleted(blockTable)
+      );
 
       // Add ordering
       const orderField = (blockTable as any)[orderBy];
@@ -342,7 +348,7 @@ export async function loadBlockById(
     const blockResult = await db
       .select()
       .from(blockTable)
-      .where(eq((blockTable as any).id, blockId))
+      .where(and(eq((blockTable as any).id, blockId), notDeleted(blockTable)))
       .limit(1);
 
     if (blockResult.length === 0) {
@@ -441,7 +447,7 @@ export async function getBlocks(
       const blockResult = await db
         .select()
         .from(blockTable)
-        .where(eq((blockTable as any).id, itemId))
+        .where(and(eq((blockTable as any).id, itemId), notDeleted(blockTable)))
         .limit(1);
 
       if (blockResult.length === 0) {
@@ -459,7 +465,7 @@ export async function getBlocks(
 
     // Handle multiple blocks query
     let queryBuilder = db.select().from(blockTable);
-    const whereConditions = [];
+    const whereConditions = [notDeleted(blockTable)];
 
     // Filter by collection if specified
     if (collectionId) {
@@ -467,9 +473,7 @@ export async function getBlocks(
     }
 
     // Apply where conditions
-    if (whereConditions.length > 0) {
-      queryBuilder = queryBuilder.where(whereConditions[0]);
-    }
+    queryBuilder = queryBuilder.where(and(...whereConditions));
 
     // Apply ordering
     const orderField = (blockTable as any)[orderBy];
