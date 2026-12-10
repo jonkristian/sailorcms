@@ -28,14 +28,6 @@ export const users = sqliteTable(
   ]
 );
 
-export const roles = sqliteTable('roles', {
-  id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
-  name: text('name').notNull().unique(),
-  permissions: text('permissions').notNull(),
-  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
-  updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
-});
-
 export const collectionTypes = sqliteTable('collection_types', {
   id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
   name_singular: text('name_singular').notNull(),

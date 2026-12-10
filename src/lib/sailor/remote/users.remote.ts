@@ -62,35 +62,6 @@ export const getUsers = command(
 );
 
 /**
- * Get user roles for selection
- */
-export const getUserRoles = command('unchecked', async () => {
-  const { locals } = getRequestEvent();
-
-  // Check permission to view users
-  if (!(await locals.security.hasPermission('read', 'users'))) {
-    return { success: false, error: 'Access denied: You do not have permission to view users' };
-  }
-
-  try {
-    const roles = await db.query.roles.findMany({
-      orderBy: (roles: any, { asc }: any) => [asc(roles.name)]
-    });
-
-    return {
-      success: true,
-      roles
-    };
-  } catch (error) {
-    console.error('Failed to fetch roles:', error);
-    return {
-      success: false,
-      error: 'Failed to fetch roles'
-    };
-  }
-});
-
-/**
  * Patch the calling user's preferences (additive merge over the existing
  * JSON blob in `users.preferences`). Use this for any per-user UI state —
  * UI language, date format, default landing page, table vs grid view, page

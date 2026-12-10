@@ -5,13 +5,13 @@ import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { admin, captcha } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { defaultStatements } from 'better-auth/plugins/admin/access';
+import { statementOf } from './permissions';
+import { roleSettings } from './security.server';
 import { getRequestEvent } from '$app/server';
 import * as env from '$app/env/private';
 import * as publicEnv from '$app/env/public';
 import { db } from './db/index.server';
 import { users, sessions, accounts, verifications } from './db/index.server';
-import { getSettings } from './settings';
-import { building } from '$app/env';
 import { SystemSettingsService } from './services/settings.server';
 import { sendMail } from 'sailorcms/utils/mail/server';
 import {
@@ -19,44 +19,24 @@ import {
   emailVerificationTemplate
 } from 'sailorcms/utils/mail/templates/auth';
 import { m } from '$sailor/i18n';
-import { eq } from 'drizzle-orm';
 
-// Create access control configuration based on settings
+// Better Auth's access control, built from the project's roles.
 function createAccessControlConfig() {
-  // Always use defaults - dynamic settings will be loaded at runtime via hooks
-  const statement = {
+  const ac = createAccessControl({
     ...defaultStatements,
-    content: ['create', 'read', 'update', 'delete'],
-    users: ['create', 'read', 'update', 'delete'],
-    settings: ['read', 'update'],
-    files: ['create', 'read', 'update', 'delete']
-  } as const;
-
-  const ac = createAccessControl(statement);
-
+    ...statementOf(roleSettings)
+  } as never);
+  const roles = Object.fromEntries(
+    Object.entries(roleSettings.definitions).map(([name, role]) => [
+      name,
+      ac.newRole(role.permissions as never)
+    ])
+  );
   return {
     ac,
-    roles: {
-      user: ac.newRole({ content: ['read'], files: ['read'] }),
-      editor: ac.newRole({
-        content: ['create', 'read', 'update', 'delete'],
-        files: ['create', 'read', 'update', 'delete']
-      }),
-      admin: ac.newRole({
-        content: ['create', 'read', 'update', 'delete'],
-        users: ['create', 'read', 'update', 'delete'],
-        settings: ['read', 'update'],
-        files: ['create', 'read', 'update', 'delete']
-      })
-    }
-  };
-}
-
-// Get auth settings from defaults
-function getAuthSettings() {
-  return {
-    defaultRole: 'user',
-    adminRoles: ['admin', 'editor']
+    roles,
+    defaultRole: roleSettings.defaultRole,
+    adminRoles: roleSettings.adminRoles
   };
 }
 
@@ -217,7 +197,6 @@ function createAuth() {
     },
     plugins: [
       admin({
-        ...getAuthSettings(),
         ...createAccessControlConfig(),
         // The plugin contributes its own columns, and `user.fields` /
         // `session.fields` above do not reach them — a plugin's remapping goes

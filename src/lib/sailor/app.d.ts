@@ -35,11 +35,11 @@ declare global {
       session?: Record<string, unknown>;
       /**
        * RBAC checker. `hasPermission('update', 'content')` returns true if
-       * the current `locals.user` has that permission via better-auth's
-       * access control. Always defined — returns false when no user.
+       * the current `locals.user`'s role grants that permission, per `roles`
+       * in templates/settings.ts. Always defined — returns false when no user.
        */
       security: {
-        hasPermission: (action: string, resource: string) => Promise<boolean>;
+        hasPermission: (action: string, resource: string) => boolean;
       };
       /**
        * Resolved content locale for the current request (BCP-47, e.g.

@@ -17,7 +17,7 @@ declare global {
       };
       session?: Record<string, unknown>; // Add session property for better-auth
       security: {
-        hasPermission: (action: string, resource: string) => Promise<boolean>;
+        hasPermission: (action: string, resource: string) => boolean;
       };
       /**
        * Resolved content locale for the current request (BCP-47, e.g. `'nb-NO'`).

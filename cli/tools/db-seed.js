@@ -1,5 +1,5 @@
 // Database seeding tool
-import { sql, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
 import { getConsumerSchemaOrFail } from '../utils.js';
 import { pathToFileURL } from 'url';
@@ -8,14 +8,13 @@ import path from 'path';
 import { createCliDbOrFail } from '../utils.js';
 
 let db = null;
-let roles, blockTypes, collectionTypes, globalTypes;
+let blockTypes, collectionTypes, globalTypes;
 let blockDefinitions, collectionDefinitions, globalDefinitions, settings;
 async function getDb() {
   if (db) return db;
   const targetDir = process.cwd();
   db = await createCliDbOrFail(targetDir);
   const schema = await getConsumerSchemaOrFail(targetDir);
-  roles = schema.roles;
   blockTypes = schema.blockTypes;
   collectionTypes = schema.collectionTypes;
   globalTypes = schema.globalTypes;
@@ -66,54 +65,6 @@ async function getDb() {
   settings = t.settings;
 
   return db;
-}
-
-// Seed roles first
-export async function seedRoles() {
-  try {
-    const database = await getDb();
-
-    await database.transaction(async (tx) => {
-      // Create default roles
-      const defaultRoles = [
-        {
-          name: 'admin',
-          permissions: JSON.stringify(['*']) // All permissions
-        },
-        {
-          name: 'editor',
-          permissions: JSON.stringify(['read', 'write', 'publish'])
-        },
-        {
-          name: 'viewer',
-          permissions: JSON.stringify(['read'])
-        }
-      ];
-
-      for (const roleData of defaultRoles) {
-        const now = new Date();
-        await tx
-          .insert(roles)
-          .values({
-            id: crypto.randomUUID(),
-            name: roleData.name,
-            permissions: roleData.permissions,
-            created_at: now,
-            updated_at: now
-          })
-          .onConflictDoUpdate({
-            target: roles.name,
-            set: {
-              permissions: roleData.permissions,
-              updated_at: now
-            }
-          });
-      }
-    });
-  } catch (error) {
-    console.error('✗ Error seeding roles:', error);
-    throw error;
-  }
 }
 
 // Seed registry tables
@@ -271,20 +222,9 @@ export async function seedRegistry() {
   }
 }
 
-// Function to get role ID by name
-export async function getRoleIdByName(roleName) {
-  const database = await getDb();
-  const result = await database.get(sql`select id from roles where name = ${roleName}`);
-  return result?.id || null;
-}
-
 // Main seed function that runs everything
 export async function seedAll() {
   try {
-    // Seed roles first
-    await seedRoles();
-
-    // Then seed registry
     await seedRegistry();
   } catch (error) {
     console.error('❌ Seeding failed:', error);
@@ -295,7 +235,7 @@ export async function seedAll() {
 export function registerDbSeed(program) {
   program
     .command('db:seed')
-    .description('Seed database with roles, collections, blocks, and globals from templates')
+    .description('Seed database with collections, blocks, and globals from templates')
     .action(async () => {
       try {
         console.log('Seeding database from templates...');

@@ -13,14 +13,13 @@ Sailor CMS uses [Better Auth's admin plugin](https://www.better-auth.com/docs/pl
 
 The system integrates Better Auth's access control with Sailor's content management:
 
-1. **Better Auth** handles authentication, sessions, and core permission checking
-2. **Sailor** maps content operations to Better Auth's permission system
-3. **Settings** define role permissions using Better Auth's format
-4. **Runtime** checks happen automatically on every request
+1. **Better Auth** handles authentication and sessions
+2. **Roles** are Sailor's defaults below, plus any you declare under `roles` in `templates/settings.ts`
+3. **Runtime** checks look up the user's role in that table; no database query per check
 
 ## Default Configuration
 
-The system includes three pre-configured roles with sensible permissions:
+Sailor ships three roles. They apply until you declare your own; `templates/settings.ts` doesn't need a `roles` entry to use them.
 
 ### User Role
 
@@ -74,7 +73,7 @@ Routes are automatically protected based on user permissions:
 // In page server files - automatic permission checking
 export const load = async ({ locals }) => {
   // locals.security.hasPermission() is available everywhere
-  if (!(await locals.security.hasPermission('read', 'content'))) {
+  if (!locals.security.hasPermission('read', 'content')) {
     throw error(403, 'Access denied');
   }
   // ... load content
@@ -87,20 +86,20 @@ For fine-grained control, check permissions explicitly:
 
 ```typescript
 // Check if user can create content
-const canCreate = await locals.security.hasPermission('create', 'content');
+const canCreate = locals.security.hasPermission('create', 'content');
 
 // Check if user can manage other users
-const canManageUsers = await locals.security.hasPermission('read', 'users');
+const canManageUsers = locals.security.hasPermission('read', 'users');
 
 // Check if user can modify settings
-const canEditSettings = await locals.security.hasPermission('update', 'settings');
+const canEditSettings = locals.security.hasPermission('update', 'settings');
 ```
 
 ## Customizing Roles
 
 ### Modifying Existing Roles
 
-Edit `src/lib/sailor/templates/settings.ts` to customize role permissions:
+Declare `roles` in `src/lib/sailor/templates/settings.ts`. A role you declare replaces the default role of the same name; roles you don't declare keep their defaults.
 
 ```typescript
 export const settings: Partial<CMSSettings> = {
@@ -116,9 +115,7 @@ export const settings: Partial<CMSSettings> = {
           settings: ['read']
         }
       }
-    },
-    defaultRole: 'user',
-    adminRoles: ['admin', 'editor']
+    }
   }
 };
 ```
@@ -131,9 +128,7 @@ Add new roles alongside the existing ones:
 export const settings: Partial<CMSSettings> = {
   roles: {
     definitions: {
-      // Keep existing roles (user, editor, admin)
-
-      // Add custom role
+      // user, editor and admin keep their defaults
       moderator: {
         name: 'Moderator',
         description: 'Content moderator with review permissions',
@@ -150,15 +145,9 @@ export const settings: Partial<CMSSettings> = {
 };
 ```
 
-### Update Database Schema
+### Applying Changes
 
-After adding new roles, update the database schema:
-
-```bash
-npx sailor db:update
-```
-
-This ensures your new roles are available in the user interface and TypeScript types.
+Run `npx sailor db:update` to regenerate `generated/settings.ts`, then restart the server. Roles are read once at startup.
 
 ## Resource Types
 
@@ -188,10 +177,9 @@ The system maps Sailor's content types to Better Auth resources:
 ### Development Workflow
 
 ```typescript
-// 1. Define roles in settings.ts
-// 2. Run database update
+// 1. Declare roles in settings.ts
+// 2. Run npx sailor db:update and restart
 // 3. Test in development environment
-// 4. Deploy with confidence
 ```
 
 ## Troubleshooting
@@ -202,27 +190,16 @@ If users get unexpected permission denials:
 
 1. **Check role assignment** - Verify the user has the correct role
 2. **Review permissions** - Ensure the role has the needed permissions
-3. **Clear cache** - Restart the development server
-4. **Check logs** - Look for Better Auth permission check failures
+3. **Regenerate** - Run `npx sailor db:update` and restart the server
 
 ### Common Issues
 
 **Q: User can't access admin pages**
 A: Ensure their role is in the `adminRoles` array in settings
 
-**Q: New role not showing in UI**
-A: Run `npx sailor db:update` to regenerate schema
-
-**Q: Permission changes not taking effect**
-A: Restart the development server to reload settings
+**Q: New role or permission change not taking effect**
+A: Run `npx sailor db:update` to regenerate `generated/settings.ts`, then restart the server
 
 ## Integration with Better Auth
 
-The system leverages Better Auth's proven patterns:
-
-- **Access control statements** define available permissions
-- **Roles** combine permissions into logical groups
-- **Runtime checks** use Better Auth's permission API
-- **Session management** handled by Better Auth core
-
-This provides enterprise-grade security with minimal configuration overhead.
+The same role table feeds Better Auth's access control (its admin plugin's `ac` and `roles`), so Better Auth's own admin endpoints and Sailor's checks agree. Sessions are handled by Better Auth core.

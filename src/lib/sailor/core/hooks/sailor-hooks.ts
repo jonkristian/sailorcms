@@ -6,6 +6,7 @@ import { redirect, error, isHttpError, isRedirect, type RequestEvent } from '@sv
 import type { ResolveOptions } from '@sveltejs/kit/hooks';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { auth } from 'sailorcms/core/auth.server';
+import { roleCan } from 'sailorcms/core/security.server';
 import { handleSailorLogging, log } from 'sailorcms/core/utils/logger';
 import { initializeDatabase } from 'sailorcms/core/db/index.server';
 import {
@@ -214,34 +215,9 @@ async function handleSailorRequest(
     };
   }
 
-  // Set up security object using better-auth's permission system
   event.locals.security = {
-    hasPermission: async (action: string, resource: string): Promise<boolean> => {
-      if (!event.locals.user?.id) return false;
-
-      try {
-        // Use better-auth's userHasPermission method
-        const result = await auth.api.userHasPermission({
-          body: {
-            userId: event.locals.user.id,
-            permissions: {
-              [resource]: [action]
-            }
-          }
-        });
-
-        return result?.success === true;
-      } catch (error) {
-        console.warn('Better-auth permission check failed:', {
-          userId: event.locals.user.id,
-          resource,
-          action,
-          error: (error as Error).message
-        });
-        return false;
-      }
-    }
-  } as any;
+    hasPermission: (action, resource) => roleCan(event.locals.user?.role, action, resource)
+  };
 
   // Apply ACL protection for admin routes
   if (event.url.pathname.startsWith('/sailor')) {

@@ -1,9 +1,8 @@
-// Core system tables generator (users, files, roles, etc.)
+// Core system tables generator (users, files, settings, etc.)
 
 export class CoreGenerator {
-  constructor(adapter, userRoles, groupFields = {}, groupsEnabled = true) {
+  constructor(adapter, groupFields = {}, groupsEnabled = true) {
     this.adapter = adapter;
-    this.userRoles = userRoles;
     this.groupFields = groupFields;
     this.groupsEnabled = groupsEnabled;
   }
@@ -59,15 +58,6 @@ export class CoreGenerator {
     index('users_role_idx').on(table.role)
   ]
 );`,
-
-      // Roles table
-      `export const roles = ${this.adapter.getTableFunction()}('roles', {
-  id: ${this.adapter.getPrimaryKeyDefinition()},
-  name: ${this.adapter.getTextFieldDefinition('name', { notNull: true, unique: true })},
-  permissions: ${this.adapter.getTextFieldDefinition('permissions', { notNull: true })},
-  created_at: ${this.adapter.getTimestampDefinition('created_at')},
-  updated_at: ${this.adapter.getTimestampDefinition('updated_at')}
-});`,
 
       // Collection types table
       `export const collectionTypes = ${this.adapter.getTableFunction()}('collection_types', {

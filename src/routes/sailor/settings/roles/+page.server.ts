@@ -1,12 +1,9 @@
-import { getSettings } from 'sailorcms/core/settings/index';
+import { roleSettings } from 'sailorcms/core/security.server';
 import { m } from '$sailor/i18n';
 
 export const load = async ({ parent }) => {
   // Get shared settings data from layout
   const { settingsData } = await parent();
-
-  // Get complete settings (defaults + template overrides + database overrides)
-  const settings = await getSettings();
 
   // Create header actions for payload preview
   const headerActions = [];
@@ -22,7 +19,7 @@ export const load = async ({ parent }) => {
   });
 
   return {
-    roleSettings: settings.roles,
+    roleSettings,
     headerActions
   };
 };

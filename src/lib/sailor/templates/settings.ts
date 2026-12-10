@@ -141,46 +141,8 @@ export const settings: Partial<CMSSettings> = {
   },
 
   // ✅ System settings (minimal - most via env vars)
-  system: {},
+  system: {}
 
-  // ✅ Better-Auth integrated role definitions
-  roles: {
-    // Role definitions that map directly to better-auth access control
-    definitions: {
-      user: {
-        name: 'User',
-        description: 'Basic authenticated user with read-only content access',
-        permissions: {
-          content: ['read'], // Can read published content and own content
-          files: ['read'] // Can view files
-          // No access to users or settings
-        } as const
-      },
-      editor: {
-        name: 'Editor',
-        description: 'Content editor with full content and file management',
-        permissions: {
-          content: ['create', 'read', 'update', 'delete'], // Full content access
-          files: ['create', 'read', 'update', 'delete'], // Full file management
-          settings: ['read']
-        } as const
-      },
-      admin: {
-        name: 'Administrator',
-        description: 'Full system administrator with all permissions',
-        permissions: {
-          content: ['create', 'read', 'update', 'delete'], // Full content access
-          files: ['create', 'read', 'update', 'delete'], // Full file management
-          users: ['create', 'read', 'update', 'delete'], // User management
-          settings: ['read', 'update'] // Settings management
-        } as const
-      }
-    },
-
-    // Default role for new users
-    defaultRole: 'user',
-
-    // Roles that have elevated permissions (used by better-auth)
-    adminRoles: ['admin', 'editor']
-  }
+  // Roles come from Sailor's defaults (user, editor, admin). To change them,
+  // declare `roles: { definitions, defaultRole, adminRoles }` here; see docs/rbac.
 };

@@ -29,7 +29,6 @@ export class SchemaGenerator {
     this.relationGen = new RelationGenerator(this.metadata);
     this.coreGen = new CoreGenerator(
       adapter,
-      this.getUserRoles(),
       definitions.groupFields || {},
       definitions.groupsEnabled !== false
     );
@@ -147,11 +146,6 @@ export class SchemaGenerator {
       ]
     });
 
-    this.metadata.registerTable('roles', {
-      type: 'core',
-      fields: ['id', 'name', 'description', 'created_at', 'updated_at']
-    });
-
     this.metadata.registerTable('taggables', {
       type: 'core',
       fields: ['id', 'tag_id', 'taggable_id', 'taggable_type', 'created_at']
@@ -205,14 +199,6 @@ export class SchemaGenerator {
       const tables = this.blockGen.generateTables(slug, definition, this.coreFields);
       this.allTables.push(...tables);
     }
-  }
-
-  /**
-   * Get user roles for core generation
-   */
-  getUserRoles() {
-    // This would normally come from settings, using fallback for now
-    return ['admin', 'editor', 'user'];
   }
 
   /**
