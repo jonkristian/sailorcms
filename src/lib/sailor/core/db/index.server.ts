@@ -24,13 +24,11 @@ async function initializeDatabase() {
       // Set dbInstance FIRST so the db proxy works
       dbInstance = connection;
 
-      // Initialize template settings and environment variables on startup
       try {
         const { SystemSettingsService } = await import('../services/settings.server');
-        await SystemSettingsService.loadTemplateSettings();
-        await SystemSettingsService.initializeFromEnv();
+        await SystemSettingsService.dropCopiedSettings();
       } catch (error) {
-        console.warn('Warning: Failed to load settings on startup:', error);
+        console.warn('Warning: Failed to clean up copied settings on startup:', error);
       }
 
       return connection;

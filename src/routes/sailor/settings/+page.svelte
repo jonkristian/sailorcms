@@ -1,10 +1,7 @@
 <script lang="ts">
-  import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
-  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import { m } from '$sailor/i18n';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Input } from 'sailorcms/components/ui/input/index.js';
   import { Textarea } from 'sailorcms/components/ui/textarea/index.js';
   import { Switch } from 'sailorcms/components/ui/switch/index.js';
@@ -28,7 +25,6 @@
   const readonly = $derived(!data.permissions.canUpdate);
 
   let saving = $state(false);
-  let purging = $state(false);
 
   async function save() {
     saving = true;
@@ -51,29 +47,6 @@
       toast.error(m.toast_save_site_settings_failed());
     } finally {
       saving = false;
-    }
-  }
-
-  async function purge() {
-    const ok = await confirm({
-      title: m.settings_purge_button(),
-      body: m.settings_purge_confirm(),
-      confirmLabel: m.settings_purge_button()
-    });
-    if (!ok) return;
-    purging = true;
-    try {
-      const result = await postAction('purge');
-      if (result.ok) {
-        toast.success(m.toast_settings_purged());
-        await refreshAll();
-      } else {
-        toast.error(m.toast_purge_settings_failed());
-      }
-    } catch {
-      toast.error(m.toast_purge_settings_failed());
-    } finally {
-      purging = false;
     }
   }
 </script>
@@ -133,16 +106,6 @@
       <Switch id="allowRegistration" bind:checked={values.allowRegistration} disabled={readonly} />
     </SettingRow>
   </SettingsCard>
-
-  {#if !readonly}
-    <SettingsCard title={m.settings_management_title()} danger>
-      <SettingRow label={m.settings_purge_title()} hint={m.settings_purge_description()}>
-        <Button variant="destructive" class="self-start" onclick={purge} disabled={purging}>
-          <RotateCcw />{purging ? m.settings_purging() : m.settings_purge_button()}
-        </Button>
-      </SettingRow>
-    </SettingsCard>
-  {/if}
 </div>
 
 <SaveBar {dirty} {saving} onSave={save} onDiscard={() => (values = { ...saved })} />

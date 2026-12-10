@@ -47,55 +47,52 @@ function deepMerge<T>(target: T, source: Partial<T>): T {
   return result;
 }
 
-// Settings loader - core defaults + template overrides + database overrides
+/** Flat dotted keys ('a.b.c') as a nested object. */
+function nest(entries: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(entries)) {
+    const path = key.split('.');
+    let current = out;
+    for (const part of path.slice(0, -1)) {
+      current = (current[part] ??= {}) as Record<string, unknown>;
+    }
+    current[path[path.length - 1]] = value;
+  }
+  return out;
+}
+
+/**
+ * The effective settings: core defaults, then templates/settings.ts, then
+ * values changed in the admin (the settings table), then environment variables.
+ */
 export async function getSettings(): Promise<CMSSettings> {
-  // 1. Start with core CMS defaults
   let settings = defaultCMSSettings;
 
-  // 2. Apply user overrides from templates/settings.ts
   try {
     const generatedSettings = await import('$sailor/generated/settings');
     const userSettings = (generatedSettings.settings || {}) as unknown as Partial<CMSSettings>;
     settings = deepMerge<CMSSettings>(settings, userSettings);
   } catch (error) {
-    if (error instanceof Error) {
-      console.warn('No user settings found, using defaults:', error.message);
-    } else {
-      console.warn('No user settings found, using defaults');
-    }
+    console.warn('No template settings found, using defaults:', (error as Error)?.message);
   }
 
-  // 3. Apply database overrides (environment variables, etc.)
   try {
     const { SystemSettingsService } = await import('../services/settings.server');
-    const dbSettings = await SystemSettingsService.getAllSettings();
-    const dbSettingsObj: any = {};
-
-    // Convert flat database settings to nested object
-    for (const setting of dbSettings) {
-      const keys = setting.key.split('.');
-      let current = dbSettingsObj;
-
-      for (let i = 0; i < keys.length - 1; i++) {
-        if (!current[keys[i]]) {
-          current[keys[i]] = {};
-        }
-        current = current[keys[i]];
-      }
-
-      // Parse JSON value
+    const stored: Record<string, unknown> = {};
+    for (const row of await SystemSettingsService.getAllSettings()) {
       try {
-        current[keys[keys.length - 1]] = JSON.parse(setting.value);
+        stored[row.key] = JSON.parse(row.value);
       } catch {
-        current[keys[keys.length - 1]] = setting.value;
+        stored[row.key] = row.value;
       }
     }
-
-    // Deep merge database overrides
-    settings = deepMerge<CMSSettings>(settings, dbSettingsObj);
+    settings = deepMerge<CMSSettings>(settings, nest(stored) as Partial<CMSSettings>);
   } catch (error) {
     console.warn('Could not load database settings, using template defaults:', error);
   }
+
+  const { envSettingEntries } = await import('./env.server');
+  settings = deepMerge<CMSSettings>(settings, nest(envSettingEntries()) as Partial<CMSSettings>);
 
   return settings;
 }

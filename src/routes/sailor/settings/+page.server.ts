@@ -106,23 +106,5 @@ export const actions: Actions = {
       log.error('Settings update exception', {}, error as Error);
       return fail(500, { error: 'Failed to save site settings' });
     }
-  },
-
-  purge: async ({ locals }) => {
-    // Check if user has permission to update settings
-    if (!(await locals.security.hasPermission('update', 'settings'))) {
-      return fail(403, { error: 'You do not have permission to purge settings' });
-    }
-    try {
-      const result = await SystemSettingsService.refreshSettings();
-      log.info(`Settings purged: ${result.removed} old settings removed, reloaded fresh settings`);
-      return {
-        success: true,
-        message: `Purged ${result.removed} old settings and reloaded fresh templates`
-      };
-    } catch (error) {
-      log.error('Failed to purge settings:', {}, error as Error);
-      return fail(500, { error: 'Failed to purge settings' });
-    }
   }
 };
