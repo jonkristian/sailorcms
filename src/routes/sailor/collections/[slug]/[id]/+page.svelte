@@ -51,6 +51,7 @@
   import { headerRevisions } from 'sailorcms/core/ui/header-revisions.svelte';
   import type { FlatItem } from 'sailorcms/components/sailor/dnd/types.ts';
   import { saveCollection, restoreRevision } from './data.remote';
+  import { revisionsKeep } from 'sailorcms/core/content/revision-policy';
   import { restoreCollectionItem } from '../../data.remote.js';
   import { goto, refreshAll } from '$app/navigation';
   import { AlertTriangle, RotateCcw } from '@lucide/svelte';
@@ -89,11 +90,12 @@
 
   let submitting = $state(false);
 
-  // Revisions: shown when the collection template opts in via options.revisions.
+  // Revisions: shown unless the collection template turns them off.
   // New (unsaved) items have no history yet, so the button is hidden until the
   // first save assigns an ID.
   const revisionsEnabled = $derived(
-    !data.isNewItem && Boolean((data.collectionType as any)?.options?.revisions)
+    !data.isNewItem &&
+      revisionsKeep('collection', (data.collectionType as any)?.options?.revisions) !== null
   );
   let revisionsDialogOpen = $state(false);
 

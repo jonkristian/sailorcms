@@ -16,7 +16,7 @@ import { fieldConfigurations } from '$sailor/generated/fields';
 import { getCurrentTimestamp } from '../../utils/date';
 import { blockGroupsEnabled } from '$sailor/generated/block-groups';
 import { childTableName } from '../../utils/string';
-import { resolveRevisionsKeep } from '../../services/revisions.server';
+import { revisionsKeep } from '../../content/revision-policy';
 import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import { randomUUID } from 'crypto';
@@ -425,7 +425,7 @@ export async function loadCollectionItem(
     opts.revisions !== false &&
     !isNewItem &&
     revisionEntityIds.length > 0 &&
-    resolveRevisionsKeep(collectionDefinition.options?.revisions) !== null
+    revisionsKeep('collection', collectionDefinition.options?.revisions) !== null
   ) {
     try {
       const rows = await db

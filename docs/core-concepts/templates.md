@@ -461,35 +461,28 @@ export { menusGlobal as menus } from './menus';
 
 ## Revisions
 
-Sailor can snapshot every save of a collection item so editors can browse history, see what changed, and roll back. Opt in per template:
+Sailor snapshots every save of a collection item so editors can browse history, see what changed, and roll back. It's on by default and keeps the last 50 revisions per item. Change the cap or turn it off per template:
 
 ```typescript
 export const pagesCollection: CollectionDefinition = {
   // ...
   options: {
-    revisions: true // keeps the last 50 revisions per item
+    revisions: { keep: 200 } // or `false` to keep none
   }
 };
-
-// or with a custom cap
-options: {
-  revisions: {
-    keep: 200;
-  }
-}
 ```
 
-**What it stores.** Each save writes one row to a polymorphic `revisions` table containing the entire submitted form payload (row fields + array fields + blocks + file relations + tags). One save = one row, no timestamp pairing or partial diff merging.
+**What it stores.** Each save writes one row to a polymorphic `revisions` table holding the whole item as stored after the save (row fields, array fields, blocks, file relations, tags), shaped like the editor's save payload. A save that changes one field, such as an on-page edit, still records the whole item.
 
 **The History dialog.** When revisions are enabled and the item has been saved at least once, a History icon appears in the admin header next to the Payload action. The dialog opens to the most recent revision and lets editors arrow-navigate back through history. The source view is syntax-highlighted JSON; for any older revision it switches to a unified diff against the current state (added lines green, removed lines red).
 
-**Restore.** Clicking _Restore this version_ re-runs the save command with the snapshot's payload — the same code path as a normal save, so search-index updates and a fresh revision row both happen automatically. The restored save itself becomes the new tip of history, so undo-of-restore is just navigating back one entry and restoring again.
+**Restore.** Clicking _Restore this version_ saves the snapshot back over the item on the server, in the locale it was recorded in. It's a normal save, so search-index updates and a fresh revision row both happen automatically. The restored save itself becomes the new tip of history, so undo-of-restore is just navigating back one entry and restoring again.
 
 **Pruning.** After every save, the writer keeps the newest `keep` revisions for that item and drops the rest. Default is 50.
 
 **Soft-delete vs hard-delete.** Revisions persist through soft-delete so a recovered item still has its history. Permanent purge (`/sailor/recovery`) drops the entity's revisions alongside the row.
 
-**Globals.** Coverage for globals is on the next-round list — the type system already accepts `options.revisions` on `GlobalDefinition` so templates compile, but the save path doesn't write yet.
+**Globals.** Globals record revisions only when `options.revisions` is set, since the admin has no History view for them yet.
 
 ## Common Field Types
 

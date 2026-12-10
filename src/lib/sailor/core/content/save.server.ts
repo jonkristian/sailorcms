@@ -9,7 +9,8 @@ import { forwardRelations } from '$sailor/generated/relations';
 import { collectionDefinitions } from '$sailor/templates/collections';
 import { globalDefinitions } from '$sailor/templates/globals';
 import { SearchIndexService } from '../services/search-index.server';
-import { RevisionsService, resolveRevisionsKeep } from '../services/revisions.server';
+import { RevisionsService } from '../services/revisions.server';
+import { revisionsKeep } from './revision-policy';
 import { runTemplateHook } from '../hooks/template-hooks';
 import { getContentSettings } from '../settings/i18n';
 import { log } from '../utils/logger';
@@ -83,7 +84,7 @@ export async function recordRevision(
 ): Promise<void> {
   const { kind, slug, id } = target;
   if (kind === 'block') return;
-  const keep = resolveRevisionsKeep(definitionOf(kind, slug)?.options?.revisions);
+  const keep = revisionsKeep(kind, definitionOf(kind, slug)?.options?.revisions);
   if (keep === null) return;
   try {
     const locale = target.locale ?? undefined;

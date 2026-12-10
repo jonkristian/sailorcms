@@ -2,8 +2,7 @@ import { db } from '../db/index.server';
 import { revisions } from '$sailor/generated/schema';
 import { and, desc, eq, inArray, notInArray } from 'drizzle-orm';
 import { generateUUID } from '../utils/common';
-
-export const DEFAULT_REVISION_KEEP = 50;
+import { DEFAULT_REVISION_KEEP } from '../content/revision-policy';
 
 export type RevisionEntityType = `collection:${string}` | `global:${string}`;
 
@@ -175,15 +174,3 @@ export const RevisionsService = {
       .where(and(eq(revisions.entity_type, entityType), eq(revisions.entity_id, entityId)));
   }
 };
-
-// Resolve a per-template `options.revisions` value (boolean | { keep: number } | undefined)
-// to either `null` (disabled) or the configured cap.
-export function resolveRevisionsKeep(value: unknown): number | null {
-  if (!value) return null;
-  if (value === true) return DEFAULT_REVISION_KEEP;
-  if (typeof value === 'object' && value !== null) {
-    const keep = (value as { keep?: unknown }).keep;
-    if (typeof keep === 'number' && keep > 0) return Math.floor(keep);
-  }
-  return null;
-}
