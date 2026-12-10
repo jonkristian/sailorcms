@@ -16,7 +16,7 @@ import { log } from '../../utils/logger';
 import { loadReverseRelationsForOwners } from './reverse-loader';
 import { loadJunctionValuesForOwners } from './junction-values.server';
 import { resolveRelationFilter, resolveRelationTables } from './relation-filter';
-import { getAllDescendantItems } from '../../../utils/data/collections';
+import { getAllDescendantItems } from '../read/collections';
 import { fieldsOf } from '../../content/definitions';
 import { listSource, translationsOf } from '../../content/rows.server';
 

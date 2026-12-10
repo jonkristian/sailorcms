@@ -7,7 +7,7 @@ import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { ensureUniqueSlug } from 'sailorcms/core/utils/slug';
-import { getCollections } from 'sailorcms/utils/data/collections';
+import { getCollections } from 'sailorcms/core/data/read/collections';
 import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { canReadContent, resolveTarget } from 'sailorcms/core/data/content-target.server';

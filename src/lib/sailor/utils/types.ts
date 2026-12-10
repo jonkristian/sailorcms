@@ -40,12 +40,7 @@ export interface NavigationItem {
   order?: number;
 }
 
-export interface BreadcrumbItem {
-  label: string;
-  url: string;
-  isActive?: boolean;
-  isCurrent?: boolean;
-}
+export type { BreadcrumbItem } from '../core/types';
 
 export interface PaginationInfo {
   currentPage: number;

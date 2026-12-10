@@ -18,7 +18,7 @@ import { fieldConfigurations } from '$sailor/generated/fields';
 import { getCurrentTimestampSeconds } from 'sailorcms/core/utils/date';
 import { log } from 'sailorcms/core/utils/logger';
 import { SearchIndexService } from 'sailorcms/core/services/search-index.server';
-import { getContentSettings } from 'sailorcms/utils/data/collections';
+import { getContentSettings } from 'sailorcms/core/settings/i18n';
 import { saveEntity, saveMany } from 'sailorcms/core/content/save.server';
 
 /**

@@ -62,6 +62,14 @@ export const FIELD_TS_TYPES: Record<FieldType, string> = {
   tags: 'Tag[]'
 };
 
+/** One step in a breadcrumb trail. */
+export interface BreadcrumbItem {
+  label: string;
+  url: string;
+  isActive?: boolean;
+  isCurrent?: boolean;
+}
+
 /**
  * Standard pagination interface used across the CMS
  */

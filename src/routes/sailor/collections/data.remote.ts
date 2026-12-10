@@ -10,7 +10,7 @@ import { fieldConfigurations } from '$sailor/generated/fields';
 import { generateUUID } from 'sailorcms/core/utils/common';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { SearchIndexService } from 'sailorcms/core/services/search-index.server';
-import { getContentSettings } from 'sailorcms/utils/data/collections';
+import { getContentSettings } from 'sailorcms/core/settings/i18n';
 
 /**
  * Resolve the right scope for tag/sort/nesting/etc writes on a collection
