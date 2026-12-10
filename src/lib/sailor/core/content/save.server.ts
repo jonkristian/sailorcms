@@ -15,6 +15,9 @@ import { getContentSettings } from '../settings/i18n';
 import { log } from '../utils/logger';
 import { createSaveModule, type SaveUser, type SavedEntity } from './save';
 import { definitionOf } from './definitions';
+import { collectionSnapshot } from './editor-snapshot';
+import { loadCollectionItem } from '../data/loaders/collection-item.server';
+import { loadGlobalItem } from '../data/loaders/global-item.server';
 import { localesTable, mainTable } from './storage';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,12 +29,12 @@ const templates: Record<string, Record<string, { hooks?: unknown }>> = {
 };
 
 async function afterSave(saved: SavedEntity): Promise<void> {
-  const { kind, slug, itemId, entityId, locale, user } = saved;
+  const { kind, slug, itemId, locale, user } = saved;
   if (kind === 'block') return;
 
   await SearchIndexService.onSaveSafe(kind, slug, itemId, locale ?? undefined);
 
-  if (saved.revision) await recordRevision(kind, slug, entityId, saved.data, user);
+  await recordRevision({ kind, slug, id: itemId, locale }, user);
 
   const hooks = templates[kind]?.[slug]?.hooks;
   if (hooks && saved.hooks) {
@@ -58,20 +61,52 @@ async function afterSave(saved: SavedEntity): Promise<void> {
   }
 }
 
+/** An item to record a revision of: a collection item or a global, in one locale. */
+export interface RevisionTarget {
+  kind: 'collection' | 'global' | 'block';
+  slug: string;
+  id: string;
+  locale: string | null;
+}
+
 /**
- * Snapshot an item's values as a revision, when its template keeps them.
- * Revisions are per translation, keyed on the Owner. Never throws.
+ * Record a revision of an item as it is now stored, when its template keeps
+ * revisions: read back and shaped as the admin editor would save it, so a
+ * partial save still records the whole item and any revision can be restored.
+ * For a block edit, pass the block's item as `target` and the block's id as
+ * `blockId`; the block must be on that item. Never throws.
  */
 export async function recordRevision(
-  kind: 'collection' | 'global',
-  slug: string,
-  entityId: string,
-  data: Record<string, unknown>,
-  user: SaveUser | null
+  target: RevisionTarget,
+  user: SaveUser | null,
+  blockId?: string
 ): Promise<void> {
+  const { kind, slug, id } = target;
+  if (kind === 'block') return;
   const keep = resolveRevisionsKeep(definitionOf(kind, slug)?.options?.revisions);
   if (keep === null) return;
   try {
+    const locale = target.locale ?? undefined;
+    let entityId: string | undefined;
+    let data: Record<string, unknown>;
+    if (kind === 'collection') {
+      const loaded = await loadCollectionItem({ slug, itemId: id, user, locale, revisions: false });
+      if (loaded.isNewItem || loaded.page._localePrefilledFrom) return;
+      if (blockId && !loaded.blocks.some((block) => block.id === blockId)) return;
+      entityId = loaded.page._localeId ?? loaded.page.id;
+      data = collectionSnapshot({
+        ...loaded.page,
+        blocks: loaded.blocks,
+        blockGroups: loaded.blockGroups
+      });
+    } else {
+      if (blockId) return;
+      const loaded = await loadGlobalItem({ slug, itemId: id, user, locale });
+      if (loaded.isNewItem) return;
+      entityId = loaded.item._localeId ?? loaded.item.id;
+      data = loaded.item;
+    }
+    if (!entityId) return;
     await RevisionsService.create({
       entityType: `${kind}:${slug}`,
       entityId,
@@ -80,7 +115,7 @@ export async function recordRevision(
       keep
     });
   } catch (error) {
-    log.error('Failed to create revision', { kind, slug, entityId }, error as Error);
+    log.error('Failed to create revision', { kind, slug, id }, error as Error);
   }
 }
 

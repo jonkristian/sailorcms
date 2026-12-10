@@ -4,6 +4,7 @@
 import { command, getRequestEvent } from '$app/server';
 import { can } from 'sailorcms/core/security.server';
 import { saveEntity, savedRow } from 'sailorcms/core/content/save.server';
+import { restoreRevision as restore } from 'sailorcms/core/content/revisions.server';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { taggableType } from 'sailorcms/core/content/storage';
 
@@ -59,3 +60,11 @@ export const saveCollection = command(
     return { ...result, item, tags };
   }
 );
+
+/** Restore a revision: its snapshot is saved back over the item, in its locale. */
+export const restoreRevision = command('unchecked', async ({ id }: { id: string }) => {
+  const { locals } = getRequestEvent();
+  if (!locals.user?.id) return { success: false as const, error: 'Unauthorized' };
+  if (!can('update', 'content')) return { success: false as const, error: 'Forbidden' };
+  return restore(id, locals.user);
+});

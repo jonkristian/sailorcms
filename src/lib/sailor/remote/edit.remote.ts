@@ -2,9 +2,8 @@
 
 import { command, query, getRequestEvent } from '$app/server';
 import { can } from 'sailorcms/core/security.server';
-import { saveEntity } from 'sailorcms/core/content/save.server';
+import { recordRevision, saveEntity } from 'sailorcms/core/content/save.server';
 import { fieldsOf } from 'sailorcms/core/content/definitions';
-import { recordItemRevision } from 'sailorcms/core/edit/revision.server';
 import { rowEdit, rowFields } from 'sailorcms/core/edit/edit-rows.server';
 import {
   EDIT_COOKIE,
@@ -98,18 +97,13 @@ export const saveEditField = command(
       data,
       locale,
       user: locals.user,
-      allow: { create: false, update: true },
-      // One field is not a revision; the whole item is recorded below
-      revision: false
+      allow: { create: false, update: true }
     });
     if (!result.success) return result;
 
-    if (target.kind === 'block') {
-      const item = owner ? parseEditKey(owner) : null;
-      if (item) await recordItemRevision(item, locals.user, target.id);
-    } else {
-      await recordItemRevision(target, locals.user);
-    }
+    // A block's save records no revision of its own; record its item's
+    const item = target.kind === 'block' && owner ? parseEditKey(owner) : null;
+    if (item) await recordRevision(item, locals.user, target.id);
     return result;
   }
 );

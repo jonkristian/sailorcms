@@ -50,7 +50,7 @@
   import OverlayLoader from 'sailorcms/components/sailor/OverlayLoader.svelte';
   import { headerRevisions } from 'sailorcms/core/ui/header-revisions.svelte';
   import type { FlatItem } from 'sailorcms/components/sailor/dnd/types.ts';
-  import { saveCollection } from './data.remote';
+  import { saveCollection, restoreRevision } from './data.remote';
   import { restoreCollectionItem } from '../../data.remote.js';
   import { goto, refreshAll } from '$app/navigation';
   import { AlertTriangle, RotateCcw } from '@lucide/svelte';
@@ -112,23 +112,15 @@
     return () => headerRevisions.clear();
   });
 
-  // Restore re-runs the existing save command with the snapshot's payload as
-  // formData (same code path as a normal save: search-index, new revision row,
-  // pruning all happen automatically). Restore is one of the few ops that
-  // *wants* to overwrite local edit state with the server's truth, so after
-  // `refreshAll()` we explicitly re-init `formData` / `blocks` from the
-  // refreshed `data.page` — bypassing the `untrack(...)` guard that normally
-  // keeps in-progress edits safe from background data refreshes.
-  async function handleRestoreRevision(snapshot: Record<string, unknown>): Promise<boolean | void> {
+  // Restore saves the revision back on the server, then overwrites local edit
+  // state with the server's truth: after `refreshAll()` we re-init `formData` /
+  // `blocks` from the refreshed `data.page`, bypassing the `untrack(...)` guard
+  // that normally keeps in-progress edits safe from background data refreshes.
+  async function handleRestoreRevision(id: string): Promise<boolean | void> {
     if (submitting) return false;
     submitting = true;
     try {
-      const result = await saveCollection({
-        collectionSlug: data.slug,
-        itemId: data.page.id,
-        data: snapshot as Record<string, any>,
-        locale: data.currentLocale ?? undefined
-      });
+      const result = await restoreRevision({ id });
       if (!result.success) {
         toast.error(result.error || m.revisions_restore_failed());
         return false;

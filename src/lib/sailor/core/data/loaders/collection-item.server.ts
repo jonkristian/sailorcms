@@ -38,6 +38,8 @@ export interface LoadCollectionItemOptions {
    * Non-localized collections ignore the value.
    */
   locale?: string;
+  /** Load the item's revision history. Default true; off when only the item is needed. */
+  revisions?: boolean;
 }
 
 export interface LoadedCollectionItemRevision {
@@ -420,6 +422,7 @@ export async function loadCollectionItem(
       : [];
   let revisions: LoadedCollectionItemRevision[] = [];
   if (
+    opts.revisions !== false &&
     !isNewItem &&
     revisionEntityIds.length > 0 &&
     resolveRevisionsKeep(collectionDefinition.options?.revisions) !== null

@@ -62,8 +62,7 @@ async function editRow(key: string, field: string, value: unknown) {
     data: edit.data,
     locale: edit.locale,
     user,
-    allow: { create: false, update: true },
-    revision: false
+    allow: { create: false, update: true }
   });
   return edit;
 }

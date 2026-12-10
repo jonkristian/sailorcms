@@ -55,11 +55,6 @@ export interface SaveInput {
   dates?: { created?: Date; updated?: Date };
   /** Run the template's lifecycle hooks after the save. Defaults to true; imports turn them off. */
   hooks?: boolean;
-  /**
-   * Record a revision of the submitted values. Defaults to true; a save of a
-   * single field records its own snapshot of the whole item instead.
-   */
-  revision?: boolean;
 }
 
 export type SaveResult =
@@ -82,7 +77,6 @@ export interface SavedEntity {
   data: Record<string, unknown>;
   user: SaveUser | null;
   hooks: boolean;
-  revision: boolean;
 }
 
 /** A many-to-many as `generated/relations.ts` lists it. */
@@ -307,8 +301,7 @@ export function createSaveModule(deps: SaveDeps) {
       created,
       data,
       user,
-      hooks: input.hooks !== false,
-      revision: input.revision !== false
+      hooks: input.hooks !== false
     };
   }
 
@@ -640,8 +633,7 @@ export function createSaveModule(deps: SaveDeps) {
       created: false,
       data: input.data ?? {},
       user,
-      hooks: input.hooks !== false,
-      revision: input.revision !== false
+      hooks: input.hooks !== false
     };
   }
 

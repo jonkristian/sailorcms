@@ -51,7 +51,7 @@
      *  collections (no gating). */
     activeLocale?: string | null;
     onClose: () => void;
-    onRestore: (data: Record<string, unknown>) => Promise<boolean | void>;
+    onRestore: (id: string) => Promise<boolean | void>;
   } = $props();
 
   let currentIndex = $state(0);
@@ -97,7 +97,7 @@
     if (!current || restoring) return;
     restoring = true;
     try {
-      const result = await onRestore(current.data);
+      const result = await onRestore(current.id);
       if (result !== false) {
         onClose();
       }
