@@ -12,11 +12,11 @@ import { TagService } from 'sailorcms/core/services/tag.server';
 import { generateUUID } from 'sailorcms/core/utils/common';
 import { globalDefinitions } from '$sailor/templates/globals';
 import { log } from 'sailorcms/core/utils/logger';
-import { type RelationStatus } from './loaders/relation-loader';
+import { type RelationStatus } from 'sailorcms/core/data/loaders/relation-loader';
 import { assertAccess, AccessDeniedError } from './access';
 import { parseDate, groupItemsByField } from './internal';
 import { getContentSettings, buildLocaleHref, getAllDescendantItems } from './collections';
-import { resolveRelationFilter } from './loaders/relation-filter';
+import { resolveRelationFilter } from 'sailorcms/core/data/loaders/relation-filter';
 import { fieldsOf } from 'sailorcms/core/content/definitions';
 import { attachEditRefs } from 'sailorcms/core/edit/edit-mode.server';
 

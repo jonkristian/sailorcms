@@ -1,14 +1,10 @@
-import { db } from 'sailorcms/core/db/index.server';
-import { sql, and, or, eq, desc, asc, inArray, type SQL } from 'drizzle-orm';
-import * as schema from '$sailor/generated/schema';
 import { getCollections } from './collections';
 import { getGlobals } from './globals';
 import { getContentSettings, buildLocaleHref } from '../../core/settings/i18n';
-import { ensureFtsReady } from 'sailorcms/core/services/search-index.server';
+import { findSearchMatches, type SearchScope } from 'sailorcms/core/services/search-query.server';
 import { collectionDefinitions } from '$sailor/templates/collections';
 import { globalDefinitions } from '$sailor/templates/globals';
 import type { FieldDefinition, Pagination } from 'sailorcms/core/types';
-import { timestampToDate } from '../../core/utils/date';
 
 type User = {
   id: string;
@@ -18,10 +14,7 @@ type User = {
   image?: string | null;
 };
 
-export interface SearchScope {
-  collections?: string[];
-  globals?: string[];
-}
+export type { SearchScope };
 
 export interface SearchOptions {
   scope?: SearchScope;
@@ -125,45 +118,11 @@ export async function search(query: string, options: SearchOptions = {}): Promis
       resolvedBaseUrl = routePattern;
     }
   }
-  const table = (schema as any).searchIndex;
-  if (!table) {
-    console.error('search(): search_index table missing from schema. Run `npx sailor db:update`.');
-    return { items: [], total: 0, totalByEntity: {}, hasMore: false };
-  }
-
-  const ftsAvailable = await ensureFtsReady();
-  const ftsQuery = ftsAvailable ? toFtsQuery(trimmed) : '';
-
-  // The index holds every entity that hasn't opted out — public search narrows
-  // back down to those with `options.searchable: true` so consumer site
-  // behavior is unchanged from the pre-admin-search world.
-  const publicAllowlist = collectPublicSearchableKeys();
-  if (publicAllowlist.size === 0) {
-    return { items: [], total: 0, totalByEntity: {}, hasMore: false };
-  }
-  const inAllowlist = (m: MatchRow) => publicAllowlist.has(`${m.entity_type}:${m.entity_name}`);
-
-  let matches: MatchRow[] = [];
-
-  if (ftsQuery) {
-    try {
-      matches = (await fetchFtsMatches(ftsQuery, status, scope, locale)).filter(inAllowlist);
-    } catch (err) {
-      console.error('search(): FTS query failed', err);
-    }
-  }
-
-  // FTS can miss typos and substring intents ("tuling" vs "tulling",
-  // "mail" vs "email"). If nothing came back, retry with LIKE so users
-  // at least see plausible matches.
-  if (matches.length === 0) {
-    try {
-      matches = (await fetchLikeMatches(table, trimmed, status, scope, locale)).filter(inAllowlist);
-    } catch (err) {
-      console.error('search(): LIKE query failed', err);
-      return { items: [], total: 0, totalByEntity: {}, hasMore: false };
-    }
-  }
+  // The index holds every entity that hasn't opted out; site search narrows
+  // it to those whose template sets `options.searchable: true`.
+  const publicScope = searchableScope(scope);
+  if (!publicScope) return { items: [], total: 0, totalByEntity: {}, hasMore: false };
+  const matches = await findSearchMatches(trimmed, { status, scope: publicScope, locale });
 
   const total = matches.length;
   const totalByEntity: Record<string, number> = {};
@@ -223,208 +182,24 @@ export async function search(query: string, options: SearchOptions = {}): Promis
 
 // --- internals ---
 
-function collectPublicSearchableKeys(): Set<string> {
-  const keys = new Set<string>();
-  for (const [name, def] of Object.entries(collectionDefinitions)) {
-    if ((def as any)?.options?.searchable === true) keys.add(`collection:${name}`);
-  }
-  for (const [name, def] of Object.entries(globalDefinitions)) {
-    if ((def as any)?.options?.searchable === true) keys.add(`global:${name}`);
-  }
-  return keys;
-}
-
-type MatchRow = {
-  entity_type: 'collection' | 'global';
-  entity_name: string;
-  entity_id: string;
-  locale: string | null;
-  title: string | null;
-  searchable_text: string;
-  status: string | null;
-  updated_at: Date;
-};
-
 /**
- * FTS5 query path. Joins `search_index_fts` with `search_index`, ranks results
- * via BM25 with the title column weighted ~5× higher than searchable_text,
- * then falls back to `updated_at` as tiebreaker.
- *
- * BM25 returns negative numbers where more-negative = better match, so we
- * ORDER BY rank ASC.
+ * The entities site search may return: those opted in with
+ * `options.searchable: true`, narrowed to `scope` when given. Null when none.
  */
-async function fetchFtsMatches(
-  ftsQuery: string,
-  status: string,
-  scope: SearchScope | undefined,
-  locale: string | undefined
-): Promise<MatchRow[]> {
-  const filters: SQL[] = [sql`search_index_fts MATCH ${ftsQuery}`];
-  const statusFilter = buildStatusFilterRaw(status);
-  if (statusFilter) filters.push(statusFilter);
-  const scopeFilter = buildScopeFilterRaw(scope);
-  if (scopeFilter) filters.push(scopeFilter);
-  // Locale-scoped reads: include the matching locale's rows AND any row with
-  // locale IS NULL (non-localized entities — globals, non-localized collections).
-  if (locale) {
-    filters.push(sql`(si.locale = ${locale} OR si.locale IS NULL)`);
-  }
-
-  const whereClause = filters.length > 1 ? sql.join(filters, sql` AND `) : filters[0];
-
-  const rows: any = await db.all(sql`
-    SELECT
-      si.entity_type AS entity_type,
-      si.entity_name AS entity_name,
-      si.entity_id AS entity_id,
-      si.locale AS locale,
-      si.title AS title,
-      si.searchable_text AS searchable_text,
-      si.status AS status,
-      si.updated_at AS updated_at,
-      bm25(search_index_fts, 5.0, 1.0) AS rank
-    FROM search_index si
-    JOIN search_index_fts ON
-      search_index_fts.entity_type = si.entity_type
-      AND search_index_fts.entity_name = si.entity_name
-      AND search_index_fts.entity_id = si.entity_id
-      AND (
-        search_index_fts.locale = si.locale
-        OR (search_index_fts.locale IS NULL AND si.locale IS NULL)
-      )
-    WHERE ${whereClause}
-    ORDER BY rank ASC, si.updated_at DESC
-  `);
-  return rows.map(normalizeMatchRow);
-}
-
-/**
- * LIKE fallback path. No relevance score available, so we approximate:
- * title matches rank above content-only matches, then `updated_at` tiebreaker.
- */
-async function fetchLikeMatches(
-  table: any,
-  query: string,
-  status: string,
-  scope: SearchScope | undefined,
-  locale: string | undefined
-): Promise<MatchRow[]> {
-  const pattern = `%${escapeLike(query.toLowerCase())}%`;
-  const matchCondition = or(
-    sql`lower(${table.title}) like ${pattern}`,
-    sql`lower(${table.searchable_text}) like ${pattern}`
-  ) as SQL;
-
-  const conditions: SQL[] = [matchCondition];
-  if (status && status !== 'all') {
-    conditions.push(
-      or(
-        eq(table.entity_type, 'global'),
-        eq(table.status, status),
-        sql`${table.status} is null`
-      ) as SQL
-    );
-  }
-  const scopeClause = buildScopeFilterBuilder(table, scope);
-  if (scopeClause) conditions.push(scopeClause);
-  if (locale) {
-    conditions.push(or(eq(table.locale, locale), sql`${table.locale} is null`) as SQL);
-  }
-
-  const whereClause = conditions.length > 1 ? and(...conditions) : conditions[0];
-
-  const rows = await db
-    .select({
-      entity_type: table.entity_type,
-      entity_name: table.entity_name,
-      entity_id: table.entity_id,
-      locale: table.locale,
-      title: table.title,
-      searchable_text: table.searchable_text,
-      status: table.status,
-      updated_at: table.updated_at
-    })
-    .from(table)
-    .where(whereClause)
-    .orderBy(
-      sql`CASE WHEN lower(${table.title}) like ${pattern} THEN 0 ELSE 1 END`,
-      desc(table.updated_at)
-    );
-  return rows.map(normalizeMatchRow);
-}
-
-function normalizeMatchRow(r: any): MatchRow {
-  return {
-    entity_type: r.entity_type,
-    entity_name: r.entity_name,
-    entity_id: r.entity_id,
-    locale: r.locale ?? null,
-    title: r.title ?? null,
-    searchable_text: r.searchable_text ?? '',
-    status: r.status ?? null,
-    // The FTS path is raw SQL and yields seconds; the LIKE path goes through
-    // Drizzle and yields a Date. Both land here, so both are normalised here.
-    updated_at: timestampToDate(r.updated_at) ?? new Date(0)
-  };
-}
-
-function buildStatusFilterRaw(status: string): SQL | null {
-  if (!status || status === 'all') return null;
-  // Globals bypass status; collections must match (or have NULL status).
-  return sql`(si.entity_type = 'global' OR si.status = ${status} OR si.status IS NULL)`;
-}
-
-function buildScopeFilterRaw(scope: SearchScope | undefined): SQL | null {
-  const cs = scope?.collections ?? [];
-  const gs = scope?.globals ?? [];
-  if (cs.length === 0 && gs.length === 0) return null;
-  const branches: SQL[] = [];
-  if (cs.length) {
-    branches.push(
-      sql`(si.entity_type = 'collection' AND si.entity_name IN (${sql.join(
-        cs.map((n) => sql`${n}`),
-        sql`, `
-      )}))`
-    );
-  }
-  if (gs.length) {
-    branches.push(
-      sql`(si.entity_type = 'global' AND si.entity_name IN (${sql.join(
-        gs.map((n) => sql`${n}`),
-        sql`, `
-      )}))`
-    );
-  }
-  return branches.length > 1 ? sql`(${sql.join(branches, sql` OR `)})` : branches[0];
-}
-
-function buildScopeFilterBuilder(table: any, scope: SearchScope | undefined): SQL | null {
-  const cs = scope?.collections ?? [];
-  const gs = scope?.globals ?? [];
-  if (cs.length === 0 && gs.length === 0) return null;
-  const branches: SQL[] = [];
-  if (cs.length) {
-    branches.push(and(eq(table.entity_type, 'collection'), inArray(table.entity_name, cs)) as SQL);
-  }
-  if (gs.length) {
-    branches.push(and(eq(table.entity_type, 'global'), inArray(table.entity_name, gs)) as SQL);
-  }
-  return branches.length > 1 ? (or(...branches) as SQL) : branches[0];
-}
-
-/**
- * Translate user input into an FTS5 query string. Strips FTS5 special
- * characters. Trigram tokenizer handles substrings natively, so no
- * trailing-prefix hack is needed. Empty return = "no searchable tokens",
- * caller should bypass FTS.
- */
-function toFtsQuery(input: string): string {
-  const tokens = input
-    .split(/\s+/)
-    .map((t) => t.replace(/["*()]/g, ''))
-    .filter(Boolean);
-  if (tokens.length === 0) return '';
-  return tokens.join(' ');
+function searchableScope(scope: SearchScope | undefined): SearchScope | null {
+  const pick = (definitions: Record<string, unknown>, wanted: string[] | undefined) =>
+    Object.entries(definitions)
+      .filter(([, def]) => (def as any)?.options?.searchable === true)
+      .map(([name]) => name)
+      .filter((name) => !wanted || wanted.includes(name));
+  const narrowed = !!(scope?.collections?.length || scope?.globals?.length);
+  const collections = pick(
+    collectionDefinitions,
+    narrowed ? (scope?.collections ?? []) : undefined
+  );
+  const globals = pick(globalDefinitions, narrowed ? (scope?.globals ?? []) : undefined);
+  if (collections.length === 0 && globals.length === 0) return null;
+  return { collections, globals };
 }
 
 /**
@@ -523,8 +298,4 @@ function findMatchedFields(
     matched.push('content');
   }
   return matched;
-}
-
-function escapeLike(str: string): string {
-  return str.replace(/[%_]/g, '');
 }

@@ -4,7 +4,11 @@ import * as schema from '$sailor/generated/schema';
 import { sql, or, and, desc, asc, isNull, type SQL } from 'drizzle-orm';
 import { collectionDefinitions } from '$sailor/templates/collections';
 import { globalDefinitions } from '$sailor/templates/globals';
-import { ensureFtsReady } from 'sailorcms/core/services/search-index.server';
+import {
+  escapeLike,
+  findSearchMatches,
+  uniqueItems
+} from 'sailorcms/core/services/search-query.server';
 import { getCollectionUrl, getGlobalUrl } from 'sailorcms/core/utils/routing';
 import { m, locales, type Locale } from '$sailor/i18n';
 
@@ -94,82 +98,13 @@ export const adminSearch = query(
 // --- content -----------------------------------------------------------
 
 async function searchContent(q: string): Promise<AdminSearchHit[]> {
-  const table = (schema as any).searchIndex;
-  if (!table) return [];
-
-  const ftsOk = await ensureFtsReady();
-  const ftsQuery = ftsOk ? toFtsQuery(q) : '';
-
-  let rows: any[] = [];
-
-  if (ftsQuery) {
-    try {
-      // We over-fetch (multiplied by locales) and dedupe below, so localized
-      // collections still produce PER_GROUP_LIMIT distinct items in the result.
-      rows = (await db.all(sql`
-        SELECT si.entity_type AS entity_type,
-               si.entity_name AS entity_name,
-               si.entity_id   AS entity_id,
-               si.locale      AS locale,
-               si.title       AS title,
-               si.updated_at  AS updated_at,
-               bm25(search_index_fts, 5.0, 1.0) AS rank
-        FROM search_index si
-        JOIN search_index_fts ON
-          search_index_fts.entity_type = si.entity_type
-          AND search_index_fts.entity_name = si.entity_name
-          AND search_index_fts.entity_id = si.entity_id
-          AND (
-            search_index_fts.locale = si.locale
-            OR (search_index_fts.locale IS NULL AND si.locale IS NULL)
-          )
-        WHERE search_index_fts MATCH ${ftsQuery}
-        ORDER BY rank ASC, si.updated_at DESC
-        LIMIT ${PER_GROUP_LIMIT * 4}
-      `)) as any[];
-    } catch (err) {
-      console.warn('adminSearch: FTS query failed', err);
-    }
-  }
-
-  if (rows.length === 0) {
-    const pattern = `%${escapeLike(q.toLowerCase())}%`;
-    rows = await db
-      .select({
-        entity_type: table.entity_type,
-        entity_name: table.entity_name,
-        entity_id: table.entity_id,
-        locale: table.locale,
-        title: table.title,
-        updated_at: table.updated_at
-      })
-      .from(table)
-      .where(
-        or(
-          sql`lower(${table.title}) like ${pattern}`,
-          sql`lower(${table.searchable_text}) like ${pattern}`
-        ) as SQL
-      )
-      .orderBy(desc(table.updated_at))
-      .limit(PER_GROUP_LIMIT * 4);
-  }
-
-  // Dedupe per item: a translated post has one row per locale on search_index,
-  // but admin search should show one hit per item. Keep the first match (=
-  // best ranked from FTS, or most recently updated from LIKE) — that locale's
-  // title is what the editor sees. The admin can then click through and use
-  // the locale switcher on the edit page to find a different translation.
-  const seen = new Set<string>();
-  const deduped: any[] = [];
-  for (const r of rows) {
-    const key = `${r.entity_type}:${r.entity_name}:${r.entity_id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deduped.push(r);
-    if (deduped.length >= PER_GROUP_LIMIT) break;
-  }
-
-  return deduped.map((r: any) => contentRowToHit(r)).filter((h): h is AdminSearchHit => h !== null);
+  const matches = await findSearchMatches(q, { status: 'all' });
+  // A translated item has one index row per locale; show it once, in the
+  // locale that matched best. The edit page's locale switcher reaches the rest.
+  return uniqueItems(matches)
+    .slice(0, PER_GROUP_LIMIT)
+    .map(contentRowToHit)
+    .filter((h): h is AdminSearchHit => h !== null);
 }
 
 function contentRowToHit(r: {
@@ -411,18 +346,6 @@ function matchDestinations(
 }
 
 // --- helpers -----------------------------------------------------------
-
-function toFtsQuery(input: string): string {
-  const tokens = input
-    .split(/\s+/)
-    .map((t) => t.replace(/["*()]/g, ''))
-    .filter(Boolean);
-  return tokens.join(' ');
-}
-
-function escapeLike(s: string): string {
-  return s.replace(/[%_]/g, '');
-}
 
 /**
  * Lowercase, strip combining diacritics (NFD then drop the marks), and

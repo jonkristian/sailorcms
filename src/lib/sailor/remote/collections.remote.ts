@@ -11,7 +11,7 @@ import { getCollections } from 'sailorcms/utils/data/collections';
 import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { canReadContent, resolveTarget } from 'sailorcms/core/data/content-target.server';
-import { resolveRelationTables } from 'sailorcms/utils/data/loaders/relation-filter';
+import { resolveRelationTables } from 'sailorcms/core/data/loaders/relation-filter';
 import { fieldsOf } from 'sailorcms/core/content/definitions';
 
 /**

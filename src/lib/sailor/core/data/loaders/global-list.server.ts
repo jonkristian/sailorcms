@@ -9,7 +9,7 @@ import { db } from '../../db/index.server';
 import { eq, asc, desc, and, count } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
-import { loadReverseRelationsForOwners } from '../../../utils/data/loaders/reverse-loader';
+import { loadReverseRelationsForOwners } from './reverse-loader';
 import { getContentSettings } from '../../settings/i18n';
 import { log } from '../../utils/logger';
 import type { Pagination } from '../../types';

@@ -12,8 +12,8 @@ import {
   loadManyToManyRelations,
   loadOneToXRelations,
   type RelationStatus
-} from '../../utils/data/loaders/relation-loader';
-import { loadReverseRelations } from '../../utils/data/loaders/reverse-loader';
+} from '../data/loaders/relation-loader';
+import { loadReverseRelations } from '../data/loaders/reverse-loader';
 import { fieldsOf } from './definitions';
 import { labelsOf } from './rows.server';
 import {

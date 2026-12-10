@@ -13,12 +13,9 @@ import * as schema from '$sailor/generated/schema';
 import { getContentSettings } from '../../settings/i18n';
 import type { Pagination } from '../../types';
 import { log } from '../../utils/logger';
-import { loadReverseRelationsForOwners } from '../../../utils/data/loaders/reverse-loader';
+import { loadReverseRelationsForOwners } from './reverse-loader';
 import { loadJunctionValuesForOwners } from './junction-values.server';
-import {
-  resolveRelationFilter,
-  resolveRelationTables
-} from '../../../utils/data/loaders/relation-filter';
+import { resolveRelationFilter, resolveRelationTables } from './relation-filter';
 import { getAllDescendantItems } from '../../../utils/data/collections';
 import { fieldsOf } from '../../content/definitions';
 import { listSource, translationsOf } from '../../content/rows.server';

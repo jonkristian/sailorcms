@@ -4,7 +4,7 @@ import { blockTypes as blockTypesTable, files, globalTypes } from '$sailor/gener
 import * as schema from '$sailor/generated/schema';
 import { blockGroupsEnabled, blockGroupsTable } from '$sailor/generated/block-groups';
 import { log } from 'sailorcms/core/utils/logger';
-import { type RelationStatus } from './loaders/relation-loader';
+import { type RelationStatus } from 'sailorcms/core/data/loaders/relation-loader';
 import { loadChildren } from 'sailorcms/core/content/children.server';
 
 // Pure block types + the `isBlockGroup` guard live in the client-safe
