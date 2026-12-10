@@ -12,13 +12,14 @@ import { resolveItem } from 'sailorcms/core/content/rows.server';
 import { can } from 'sailorcms/core/security.server';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { db } from 'sailorcms/core/db/index.server';
-import { eq, sql, and, inArray, isNull } from 'drizzle-orm';
+import { eq, sql, and } from 'drizzle-orm';
 import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import { getCurrentTimestampSeconds } from 'sailorcms/core/utils/date';
 import { log } from 'sailorcms/core/utils/logger';
 import { SearchIndexService } from 'sailorcms/core/services/search-index.server';
 import { getContentSettings } from 'sailorcms/core/settings/i18n';
+import { restoreItems, trashItems } from 'sailorcms/core/content/trash.server';
 import { saveEntity, saveMany } from 'sailorcms/core/content/save.server';
 
 /**
@@ -213,8 +214,7 @@ export const removeGlobalItemTags = command(
 );
 
 /**
- * Delete global items (soft: they go to Recovery). One permission check and
- * one write for any number of them.
+ * Move global items to the trash (restorable from Recovery).
  */
 export const deleteGlobalItems = command(
   'unchecked',
@@ -230,16 +230,8 @@ export const deleteGlobalItems = command(
         error: 'Access denied: You do not have permission to delete content'
       };
     }
-    const table = (schema as any)[`global_${globalSlug}`];
-    if (!table) return { success: false, error: `Global table for '${globalSlug}' not found` };
-
     try {
-      const now = new Date();
-      await db
-        .update(table)
-        .set({ deleted_at: now, deleted_by: locals.user.id, updated_at: now })
-        .where(and(inArray(table.id, itemIds), isNull(table.deleted_at)));
-      for (const id of itemIds) await SearchIndexService.onDeleteSafe('global', globalSlug, id);
+      await trashItems('global', globalSlug, itemIds, locals.user.id);
       return { success: true };
     } catch (error) {
       log.error('Error deleting global items', { globalSlug }, error as Error);
@@ -500,48 +492,23 @@ export const saveGlobals = command(
 );
 
 /**
- * Restore a soft-deleted global item. Re-instates at the end of the list with
- * neutral position; user re-organizes if needed.
+ * Take a global item out of the trash.
  */
 export const restoreGlobalItem = command(
   'unchecked',
   async ({ globalSlug, itemId }: { globalSlug: string; itemId: string }) => {
     const { locals } = getRequestEvent();
-
     if (!globalSlug || !itemId) {
       return { success: false, error: 'Global slug and item ID are required' };
     }
-
-    const canUpdate = await locals.security.hasPermission('update', 'content');
-    if (!canUpdate) {
+    if (!(await locals.security.hasPermission('update', 'content'))) {
       return { success: false, error: 'You do not have permission to restore content' };
     }
-
     try {
-      const globalTable = schema[`global_${globalSlug}` as keyof typeof schema];
-      if (!globalTable) {
-        return { success: false, error: `Global '${globalSlug}' not found` };
-      }
-
-      const [maxRow] = await db
-        .select({ max: sql<number>`coalesce(max(${(globalTable as any).sort}), 0)` })
-        .from(globalTable);
-      const nextSort = (maxRow?.max ?? 0) + 1;
-
-      await db
-        .update(globalTable)
-        .set({
-          deleted_at: null,
-          deleted_by: null,
-          parent_id: null,
-          sort: nextSort,
-          updated_at: new Date()
-        } as any)
-        .where(eq((globalTable as any).id, itemId));
-
-      await SearchIndexService.onSaveSafe('global', globalSlug, itemId);
-
-      return { success: true, message: 'Item restored' };
+      const restored = await restoreItems('global', globalSlug, [itemId]);
+      return restored.length
+        ? { success: true, message: 'Item restored' }
+        : { success: false, error: 'Item not found in the trash' };
     } catch (error) {
       log.error('Failed to restore global item', {}, error as Error);
       return { success: false, error: 'Failed to restore item' };

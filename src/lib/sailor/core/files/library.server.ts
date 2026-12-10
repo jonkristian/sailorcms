@@ -1,12 +1,13 @@
 // Reading and describing the files library: shared by the admin's file
 // remotes and the MCP file tools.
 
-import { and, count, desc, eq, inArray, like, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, like, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '../db/index.server';
 import { files as filesTable } from '$sailor/generated/schema';
 import type { File as FileType } from '$sailor/generated/types';
 import { liveOnly } from '../db/soft-delete';
 import { StorageProviderFactory } from '../services/storage-provider.server';
+import { unusedFileIds } from './file-usage.server';
 
 export type FileKind = 'image' | 'document' | 'all';
 
@@ -17,6 +18,10 @@ export interface ListFilesOptions {
   search?: string;
   inText?: boolean;
   type?: FileKind;
+  /** Only files no content uses. */
+  unused?: boolean;
+  /** Files in the trash instead of live ones. */
+  deleted?: boolean;
   /** These files, deleted ones included, instead of a filtered page. */
   ids?: string[];
 }
@@ -36,7 +41,16 @@ async function withUrls(rows: FileType[]): Promise<FileType[]> {
 export async function listFiles(
   options: ListFilesOptions = {}
 ): Promise<{ files: FileType[]; total: number }> {
-  const { limit = 50, offset = 0, search, inText = false, type = 'all', ids } = options;
+  const {
+    limit = 50,
+    offset = 0,
+    search,
+    inText = false,
+    type = 'all',
+    unused,
+    deleted,
+    ids
+  } = options;
   if (ids?.length) {
     const rows = await db
       .select()
@@ -46,7 +60,12 @@ export async function listFiles(
     return { files: await withUrls(rows), total: rows.length };
   }
 
-  const where: SQL[] = [liveOnly(filesTable)];
+  const where: SQL[] = [deleted ? isNotNull(filesTable.deleted_at) : liveOnly(filesTable)];
+  if (unused) {
+    const unusedIds = await unusedFileIds();
+    if (unusedIds.length === 0) return { files: [], total: 0 };
+    where.push(inArray(filesTable.id, unusedIds));
+  }
   if (type === 'image') where.push(like(filesTable.mime_type, 'image/%'));
   if (type === 'document') {
     where.push(
@@ -75,7 +94,7 @@ export async function listFiles(
       .select()
       .from(filesTable)
       .where(and(...where))
-      .orderBy(desc(filesTable.created_at))
+      .orderBy(desc(deleted ? filesTable.deleted_at : filesTable.created_at))
       .limit(limit)
       .offset(offset)
   ]);
@@ -119,4 +138,15 @@ export async function trashFile(id: string, userId: string | null): Promise<bool
     .where(and(eq(filesTable.id, id), liveOnly(filesTable)))
     .returning({ id: filesTable.id });
   return trashed.length > 0;
+}
+
+/** Take files out of the trash. Returns the ids that were restored. */
+export async function restoreFiles(ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const restored = await db
+    .update(filesTable)
+    .set({ deleted_at: null, deleted_by: null, updated_at: new Date() })
+    .where(and(inArray(filesTable.id, ids), isNotNull(filesTable.deleted_at)))
+    .returning({ id: filesTable.id });
+  return restored.map((row) => row.id);
 }

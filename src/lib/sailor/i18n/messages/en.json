@@ -1243,5 +1243,7 @@
   "account_tokens_scope_content_publish": "Publish content",
   "account_tokens_scope_files_read": "Read files",
   "account_tokens_scope_files_write": "Upload and edit files",
-  "account_tokens_scope_files_delete": "Delete unused files"
+  "account_tokens_scope_files_delete": "Delete unused files",
+  "revisions_via_token": "{who} via {token}",
+  "revisions_via_revoked_token": "{who} via a revoked access token"
 }

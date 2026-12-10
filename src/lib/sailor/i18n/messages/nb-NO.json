@@ -1243,5 +1243,7 @@
   "account_tokens_scope_content_publish": "Publisere innhold",
   "account_tokens_scope_files_read": "Lese filer",
   "account_tokens_scope_files_write": "Laste opp og redigere filer",
-  "account_tokens_scope_files_delete": "Slette ubrukte filer"
+  "account_tokens_scope_files_delete": "Slette ubrukte filer",
+  "revisions_via_token": "{who} via {token}",
+  "revisions_via_revoked_token": "{who} via en tilbaketrukket tilgangsnøkkel"
 }

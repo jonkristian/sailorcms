@@ -57,6 +57,10 @@ export interface LoadedCollectionItemRevision {
   created_by_id: string | null;
   created_by_name: string | null;
   created_by_email: string | null;
+  /** Set when the change came through an access token (MCP). */
+  token_id: string | null;
+  /** That token's name, or null once it is revoked. */
+  token_name: string | null;
   data: Record<string, unknown>;
 }
 
@@ -436,10 +440,13 @@ export async function loadCollectionItem(
           created_at: schema.revisions.created_at,
           created_by_id: schema.revisions.created_by,
           created_by_name: schema.users.name,
-          created_by_email: schema.users.email
+          created_by_email: schema.users.email,
+          token_id: schema.revisions.token_id,
+          token_name: schema.apiTokens.name
         })
         .from(schema.revisions)
         .leftJoin(schema.users, eq(schema.users.id, schema.revisions.created_by))
+        .leftJoin(schema.apiTokens, eq(schema.apiTokens.id, schema.revisions.token_id))
         .where(
           and(
             eq(schema.revisions.entity_type, `collection:${slug}`),
@@ -466,6 +473,8 @@ export async function loadCollectionItem(
           created_by_id: r.created_by_id,
           created_by_name: r.created_by_name,
           created_by_email: r.created_by_email,
+          token_id: r.token_id,
+          token_name: r.token_name,
           data: parsed
         };
       });

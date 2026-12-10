@@ -183,7 +183,7 @@ const listItems: McpTool = {
   name: 'list_items',
   title: 'List items',
   description:
-    'The items of a collection or a list global, most recently updated first: id, title, slug, status and parent. Use get_item for an item\'s content. A global of dataType "flat" has a single item: read it with get_item instead.',
+    'The items of a collection or a list global, most recently updated first: id, title, slug, status and parent. With deleted: true, the items in the trash, which restore_items brings back. Use get_item for an item\'s content. A global of dataType "flat" has a single item: read it with get_item instead.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -194,6 +194,10 @@ const listItems: McpTool = {
         type: 'string',
         description:
           'For localized types: list titles in this language, falling back to the default'
+      },
+      deleted: {
+        type: 'boolean',
+        description: 'Items in the trash instead, most recently deleted first'
       },
       limit: { type: 'integer', minimum: 1, maximum: 200, default: 50 },
       offset: { type: 'integer', minimum: 0, default: 0 }
@@ -212,12 +216,14 @@ const listItems: McpTool = {
     const source = listSource(kind, slug, {
       locale: stringArg(args, 'locale'),
       missing: 'fallback',
-      status: status === 'all' ? undefined : status
+      status: status === 'all' ? undefined : status,
+      deleted: args.deleted === true ? 'only' : 'live'
     });
     if (!source) throw new ToolError(`"${slug}" has no stored items.`);
     const { main, column } = source;
     const where = and(...source.where);
-    const updated = column('updated_at') ?? main.updated_at;
+    const order =
+      args.deleted === true ? main.deleted_at : (column('updated_at') ?? main.updated_at);
     const limit = Math.max(1, intArg(args, 'limit', 50, 200));
     const offset = intArg(args, 'offset', 0, Number.MAX_SAFE_INTEGER);
     const [totals, rows] = await Promise.all([
@@ -229,11 +235,12 @@ const listItems: McpTool = {
           slug: column('slug'),
           status: column('status'),
           parentId: column('parent_id'),
-          updatedAt: updated,
+          updatedAt: column('updated_at') ?? main.updated_at,
+          deletedAt: main.deleted_at,
           isFallback: source.isFallback
         })
         .where(where)
-        .orderBy(desc(updated))
+        .orderBy(desc(order))
         .limit(limit)
         .offset(offset)
     ]);
@@ -246,6 +253,7 @@ const listItems: McpTool = {
         status: row.status ?? null,
         parentId: row.parentId ?? null,
         updatedAt: timestampToDate(row.updatedAt)?.toISOString() ?? null,
+        ...(row.deletedAt ? { deletedAt: timestampToDate(row.deletedAt)?.toISOString() } : {}),
         ...(Number(row.isFallback) ? { untranslated: true } : {})
       }))
     };
@@ -343,6 +351,7 @@ const listRevisions: McpTool = {
         id: r!.id,
         createdAt: r!.created_at.toISOString(),
         createdBy: r!.created_by,
+        viaToken: r!.token_id !== null,
         title: r!.data.title ?? null,
         status: r!.data.status ?? null
       }))

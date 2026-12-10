@@ -322,6 +322,8 @@ export class CoreGenerator {
     entity_id: ${this.adapter.getTextFieldDefinition('entity_id', { notNull: true })},
     data: ${this.adapter.getTextFieldDefinition('data', { notNull: true })},
     created_by: ${this.adapter.getTextFieldDefinition('created_by')},
+    // The access token the change came through (MCP), null for admin saves
+    token_id: ${this.adapter.getTextFieldDefinition('token_id')},
     created_at: ${this.adapter.getTimestampDefinition('created_at')}
   },
   (table) => [

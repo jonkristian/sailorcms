@@ -7,13 +7,16 @@ import { can } from '../security.server';
 import { saveEntity } from '../content/save.server';
 import { restoreRevision, revisionItem } from '../content/revisions.server';
 import { fieldsOf } from '../content/definitions';
+import { publishedItems, restoreItems } from '../content/trash.server';
 import { ToolError, type McpTool } from './protocol';
 import {
+  IDS_PROPERTY,
   KIND_ENUM,
   contentType,
   currentUser,
   guardPublished,
   hasStatus,
+  idsArg,
   isFlat,
   mayPublish,
   objectArg,
@@ -199,4 +202,41 @@ const restoreRevisionTool: McpTool = {
   }
 };
 
-export const writeTools: McpTool[] = [createItem, updateItem, setStatus, restoreRevisionTool];
+const restoreItemsTool: McpTool = {
+  name: 'restore_items',
+  title: 'Restore deleted items',
+  description:
+    'Take items of a collection or list global out of the trash (list_items with deleted: true shows them). They come back at the top level, after the other items. Restoring a published item puts it back on the site, so that needs the content:publish scope.',
+  inputSchema: {
+    type: 'object',
+    properties: { kind: KIND_ENUM, slug: { type: 'string' }, ids: IDS_PROPERTY },
+    required: ['kind', 'slug', 'ids'],
+    additionalProperties: false
+  },
+  annotations: { readOnlyHint: false, idempotentHint: true },
+  access: ['update', 'content'],
+  async run(args) {
+    const { kind, slug } = contentType(args);
+    if (isFlat(kind, slug)) throw new ToolError(`"${slug}" is a single item and can't be deleted.`);
+    const ids = idsArg(args);
+    const held = mayPublish() ? new Set<string>() : await publishedItems(kind, slug, ids);
+    const restored = await restoreItems(
+      kind,
+      slug,
+      ids.filter((id) => !held.has(id))
+    );
+    return {
+      restored,
+      notInTrash: ids.filter((id) => !held.has(id) && !restored.includes(id)),
+      ...(held.size ? { needsPublishScope: [...held] } : {})
+    };
+  }
+};
+
+export const writeTools: McpTool[] = [
+  createItem,
+  updateItem,
+  setStatus,
+  restoreRevisionTool,
+  restoreItemsTool
+];

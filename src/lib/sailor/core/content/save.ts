@@ -35,6 +35,8 @@ export interface SaveUser {
   email?: string | null;
   name?: string | null;
   role?: string | null;
+  /** The access token the save came through, for the revision it records. */
+  tokenId?: string | null;
 }
 
 export interface SaveInput {

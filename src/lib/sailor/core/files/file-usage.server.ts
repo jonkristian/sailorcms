@@ -68,6 +68,14 @@ export async function usedFileIds(fileIds: string[]): Promise<Set<string>> {
   return new Set(fileIds.filter((id) => found.has(id.toLowerCase())));
 }
 
+/** The live files no content uses. */
+export async function unusedFileIds(): Promise<string[]> {
+  const files = schema.files;
+  const live = await db.select({ id: files.id }).from(files).where(isNull(files.deleted_at));
+  const used = await usedFileIds(live.map((row: { id: string }) => row.id));
+  return live.map((row: { id: string }) => row.id).filter((id: string) => !used.has(id));
+}
+
 /** The items and globals a file is used in. */
 export async function fileUses(fileId: string): Promise<FileUse[]> {
   const found = (await scan(new Set([fileId.toLowerCase()]))).get(fileId.toLowerCase()) ?? [];

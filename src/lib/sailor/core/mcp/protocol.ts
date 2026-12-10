@@ -19,8 +19,11 @@ export interface McpTool {
   };
   /** The permission the tool needs, as `[action, resource]`. Tools the caller lacks it for are hidden. */
   access?: [action: string, resource: string];
-  /** Returns the result as a JSON object. Throw `ToolError` for a failure the client should see. */
-  run(args: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /**
+   * Returns the result as a JSON object, or a `ToolResult` to send images
+   * along with it. Throw `ToolError` for a failure the client should see.
+   */
+  run(args: Record<string, unknown>): Promise<Record<string, unknown> | ToolResult>;
 }
 
 export interface McpServer {
@@ -30,6 +33,14 @@ export interface McpServer {
   tools: McpTool[];
   /** Whether the caller holds a permission. Without it, every tool is offered. */
   allows?: (action: string, resource: string) => boolean;
+}
+
+/** A tool's JSON result with images for the model to look at. */
+export class ToolResult {
+  constructor(
+    readonly data: Record<string, unknown>,
+    readonly images: { data: string; mimeType: string }[] = []
+  ) {}
 }
 
 /** A tool failure reported to the client as the tool's result, so the model can read it and adjust. */
@@ -56,9 +67,13 @@ function rpcError(id: JsonRpcId, code: number, message: string, status = 200): R
 async function callTool(tool: McpTool, args: Record<string, unknown>) {
   try {
     const result = await tool.run(args);
+    const { data, images } = result instanceof ToolResult ? result : new ToolResult(result);
     return {
-      content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
-      structuredContent: result
+      content: [
+        { type: 'text', text: JSON.stringify(data, null, 2) },
+        ...images.map((image) => ({ type: 'image', ...image }))
+      ],
+      structuredContent: data
     };
   } catch (error) {
     const message = error instanceof ToolError ? error.message : 'The tool failed unexpectedly';

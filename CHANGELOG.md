@@ -2,6 +2,41 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [Unreleased]
+
+### Upgrading
+
+- Run `npx sailor core:update`, then `npx sailor db:update`. It adds the `api_tokens` table and `revisions.token_id`, and drops the unused `roles` table.
+- Roles come from `roles` in `templates/settings.ts` over Sailor's defaults, nowhere else. Editors now get `settings:read`, as the docs said.
+- Collections keep revisions by default, 50 per item; `options.revisions: false` turns them off.
+- The settings table only holds values changed in the admin, and env values win over them. Rows copied from the template or env are removed on startup.
+- The generated `File` type matches the columns: `alt`, `title`, `description`, `author` and `hash` are `string | null`.
+- `utils/data/loaders/*` moved to `core/data/loaders/`, and the `_loadCollectionUnchecked` / `_loadGlobalUnchecked` exports are gone. Public imports from `sailorcms/utils/data` are unchanged.
+
+### Added
+
+- MCP server at `/sailor/api/mcp`, off by default: Claude and other assistants read and edit content, revisions and files as the user. See Connecting Claude in the docs.
+- Access tokens under Account, with scopes and expiry. Without the publish scope, an assistant only makes drafts.
+- Revision history shows changes made through a token as "via" its name.
+
+### Changed
+
+- Every save records its revision the same way, and restoring runs on the server.
+- The admin upload, file replace, the `uploadFile` helper and the WordPress importer share one upload path; the helper gains the JPEG XL and HEIC checks and image prewarming.
+- The WordPress importer's downloads have a size limit and a timeout.
+- Site search, admin search and MCP share one search query.
+- The admin and MCP share one trash module for deleting and restoring items and files.
+
+### Removed
+
+- The purge button on the settings page, now that settings aren't copied into the database.
+
+### Fixed
+
+- `db:restore` left the old database's `-wal` and `-shm` files behind.
+- Importing files from storage didn't check the files create permission.
+- Template or env settings copied into the database could override later changes to them.
+
 ## [2.3.0] - 10 December 2026
 
 ### Upgrading

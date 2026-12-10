@@ -12,9 +12,10 @@ import { repairFileURLs } from 'sailorcms/scripts/repair-file-urls';
 import { checkUpload, hashFile, storeUpload } from 'sailorcms/core/files/store.server';
 import { ImageEditService } from 'sailorcms/core/services/image-edit.server';
 import { parsePreviousCopies } from 'sailorcms/core/files/image-edits';
-import { fileUses, usedFileIds } from 'sailorcms/core/files/file-usage.server';
+import { fileUses, unusedFileIds } from 'sailorcms/core/files/file-usage.server';
 import {
   listFiles,
+  restoreFiles,
   trashFile,
   updateFileDetails,
   type FileDetails,
@@ -43,10 +44,7 @@ export const deleteFiles = command('unchecked', async ({ ids }: { ids: string[] 
   }
 });
 
-/**
- * Restore a soft-deleted file. The physical blob was preserved on soft-delete,
- * so this just clears the deleted_at flag — no re-upload needed.
- */
+/** Take a file out of the trash. */
 export const restoreFile = command('unchecked', async ({ fileId }: { fileId: string }) => {
   const { locals } = getRequestEvent();
 
@@ -60,12 +58,10 @@ export const restoreFile = command('unchecked', async ({ fileId }: { fileId: str
   }
 
   try {
-    await db
-      .update(filesTable)
-      .set({ deleted_at: null, deleted_by: null, updated_at: new Date() })
-      .where(eq(filesTable.id, fileId));
-    return { success: true, message: 'File restored' };
-  } catch (err) {
+    return (await restoreFiles([fileId])).length
+      ? { success: true, message: 'File restored' }
+      : { success: false, error: 'File not found in the trash' };
+  } catch {
     return { success: false, error: 'Failed to restore file' };
   }
 });
@@ -653,9 +649,7 @@ export const getFileUses = query('unchecked', async ({ fileId }: { fileId: strin
 export const countUnusedFiles = query(async () => {
   const { locals } = getRequestEvent();
   if (!(await locals.security.hasPermission('read', 'files'))) return 0;
-  const live = await db.select({ id: filesTable.id }).from(filesTable).where(liveOnly(filesTable));
-  const used = await usedFileIds(live.map((row: { id: string }) => row.id));
-  return live.length - used.size;
+  return (await unusedFileIds()).length;
 });
 
 /**

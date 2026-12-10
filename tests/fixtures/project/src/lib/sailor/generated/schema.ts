@@ -262,6 +262,8 @@ export const revisions = sqliteTable(
     entity_id: text('entity_id').notNull(),
     data: text('data').notNull(),
     created_by: text('created_by'),
+    // The access token the change came through (MCP), null for admin saves
+    token_id: text('token_id'),
     created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
   },
   (table) => [

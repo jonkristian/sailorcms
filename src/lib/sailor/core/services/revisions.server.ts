@@ -20,6 +20,7 @@ export interface RevisionSummary {
   entity_type: string;
   entity_id: string;
   created_by: string | null;
+  token_id: string | null;
   created_at: Date;
 }
 
@@ -32,6 +33,7 @@ export interface CreateRevisionInput {
   entityId: string;
   data: Record<string, unknown>;
   userId: string | null;
+  tokenId?: string | null;
   keep?: number;
 }
 
@@ -50,6 +52,7 @@ export const RevisionsService = {
     entityId,
     data,
     userId,
+    tokenId = null,
     keep = DEFAULT_REVISION_KEEP
   }: CreateRevisionInput): Promise<string> {
     const id = generateUUID();
@@ -59,6 +62,7 @@ export const RevisionsService = {
       entity_id: entityId,
       data: JSON.stringify(data),
       created_by: userId,
+      token_id: tokenId,
       created_at: new Date()
     });
 
@@ -96,6 +100,7 @@ export const RevisionsService = {
         entity_type: revisions.entity_type,
         entity_id: revisions.entity_id,
         created_by: revisions.created_by,
+        token_id: revisions.token_id,
         created_at: revisions.created_at
       })
       .from(revisions)
@@ -120,6 +125,7 @@ export const RevisionsService = {
       entity_type: row.entity_type,
       entity_id: row.entity_id,
       created_by: row.created_by,
+      token_id: row.token_id ?? null,
       created_at: row.created_at as Date,
       data: parseData(row.data)
     };

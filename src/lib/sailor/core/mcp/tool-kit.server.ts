@@ -41,6 +41,24 @@ export function intArg(args: Record<string, unknown>, name: string, fallback: nu
   return Math.min(value, max);
 }
 
+/** A list of ids, deduplicated: at least one, at most `max`. */
+export function idsArg(args: Record<string, unknown>, max = 100): string[] {
+  const value = args.ids;
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new ToolError('ids must list at least one id.');
+  }
+  if (value.length > max) throw new ToolError(`ids takes at most ${max} ids at a time.`);
+  return [...new Set(value.map(String))];
+}
+
+/** The schema of an `ids` argument read by `idsArg`. */
+export const IDS_PROPERTY = {
+  type: 'array',
+  items: { type: 'string' },
+  minItems: 1,
+  maxItems: 100
+};
+
 export function objectArg(args: Record<string, unknown>, name: string): Record<string, unknown> {
   const value = args[name];
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -85,8 +103,10 @@ export async function requireItem(kind: ContentKind, slug: string, id: string): 
   if (!row) throw new ToolError(`There is no ${slug} item "${id}".`);
 }
 
+/** The token's user, carrying the token id so revisions record where a change came from. */
 export function currentUser() {
-  return getRequestEvent().locals.user ?? null;
+  const { user, token } = getRequestEvent().locals;
+  return user ? { ...user, tokenId: token?.id ?? null } : null;
 }
 
 /**

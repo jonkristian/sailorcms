@@ -160,6 +160,10 @@ The system maps Sailor's content types to Better Auth resources:
 | User accounts                | `users`              | User administration       |
 | CMS settings                 | `settings`           | System configuration      |
 
+## Access Tokens
+
+A personal access token, used by MCP clients such as Claude, acts as the user who made it. A request with a token may do what the user's role allows **and** the token's scopes allow, never more. Scopes cover `content` and `files` only, so a token can't manage users or settings whatever the role. See [Connecting Claude](../core-concepts/connecting-claude.md).
+
 ## Best Practices
 
 ### Security First

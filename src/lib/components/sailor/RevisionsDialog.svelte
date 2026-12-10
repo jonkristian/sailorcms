@@ -30,6 +30,8 @@
     created_by_id: string | null;
     created_by_name: string | null;
     created_by_email: string | null;
+    token_id?: string | null;
+    token_name?: string | null;
     data: Record<string, unknown>;
   };
 
@@ -110,7 +112,11 @@
   }
 
   function authorLabel(rev: Revision) {
-    return rev.created_by_name || rev.created_by_email || 'Unknown';
+    const who = rev.created_by_name || rev.created_by_email || 'Unknown';
+    if (!rev.token_id) return who;
+    return rev.token_name
+      ? m.revisions_via_token({ who, token: rev.token_name })
+      : m.revisions_via_revoked_token({ who });
   }
 
   function fullTimestamp(date: Date | string) {

@@ -3,6 +3,7 @@ import {
   handleMcpRequest,
   SUPPORTED_PROTOCOL_VERSIONS,
   ToolError,
+  ToolResult,
   type McpServer
 } from '../src/lib/sailor/core/mcp/protocol';
 
@@ -16,6 +17,12 @@ const server: McpServer = {
       description: 'Echoes its arguments',
       inputSchema: { type: 'object' },
       run: async (args) => ({ args })
+    },
+    {
+      name: 'picture',
+      description: 'Returns an image',
+      inputSchema: { type: 'object' },
+      run: async () => new ToolResult({ name: 'a.jpg' }, [{ data: 'AAAA', mimeType: 'image/jpeg' }])
     },
     {
       name: 'refuse',
@@ -89,7 +96,12 @@ describe('handleMcpRequest', () => {
 
   it('lists tools without their run functions', async () => {
     const { result } = await rpc('tools/list');
-    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['echo', 'refuse', 'crash']);
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual([
+      'echo',
+      'picture',
+      'refuse',
+      'crash'
+    ]);
     expect(result.tools[0]).not.toHaveProperty('run');
   });
 
@@ -97,6 +109,12 @@ describe('handleMcpRequest', () => {
     const { result } = await rpc('tools/call', { name: 'echo', arguments: { a: 1 } });
     expect(result.structuredContent).toEqual({ args: { a: 1 } });
     expect(JSON.parse(result.content[0].text)).toEqual({ args: { a: 1 } });
+  });
+
+  it('sends images after the JSON text', async () => {
+    const { result } = await rpc('tools/call', { name: 'picture' });
+    expect(result.structuredContent).toEqual({ name: 'a.jpg' });
+    expect(result.content[1]).toEqual({ type: 'image', data: 'AAAA', mimeType: 'image/jpeg' });
   });
 
   it('reports a ToolError to the model and hides other errors', async () => {
@@ -134,7 +152,11 @@ describe('handleMcpRequest', () => {
       ).then((r) => r.json());
 
     const listed = await call('tools/list');
-    expect(listed.result.tools.map((t: { name: string }) => t.name)).toEqual(['refuse', 'crash']);
+    expect(listed.result.tools.map((t: { name: string }) => t.name)).toEqual([
+      'picture',
+      'refuse',
+      'crash'
+    ]);
     const refused = await call('tools/call', { name: 'echo' });
     expect(refused.error.message).toBe('This token may not use echo');
   });

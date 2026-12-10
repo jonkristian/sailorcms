@@ -11,6 +11,7 @@ import { generateUUID } from 'sailorcms/core/utils/common';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { SearchIndexService } from 'sailorcms/core/services/search-index.server';
 import { getContentSettings } from 'sailorcms/core/settings/i18n';
+import { restoreItems, trashItems } from 'sailorcms/core/content/trash.server';
 
 /**
  * Resolve the right scope for tag/sort/nesting/etc writes on a collection
@@ -201,91 +202,30 @@ export const cloneCollectionItems = command(
 );
 
 /**
- * Delete collection items
+ * Move collection items to the trash (restorable from Recovery).
  */
 export const deleteCollectionItems = command(
   'unchecked',
   async ({ collectionSlug, itemIds }: { collectionSlug: string; itemIds: string[] }) => {
     const { locals } = getRequestEvent();
-
     if (!Array.isArray(itemIds) || itemIds.length === 0) {
       return { success: false, error: 'Item IDs are required' };
     }
-
+    if (!(await locals.security.hasPermission('delete', 'content'))) {
+      return { success: false, error: 'You do not have permission to delete content' };
+    }
     try {
-      const collectionTable = schema[`collection_${collectionSlug}` as keyof typeof schema];
-      if (!collectionTable) {
-        return { success: false, error: `Collection '${collectionSlug}' not found` };
-      }
-
-      let successCount = 0;
-      let errorCount = 0;
-      const errorMessages: string[] = [];
-
-      for (const itemId of itemIds) {
-        try {
-          // Get item details for permission checking
-          const itemToDelete = await db
-            .select({
-              id: (collectionTable as any).id,
-              status: (collectionTable as any).status,
-              author: (collectionTable as any).author
-            })
-            .from(collectionTable)
-            .where(eq((collectionTable as any).id, itemId))
-            .limit(1);
-
-          if (itemToDelete.length === 0) {
-            errorCount++;
-            const errorMessage = 'Item not found';
-            if (!errorMessages.includes(errorMessage)) {
-              errorMessages.push(errorMessage);
-            }
-            continue;
-          }
-
-          // Check permissions
-          const canDelete = await locals.security.hasPermission('delete', 'content');
-
-          if (!canDelete) {
-            const errorMessage = 'You do not have permission to delete content';
-            errorCount++;
-            if (!errorMessages.includes(errorMessage)) {
-              errorMessages.push(errorMessage);
-            }
-            continue;
-          }
-
-          // Soft-delete: mark deleted_at + deleted_by; row stays in the DB so
-          // it can be restored from the recovery view. Search index is removed
-          // immediately so deleted items don't surface in search results.
-          await db
-            .update(collectionTable)
-            .set({
-              deleted_at: new Date(),
-              deleted_by: locals.user?.id ?? null,
-              updated_at: new Date()
-            } as any)
-            .where(eq((collectionTable as any).id, itemId));
-          await SearchIndexService.onDeleteSafe('collection', collectionSlug, itemId);
-          successCount++;
-        } catch (err) {
-          errorCount++;
-          const errorMessage = 'Failed to delete item';
-          if (!errorMessages.includes(errorMessage)) {
-            errorMessages.push(errorMessage);
-          }
-        }
-      }
-
-      if (errorCount === 0) {
-        return { success: true, deletedCount: successCount };
-      } else if (successCount > 0) {
-        return { success: true, deletedCount: successCount };
-      } else {
-        return { success: false, error: errorMessages[0] || 'Failed to delete items' };
-      }
+      const trashed = await trashItems(
+        'collection',
+        collectionSlug,
+        itemIds,
+        locals.user?.id ?? null
+      );
+      return trashed.length
+        ? { success: true, deletedCount: trashed.length }
+        : { success: false, error: 'Item not found' };
     } catch (err) {
+      log.error('Failed to delete items', { collectionSlug }, err as Error);
       return { success: false, error: 'Failed to delete items' };
     }
   }
@@ -728,65 +668,23 @@ export const updateCollectionItemTags = command(
 );
 
 /**
- * Restore a soft-deleted collection item. Re-instates the row at root with
- * neutral position (clears parent_id, appends to end) — leaves it to the user
- * to re-organize within the tree.
+ * Take a collection item out of the trash.
  */
 export const restoreCollectionItem = command(
   'unchecked',
   async ({ collectionSlug, itemId }: { collectionSlug: string; itemId: string }) => {
     const { locals } = getRequestEvent();
-
     if (!collectionSlug || !itemId) {
       return { success: false, error: 'Collection slug and item ID are required' };
     }
-
-    const canUpdate = await locals.security.hasPermission('update', 'content');
-    if (!canUpdate) {
+    if (!(await locals.security.hasPermission('update', 'content'))) {
       return { success: false, error: 'You do not have permission to restore content' };
     }
-
     try {
-      const collectionTable = schema[`collection_${collectionSlug}` as keyof typeof schema];
-      if (!collectionTable) {
-        return { success: false, error: `Collection '${collectionSlug}' not found` };
-      }
-
-      const isLocalized =
-        (fieldConfigurations as any).collections?.[collectionSlug]?.localized === true;
-
-      if (isLocalized) {
-        // For localized collections, sort + parent_id live on `_locales` and
-        // don't need restoration (the locale rows weren't deleted in the first
-        // place — delete is item-level on main). Just clear deleted_at/by.
-        await db
-          .update(collectionTable)
-          .set({
-            deleted_at: null,
-            deleted_by: null
-          } as any)
-          .where(eq((collectionTable as any).id, itemId));
-      } else {
-        const [maxRow] = await db
-          .select({ max: sql<number>`coalesce(max(${(collectionTable as any).sort}), 0)` })
-          .from(collectionTable);
-        const nextSort = (maxRow?.max ?? 0) + 1;
-
-        await db
-          .update(collectionTable)
-          .set({
-            deleted_at: null,
-            deleted_by: null,
-            parent_id: null,
-            sort: nextSort,
-            updated_at: new Date()
-          } as any)
-          .where(eq((collectionTable as any).id, itemId));
-      }
-
-      await SearchIndexService.onSaveSafe('collection', collectionSlug, itemId);
-
-      return { success: true, message: 'Item restored' };
+      const restored = await restoreItems('collection', collectionSlug, [itemId]);
+      return restored.length
+        ? { success: true, message: 'Item restored' }
+        : { success: false, error: 'Item not found in the trash' };
     } catch (error) {
       log.error('Failed to restore item', {}, error as Error);
       return { success: false, error: 'Failed to restore item' };

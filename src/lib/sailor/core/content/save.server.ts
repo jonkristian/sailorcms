@@ -97,6 +97,7 @@ export async function recordRevision(
       entityId,
       data,
       userId: user?.id ?? null,
+      tokenId: user?.tokenId ?? null,
       keep
     });
   } catch (error) {
