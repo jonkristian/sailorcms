@@ -3,7 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createReadStream, createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
-import { s3KeyPrefix } from '../utils.js';
+import { s3KeyPrefix, vacuumSqliteInto } from '../utils.js';
 import { createGzip } from 'zlib';
 
 export function registerDbBackup(program) {
@@ -242,8 +242,7 @@ async function createSQLiteBackup(dbPath, options, siteName, timestamp) {
     throw new Error(`Database file not found: ${dbPath}`);
   }
 
-  // Create proper SQLite backup using VACUUM INTO
-  await createSQLiteVacuumBackup(dbPath, tempPath);
+  await vacuumSqliteInto(dbPath, tempPath);
   console.log('Created SQLite backup');
 
   // Compress the backup
@@ -269,62 +268,6 @@ async function compressFile(filePath) {
   await pipeline(readStream, gzip, writeStream);
 
   return compressedPath;
-}
-
-async function createSQLiteVacuumBackup(sourcePath, backupPath) {
-  try {
-    // Try using sqlite3 command with VACUUM INTO (SQLite 3.27.0+)
-    const { spawn } = await import('child_process');
-
-    return new Promise((resolve, reject) => {
-      // Use VACUUM INTO for atomic, consistent backup
-      const sqlite3 = spawn('sqlite3', [sourcePath], { stdio: ['pipe', 'pipe', 'pipe'] });
-
-      let stderr = '';
-
-      // Send the VACUUM INTO command via stdin
-      sqlite3.stdin.write(`VACUUM INTO '${backupPath}';\n`);
-      sqlite3.stdin.write('.exit\n');
-      sqlite3.stdin.end();
-
-      sqlite3.stderr.on('data', (data) => {
-        stderr += data.toString();
-      });
-
-      sqlite3.on('error', (error) => {
-        // If sqlite3 command not available, fall back to file copy
-        if (error.code === 'ENOENT') {
-          console.log('⚠️ sqlite3 command not found, using file copy fallback');
-          fallbackFileCopy(sourcePath, backupPath).then(resolve).catch(reject);
-        } else {
-          reject(new Error(`SQLite backup failed: ${error.message}`));
-        }
-      });
-
-      sqlite3.on('close', (code) => {
-        if (code === 0) {
-          console.log('✅ Used SQLite VACUUM INTO method (safest)');
-          resolve();
-        } else {
-          console.log(`⚠️ VACUUM INTO failed (exit code ${code}), using file copy fallback`);
-          if (stderr.trim()) {
-            console.log(`   Error: ${stderr.trim()}`);
-          }
-          fallbackFileCopy(sourcePath, backupPath).then(resolve).catch(reject);
-        }
-      });
-    });
-  } catch (_error) {
-    // If dynamic import fails or other issues, fall back to file copy
-    console.log('⚠️ SQLite VACUUM backup failed, using file copy fallback');
-    await fallbackFileCopy(sourcePath, backupPath);
-  }
-}
-
-async function fallbackFileCopy(sourcePath, backupPath) {
-  const fs = await import('fs/promises');
-  console.log('⚠️ Using file copy method (less safe for active databases)');
-  await fs.copyFile(sourcePath, backupPath);
 }
 
 async function saveLocalBackup(tempBackupPath, outputPath, siteName, timestamp) {

@@ -3,7 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createReadStream, createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
-import { s3KeyPrefix } from '../utils.js';
+import { s3KeyPrefix, sqliteIntegrityOk, moveSqliteFiles } from '../utils.js';
 import { createGunzip } from 'zlib';
 
 export function registerDbRestore(program) {
@@ -299,23 +299,30 @@ async function restoreSQLite(backupFile, dbPath, options) {
     sourceFile = await decompressFile(backupFile, options.tempDir);
   }
 
-  // Backup existing database if it exists
   try {
-    await fs.access(dbPath);
-    const backupDbPath = `${dbPath}.backup-${Date.now()}`;
-    await fs.copyFile(dbPath, backupDbPath);
-    console.log(`Backed up existing database to: ${backupDbPath}`);
-  } catch {
-    // Database doesn't exist yet, that's fine
-  }
+    if (!(await sqliteIntegrityOk(sourceFile))) {
+      throw new Error(`Backup failed SQLite integrity check: ${sourceFile}`);
+    }
 
-  // Copy the restored database
-  await fs.copyFile(sourceFile, dbPath);
-  console.log(`✅ Restored SQLite database to: ${dbPath}`);
+    // Move the current database aside together with its -wal and -shm files.
+    // A WAL left next to the restored file would be replayed onto it.
+    const asidePath = `${dbPath}.backup-${Date.now()}`;
+    const moved = await moveSqliteFiles(dbPath, asidePath);
+    if (moved.length > 0) {
+      console.log(`Moved existing database aside to: ${asidePath} (${moved.length} file(s))`);
+    }
 
-  // Clean up temporary files
-  if (sourceFile !== backupFile) {
-    await fs.unlink(sourceFile);
+    try {
+      await fs.copyFile(sourceFile, dbPath);
+    } catch (error) {
+      await moveSqliteFiles(asidePath, dbPath);
+      throw error;
+    }
+    console.log(`✅ Restored SQLite database to: ${dbPath}`);
+  } finally {
+    if (sourceFile !== backupFile) {
+      await fs.unlink(sourceFile).catch(() => {});
+    }
   }
 }
 

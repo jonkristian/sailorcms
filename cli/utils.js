@@ -1178,6 +1178,54 @@ export async function loadConsumerEnv(targetDir) {
 }
 
 /**
+ * Copy a SQLite database into one self-contained file with `VACUUM INTO`,
+ * so writes still sitting in the `-wal` file are included.
+ */
+export async function vacuumSqliteInto(dbPath, targetPath) {
+  const { createClient } = await import('@libsql/client');
+  const client = createClient({ url: `file:${dbPath}` });
+  try {
+    await client.execute(`VACUUM INTO '${targetPath.replace(/'/g, "''")}'`);
+  } finally {
+    client.close();
+  }
+}
+
+/** Whether a SQLite file passes `PRAGMA integrity_check`. */
+export async function sqliteIntegrityOk(dbPath) {
+  // Opening a missing file would create an empty database that passes.
+  if (!(await fs.pathExists(dbPath))) return false;
+  const { createClient } = await import('@libsql/client');
+  const client = createClient({ url: `file:${dbPath}` });
+  try {
+    const result = await client.execute('PRAGMA integrity_check');
+    return result.rows.length === 1 && result.rows[0][0] === 'ok';
+  } catch {
+    return false;
+  } finally {
+    client.close();
+  }
+}
+
+/**
+ * Rename a SQLite database together with its `-wal` and `-shm` files, so the
+ * pair stays consistent and no stale WAL is left next to `from`.
+ * Returns the files that were moved.
+ */
+export async function moveSqliteFiles(from, to) {
+  const moved = [];
+  for (const suffix of ['', '-wal', '-shm']) {
+    try {
+      await fs.rename(from + suffix, to + suffix);
+      moved.push(suffix);
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  return moved;
+}
+
+/**
  * Open a libsql client against the consumer's DATABASE_URL. Loads env first
  * if not already loaded. Returns the raw client (not a drizzle wrapper) so
  * callers can issue arbitrary `client.execute()` queries — useful for the
