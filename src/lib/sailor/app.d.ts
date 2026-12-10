@@ -49,6 +49,11 @@ declare global {
        * for UI locale) and for projects without i18n configured.
        */
       contentLocale?: string;
+      /**
+       * Set on MCP requests: the personal access token the request signed in
+       * with. `security.hasPermission` is already narrowed to its scopes.
+       */
+      token?: { id: string; scopes: string[] };
     }
   }
 }

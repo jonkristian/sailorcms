@@ -76,3 +76,41 @@ export function statementOf(roles: RoleSettings): Record<string, string[]> {
   }
   return statement;
 }
+
+/** What a personal access token may be limited to. */
+export const TOKEN_SCOPES = [
+  'content:read',
+  'content:write',
+  'content:publish',
+  'files:read',
+  'files:write',
+  'files:delete'
+] as const;
+export type TokenScope = (typeof TOKEN_SCOPES)[number];
+
+/**
+ * The permissions each scope opens up. Publishing has no action of its own, so
+ * `content:publish` adds nothing here: the MCP tools check for it by name
+ * before changing an item's status or editing a published item.
+ */
+const SCOPE_GRANTS: Record<TokenScope, Record<string, readonly string[]>> = {
+  'content:read': { content: ['read'] },
+  'content:write': { content: ['read', 'create', 'update'] },
+  'content:publish': { content: ['read'] },
+  'files:read': { files: ['read'] },
+  'files:write': { files: ['read', 'create', 'update'] },
+  'files:delete': { files: ['read', 'delete'] }
+};
+
+/** Whether any of `scopes` opens `action` on `resource`. The user's role must allow it too. */
+export function scopesAllow(scopes: readonly string[], action: string, resource: string): boolean {
+  return scopes.some(
+    (scope) => SCOPE_GRANTS[scope as TokenScope]?.[resource]?.includes(action) ?? false
+  );
+}
+
+/** Only the known scopes from `value`, deduplicated. */
+export function parseScopes(value: unknown): TokenScope[] {
+  const list = Array.isArray(value) ? value : [];
+  return TOKEN_SCOPES.filter((scope) => list.includes(scope));
+}

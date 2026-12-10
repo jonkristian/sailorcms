@@ -270,6 +270,25 @@ export const revisions = sqliteTable(
   ]
 );
 
+export const apiTokens = sqliteTable(
+  'api_tokens',
+  {
+    id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+    user_id: text('user_id').notNull(),
+    name: text('name').notNull(),
+    token_hash: text('token_hash').notNull(),
+    prefix: text('prefix').notNull(),
+    scopes: text('scopes').notNull(),
+    last_used_at: integer('last_used_at', { mode: 'timestamp' }),
+    expires_at: integer('expires_at', { mode: 'timestamp' }),
+    created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
+  },
+  (table) => [
+    uniqueIndex('api_tokens_hash_idx').on(table.token_hash),
+    index('api_tokens_user_idx').on(table.user_id)
+  ]
+);
+
 export const blockGroups = sqliteTable(
   'block_groups',
   {
@@ -289,7 +308,15 @@ export const blockGroups = sqliteTable(
 
 export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
-  sessions: many(sessions)
+  sessions: many(sessions),
+  apiTokens: many(apiTokens)
+}));
+
+export const apiTokensRelations = relations(apiTokens, ({ one }) => ({
+  user: one(users, {
+    fields: [apiTokens.user_id],
+    references: [users.id]
+  })
 }));
 
 export const accountsRelations = relations(accounts, ({ one }) => ({

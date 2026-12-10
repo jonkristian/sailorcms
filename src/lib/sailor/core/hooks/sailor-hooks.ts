@@ -7,6 +7,7 @@ import type { ResolveOptions } from '@sveltejs/kit/hooks';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { auth } from 'sailorcms/core/auth.server';
 import { roleCan } from 'sailorcms/core/security.server';
+import { MCP_PATH, handleMcp } from 'sailorcms/core/mcp/endpoint.server';
 import { handleSailorLogging, log } from 'sailorcms/core/utils/logger';
 import { initializeDatabase } from 'sailorcms/core/db/index.server';
 import {
@@ -186,6 +187,7 @@ export async function handleSailorHooks(
     if (event.url.pathname.startsWith('/sailor/api/auth')) {
       return await auth.handler(event.request);
     }
+    if (event.url.pathname === MCP_PATH) return handleMcp(event);
 
     return handleSailorRequest(event, resolve, options);
   });

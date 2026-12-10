@@ -26,6 +26,11 @@ declare global {
        * (which use paraglide for UI locale) and for unconfigured projects.
        */
       contentLocale?: string;
+      /**
+       * Set on MCP requests: the personal access token the request signed in
+       * with. `security.hasPermission` is already narrowed to its scopes.
+       */
+      token?: { id: string; scopes: string[] };
     }
     // interface PageData {}
     // interface PageState {}

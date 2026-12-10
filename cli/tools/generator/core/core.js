@@ -328,6 +328,29 @@ export class CoreGenerator {
     index('revisions_entity_idx').on(table.entity_type, table.entity_id, table.created_at),
     index('revisions_created_at_idx').on(table.created_at)
   ]
+);`,
+
+      // Personal access tokens: how MCP clients sign in as a user. Only the
+      // secret's SHA-256 is kept; `prefix` is its first characters, for display.
+      // `scopes` is a JSON array limiting what the token may do within the
+      // user's role. Revoking a token deletes its row.
+      `export const apiTokens = ${this.adapter.getTableFunction()}(
+  'api_tokens',
+  {
+    id: ${this.adapter.getPrimaryKeyDefinition()},
+    user_id: ${this.adapter.getTextFieldDefinition('user_id', { notNull: true })},
+    name: ${this.adapter.getTextFieldDefinition('name', { notNull: true })},
+    token_hash: ${this.adapter.getTextFieldDefinition('token_hash', { notNull: true })},
+    prefix: ${this.adapter.getTextFieldDefinition('prefix', { notNull: true })},
+    scopes: ${this.adapter.getTextFieldDefinition('scopes', { notNull: true })},
+    last_used_at: ${this.adapter.getNullableTimestampDefinition('last_used_at')},
+    expires_at: ${this.adapter.getNullableTimestampDefinition('expires_at')},
+    created_at: ${this.adapter.getTimestampDefinition('created_at')}
+  },
+  (table) => [
+    uniqueIndex('api_tokens_hash_idx').on(table.token_hash),
+    index('api_tokens_user_idx').on(table.user_id)
+  ]
 );`
     ];
 
@@ -364,7 +387,15 @@ ${this.buildGroupConfigColumns()}
     const relationDefinitions = [
       `export const usersRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
-  sessions: many(sessions)
+  sessions: many(sessions),
+  apiTokens: many(apiTokens)
+}));`,
+
+      `export const apiTokensRelations = relations(apiTokens, ({ one }) => ({
+  user: one(users, {
+    fields: [apiTokens.user_id],
+    references: [users.id]
+  })
 }));`,
 
       `export const accountsRelations = relations(accounts, ({ one }) => ({

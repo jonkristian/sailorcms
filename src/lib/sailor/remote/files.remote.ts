@@ -3,7 +3,7 @@ import { command, query, getRequestEvent } from '$app/server';
 import { can } from 'sailorcms/core/security.server';
 import { db } from 'sailorcms/core/db/index.server';
 import { files as filesTable, users as usersTable } from '$sailor/generated/schema';
-import { eq, like, desc, inArray, sql, and, count } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { StorageProviderFactory } from 'sailorcms/core/services/storage-provider.server';
@@ -13,81 +13,31 @@ import { checkUpload, hashFile, storeUpload } from 'sailorcms/core/files/store.s
 import { ImageEditService } from 'sailorcms/core/services/image-edit.server';
 import { parsePreviousCopies } from 'sailorcms/core/files/image-edits';
 import { fileUses, usedFileIds } from 'sailorcms/core/files/file-usage.server';
+import {
+  listFiles,
+  trashFile,
+  updateFileDetails,
+  type FileDetails,
+  type FileKind
+} from 'sailorcms/core/files/library.server';
 
-/**
- * Delete files
- */
+/** Move files to the trash. */
 export const deleteFiles = command('unchecked', async ({ ids }: { ids: string[] }) => {
   const { locals } = getRequestEvent();
-
   if (!Array.isArray(ids) || ids.length === 0) {
     return { success: false, error: 'File IDs are required' };
   }
-
+  if (!can('delete', 'files')) {
+    return { success: false, error: 'You do not have permission to delete files' };
+  }
   try {
-    let successCount = 0;
-    let errorCount = 0;
-    const errorMessages: string[] = [];
-
-    // Process each file
-    for (const fileId of ids) {
-      try {
-        // Get file details for ACL check using direct DB query
-        const fileResults = await db
-          .select()
-          .from(filesTable)
-          .where(eq(filesTable.id, fileId))
-          .limit(1);
-        if (!fileResults[0]) {
-          errorCount++;
-          const errorMessage = 'File not found';
-          if (!errorMessages.includes(errorMessage)) {
-            errorMessages.push(errorMessage);
-          }
-          continue;
-        }
-
-        const file = fileResults[0];
-
-        // Check if user can delete this file
-        const canDelete = await locals.security.hasPermission('delete', 'files');
-
-        if (!canDelete) {
-          const errorMessage = 'You do not have permission to delete files';
-          errorCount++;
-          if (!errorMessages.includes(errorMessage)) {
-            errorMessages.push(errorMessage);
-          }
-          continue;
-        }
-
-        // Soft-delete: keep the physical file on disk so restore can re-link
-        // it without a re-upload. The blob is reaped only on hard-purge.
-        await db
-          .update(filesTable)
-          .set({
-            deleted_at: new Date(),
-            deleted_by: locals.user?.id ?? null,
-            updated_at: new Date()
-          })
-          .where(eq(filesTable.id, fileId));
-        successCount++;
-      } catch (err) {
-        errorCount++;
-        const errorMessage = 'Failed to delete file';
-        if (!errorMessages.includes(errorMessage)) {
-          errorMessages.push(errorMessage);
-        }
-      }
+    let deletedCount = 0;
+    for (const id of ids) {
+      if (await trashFile(id, locals.user?.id ?? null)) deletedCount++;
     }
-
-    if (errorCount === 0) {
-      return { success: true, deletedCount: successCount };
-    } else if (successCount > 0) {
-      return { success: true, deletedCount: successCount };
-    } else {
-      return { success: false, error: errorMessages[0] || 'Failed to delete files' };
-    }
+    return deletedCount > 0
+      ? { success: true, deletedCount }
+      : { success: false, error: 'File not found' };
   } catch (err) {
     return { success: false, error: 'Failed to delete file(s)' };
   }
@@ -213,72 +163,16 @@ export const uploadFiles = command(
  */
 export const updateFile = command(
   'unchecked',
-  async ({
-    fileId,
-    updates,
-    tags
-  }: {
-    fileId: string;
-    updates: {
-      alt?: string;
-      title?: string;
-      description?: string;
-    };
-    tags?: string[];
-  }) => {
-    const { locals } = getRequestEvent();
-
-    if (!fileId) {
-      return { success: false, error: 'File ID is required' };
+  async ({ fileId, updates, tags }: { fileId: string; updates: FileDetails; tags?: string[] }) => {
+    if (!fileId) return { success: false, error: 'File ID is required' };
+    if (!(await can('update', 'files'))) {
+      return { success: false, error: 'You do not have permission to update files' };
     }
-
     try {
-      // Get file for permission check using direct DB query
-      const fileResults = await db
-        .select()
-        .from(filesTable)
-        .where(eq(filesTable.id, fileId))
-        .limit(1);
-      if (!fileResults[0]) {
-        return { success: false, error: 'File not found' };
-      }
-      const file = fileResults[0];
-
-      // Check permissions
-      const canUpdate = await locals.security.hasPermission('update', 'files');
-
-      if (!canUpdate) {
-        return {
-          success: false,
-          error: 'You do not have permission to update files'
-        };
-      }
-
-      await db
-        .update(filesTable)
-        .set({ ...updates, updated_at: new Date() })
-        .where(eq(filesTable.id, fileId));
-
-      if (tags && Array.isArray(tags)) {
-        await TagService.tagEntity('file', fileId, tags);
-      }
-
-      const updatedFileResults = await db
-        .select()
-        .from(filesTable)
-        .where(eq(filesTable.id, fileId))
-        .limit(1);
-      const updatedFile = updatedFileResults[0];
-
-      if (!updatedFile) {
-        return { success: false, error: 'File not found' };
-      }
-
-      return {
-        success: true,
-        message: 'File updated successfully',
-        file: updatedFile
-      };
+      const file = await updateFileDetails(fileId, updates);
+      if (!file) return { success: false, error: 'File not found' };
+      if (tags && Array.isArray(tags)) await TagService.tagEntity('file', fileId, tags);
+      return { success: true, message: 'File updated successfully', file };
     } catch (err) {
       return { success: false, error: 'Failed to update file' };
     }
@@ -426,103 +320,16 @@ export const getFile = command('unchecked', async ({ fileId }: { fileId: string 
  */
 export const getFiles = query(
   'unchecked',
-  async ({
-    limit = 50,
-    offset = 0,
-    search,
-    type = 'all',
-    ids
-  }: {
+  async (options: {
     limit?: number;
     offset?: number;
     search?: string;
-    type?: 'image' | 'document' | 'all';
+    type?: FileKind;
     ids?: string[];
   }) => {
     if (!(await can('read', 'files'))) return { success: false, error: 'Forbidden' };
     try {
-      // If specific IDs are requested, fetch them directly
-      if (ids && ids.length > 0) {
-        const filesResult = await db
-          .select()
-          .from(filesTable)
-          .where(inArray(filesTable.id, ids))
-          .orderBy(desc(filesTable.created_at));
-
-        // Generate URLs for files that don't have them stored
-        const storageProvider = await StorageProviderFactory.getProvider();
-        const filesWithUrls = await Promise.all(
-          filesResult.map(async (file: FileType) => {
-            if (file.url && file.url !== '') {
-              return file;
-            } else {
-              const url = await storageProvider.getPublicUrl(file.path);
-              return { ...file, url };
-            }
-          })
-        );
-
-        return {
-          success: true,
-          files: filesWithUrls,
-          total: filesWithUrls.length
-        };
-      }
-
-      // Regular query with filtering. Picker / browse paths must hide
-      // soft-deleted files; the `ids` branch above stays unfiltered so
-      // FileField can still resolve referenced-but-deleted files for badging.
-      const whereConditions = [liveOnly(filesTable)];
-
-      // Add type filtering
-      if (type !== 'all') {
-        if (type === 'image') {
-          whereConditions.push(like(filesTable.mime_type, 'image/%'));
-        } else if (type === 'document') {
-          whereConditions.push(
-            sql`${filesTable.mime_type} NOT LIKE 'image/%' AND ${filesTable.mime_type} NOT LIKE 'video/%'`
-          );
-        }
-      }
-
-      // Add search filtering
-      if (search) {
-        whereConditions.push(like(filesTable.name, `%${search}%`));
-      }
-
-      // Get total count
-      const totalResult = await db
-        .select({ count: count() })
-        .from(filesTable)
-        .where(whereConditions.length > 0 ? and(...whereConditions) : undefined);
-
-      // Get paginated files
-      const filesResult = await db
-        .select()
-        .from(filesTable)
-        .where(whereConditions.length > 0 ? and(...whereConditions) : undefined)
-        .orderBy(desc(filesTable.created_at))
-        .limit(limit)
-        .offset(offset);
-
-      // Generate URLs for files that don't have them stored
-      const storageProvider = await StorageProviderFactory.getProvider();
-      const filesWithUrls = await Promise.all(
-        filesResult.map(async (file: FileType) => {
-          if (file.url && file.url !== '') {
-            return file;
-          } else {
-            const url = await storageProvider.getPublicUrl(file.path);
-            return { ...file, url };
-          }
-        })
-      );
-
-      return {
-        success: true,
-        files: filesWithUrls,
-        total: totalResult[0].count
-      };
+      return { success: true, ...(await listFiles(options)) };
     } catch (err) {
       return { success: false, error: 'Failed to get files' };
     }

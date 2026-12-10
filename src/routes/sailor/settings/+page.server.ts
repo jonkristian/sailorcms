@@ -2,10 +2,11 @@ import { fail, error } from '@sveltejs/kit';
 import { SystemSettingsService } from 'sailorcms/core/services/settings.server';
 import { getContentSettings } from 'sailorcms/core/settings/i18n';
 import { log } from 'sailorcms/core/utils/logger';
+import { MCP_ENABLED_SETTING, isMcpEnabled, mcpUrl } from 'sailorcms/core/mcp/endpoint.server';
 import { m } from '$sailor/i18n';
 import type { PageServerLoad, Actions } from './$types';
 
-export const load: PageServerLoad = async ({ parent, locals }) => {
+export const load: PageServerLoad = async ({ parent, locals, url }) => {
   // Check permission to view settings
   if (!(await locals.security.hasPermission('read', 'settings'))) {
     throw error(403, 'Access denied: You do not have permission to view settings');
@@ -20,6 +21,7 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
   const siteDescription = await SystemSettingsService.getSetting('site.description');
   const siteLang = await SystemSettingsService.getSetting('site.lang');
   const allowRegistration = await SystemSettingsService.isRegistrationEnabled();
+  const allowMcp = await isMcpEnabled();
 
   // Create header actions for payload preview
   const headerActions = [];
@@ -43,8 +45,10 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
       siteUrl: siteUrl || '',
       siteDescription: siteDescription || '',
       siteLang: siteLang || '',
-      allowRegistration: allowRegistration
+      allowRegistration: allowRegistration,
+      allowMcp
     },
+    mcpUrl: mcpUrl(url.origin),
     headerActions,
     permissions: {
       canUpdate: await locals.security.hasPermission('update', 'settings')
@@ -64,6 +68,7 @@ export const actions: Actions = {
     const siteDescription = formData.get('siteDescription') as string;
     const siteLang = formData.get('siteLang') as string;
     const allowRegistration = formData.get('allowRegistration') === 'on';
+    const allowMcp = formData.get('allowMcp') === 'on';
 
     // BCP-47 sanity: letters, digits, dashes only. Empty string clears.
     if (siteLang && !/^[A-Za-z0-9-]+$/.test(siteLang.trim())) {
@@ -98,7 +103,15 @@ export const actions: Actions = {
               'Default language of the public site (BCP-47, e.g. en, nb-NO)'
             )
           : SystemSettingsService.deleteSetting('site.lang'),
-        SystemSettingsService.setRegistrationEnabled(allowRegistration)
+        SystemSettingsService.setRegistrationEnabled(allowRegistration),
+        allowMcp
+          ? SystemSettingsService.setSetting(
+              MCP_ENABLED_SETTING,
+              'true',
+              'mcp',
+              'Allow MCP clients'
+            )
+          : SystemSettingsService.deleteSetting(MCP_ENABLED_SETTING)
       ]);
 
       return { success: true, message: 'Site settings updated successfully' };

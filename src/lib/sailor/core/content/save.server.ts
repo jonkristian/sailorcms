@@ -16,9 +16,7 @@ import { getContentSettings } from '../settings/i18n';
 import { log } from '../utils/logger';
 import { createSaveModule, type SaveUser, type SavedEntity } from './save';
 import { definitionOf } from './definitions';
-import { collectionSnapshot } from './editor-snapshot';
-import { loadCollectionItem } from '../data/loaders/collection-item.server';
-import { loadGlobalItem } from '../data/loaders/global-item.server';
+import { loadStoredItem } from './stored-item.server';
 import { localesTable, mainTable } from './storage';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -87,27 +85,13 @@ export async function recordRevision(
   const keep = revisionsKeep(kind, definitionOf(kind, slug)?.options?.revisions);
   if (keep === null) return;
   try {
-    const locale = target.locale ?? undefined;
-    let entityId: string | undefined;
-    let data: Record<string, unknown>;
-    if (kind === 'collection') {
-      const loaded = await loadCollectionItem({ slug, itemId: id, user, locale, revisions: false });
-      if (loaded.isNewItem || loaded.page._localePrefilledFrom) return;
-      if (blockId && !loaded.blocks.some((block) => block.id === blockId)) return;
-      entityId = loaded.page._localeId ?? loaded.page.id;
-      data = collectionSnapshot({
-        ...loaded.page,
-        blocks: loaded.blocks,
-        blockGroups: loaded.blockGroups
-      });
-    } else {
-      if (blockId) return;
-      const loaded = await loadGlobalItem({ slug, itemId: id, user, locale });
-      if (loaded.isNewItem) return;
-      entityId = loaded.item._localeId ?? loaded.item.id;
-      data = loaded.item;
+    const stored = await loadStoredItem(kind, slug, id, target.locale, user);
+    if (!stored) return;
+    if (blockId) {
+      const blocks = (stored.data.blocks ?? []) as { id: string }[];
+      if (kind !== 'collection' || !blocks.some((block) => block.id === blockId)) return;
     }
-    if (!entityId) return;
+    const { entityId, data } = stored;
     await RevisionsService.create({
       entityType: `${kind}:${slug}`,
       entityId,

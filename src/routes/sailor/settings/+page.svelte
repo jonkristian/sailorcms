@@ -34,7 +34,8 @@
         siteUrl: values.siteUrl,
         siteDescription: values.siteDescription,
         siteLang: values.siteLang ?? '',
-        ...(values.allowRegistration ? { allowRegistration: 'on' } : {})
+        ...(values.allowRegistration ? { allowRegistration: 'on' } : {}),
+        ...(values.allowMcp ? { allowMcp: 'on' } : {})
       });
       if (result.ok) {
         saved = { ...values };
@@ -104,6 +105,13 @@
       hint={m.settings_user_registration_help()}
     >
       <Switch id="allowRegistration" bind:checked={values.allowRegistration} disabled={readonly} />
+    </SettingRow>
+    <SettingRow
+      id="allowMcp"
+      label={m.settings_field_mcp()}
+      hint={m.settings_mcp_help({ url: data.mcpUrl })}
+    >
+      <Switch id="allowMcp" bind:checked={values.allowMcp} disabled={readonly} />
     </SettingRow>
   </SettingsCard>
 </div>

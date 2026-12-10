@@ -1,6 +1,7 @@
 import { db } from 'sailorcms/core/db/index.server';
 import { eq } from 'drizzle-orm';
-import { uploadFile } from '../../utils/files/server';
+import { maxUploadBytes, storeUpload } from '../files/store.server';
+import { downloadFile } from '../files/download.server';
 import * as schema from '$sailor/generated/schema';
 import crypto from 'crypto';
 import { generateSlug } from '../utils/common';
@@ -776,17 +777,10 @@ export class WordPressImportService {
       console.warn(`Failed to check for existing file by URL ${url}:`, dbError);
     }
     try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      const blob = await response.blob();
-      const name = url.split('/').pop() || 'imported-file';
-
-      // Create a File object from the blob
-      const file = new File([blob], name, { type: blob.type });
+      const file = await downloadFile(url, { maxBytes: await maxUploadBytes() });
 
       // Upload using utility function with metadata and date if available
-      const uploadedFile = await uploadFile(file, {
+      const uploadedFile = await storeUpload(file, {
         alt: metadata?.alt || '',
         title: metadata?.title || metadata?.caption || '',
         created_at: uploadDate, // Preserve WordPress upload date

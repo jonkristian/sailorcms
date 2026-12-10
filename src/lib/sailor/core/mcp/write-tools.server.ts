@@ -1,0 +1,202 @@
+// The write tools. Every change goes through the save module, so it is
+// checked, indexed for search and recorded as a revision like an admin save.
+// Publishing is held back unless the token carries `content:publish`: see
+// `guardPublished`.
+
+import { can } from '../security.server';
+import { saveEntity } from '../content/save.server';
+import { restoreRevision, revisionItem } from '../content/revisions.server';
+import { fieldsOf } from '../content/definitions';
+import { ToolError, type McpTool } from './protocol';
+import {
+  KIND_ENUM,
+  contentType,
+  currentUser,
+  guardPublished,
+  hasStatus,
+  isFlat,
+  mayPublish,
+  objectArg,
+  requireItem,
+  requiredString,
+  saved,
+  stringArg
+} from './tool-kit.server';
+
+const DATA_DESCRIPTION =
+  'Field values by name, in the shape describe_type gives and get_item returns. Fields left out are not changed. Lists (arrays, blocks, many-to-many relations, files, tags) are replaced whole.';
+
+const LOCALE_PROPERTY = {
+  type: 'string',
+  description: 'For localized types: the translation to write. Defaults to the default language.'
+};
+
+const createItem: McpTool = {
+  name: 'create_item',
+  title: 'Create an item',
+  description:
+    'Create an item in a collection or a list global. It is created as a draft unless the token may publish. The slug is made from the title when left out. Returns the new id.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      kind: KIND_ENUM,
+      slug: { type: 'string' },
+      data: { type: 'object', description: DATA_DESCRIPTION },
+      locale: LOCALE_PROPERTY
+    },
+    required: ['kind', 'slug', 'data'],
+    additionalProperties: false
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+  access: ['create', 'content'],
+  async run(args) {
+    const { kind, slug } = contentType(args);
+    if (isFlat(kind, slug)) {
+      throw new ToolError(`"${slug}" is a single item: change it with update_item.`);
+    }
+    const data = { ...objectArg(args, 'data') };
+    if (hasStatus(kind, slug)) {
+      data.status ??= 'draft';
+      if (data.status !== 'draft' && !mayPublish()) {
+        throw new ToolError('Only drafts can be created without the content:publish scope.');
+      }
+    }
+    const locale = stringArg(args, 'locale') ?? null;
+    const { itemId } = saved(
+      await saveEntity({
+        kind,
+        slug,
+        data,
+        locale,
+        user: currentUser(),
+        allow: { create: true, update: false }
+      })
+    );
+    return { kind, slug, id: itemId, ...(locale ? { locale } : {}), status: data.status ?? null };
+  }
+};
+
+const updateItem: McpTool = {
+  name: 'update_item',
+  title: 'Update an item',
+  description:
+    'Change some fields of an item, or of a "flat" global (leave out id). With a locale the item has no translation in yet, this adds that translation. Published items can only be changed with the content:publish scope, and so can status.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      kind: KIND_ENUM,
+      slug: { type: 'string' },
+      id: { type: 'string' },
+      data: { type: 'object', description: DATA_DESCRIPTION },
+      locale: LOCALE_PROPERTY
+    },
+    required: ['kind', 'slug', 'data'],
+    additionalProperties: false
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  access: ['update', 'content'],
+  async run(args) {
+    const { kind, slug } = contentType(args);
+    const flat = isFlat(kind, slug);
+    const id = flat ? slug : requiredString(args, 'id');
+    if (!flat) await requireItem(kind, slug, id);
+    const data = objectArg(args, 'data');
+    const locale = stringArg(args, 'locale') ?? null;
+    const status = await guardPublished(kind, slug, id, locale, data.status);
+    if (status === null && hasStatus(kind, slug) && data.status === undefined) {
+      // A new translation starts as a draft, like a new item
+      data.status = 'draft';
+    }
+    saved(
+      await saveEntity({
+        kind,
+        slug,
+        id,
+        data,
+        locale,
+        user: currentUser(),
+        allow: { create: can('create', 'content'), update: true }
+      })
+    );
+    return { kind, slug, id, ...(locale ? { locale } : {}), updated: Object.keys(data) };
+  }
+};
+
+const setStatus: McpTool = {
+  name: 'set_status',
+  title: 'Publish or unpublish',
+  description:
+    "Set an item's status, such as publishing a draft. Needs the content:publish scope. For localized types this sets one translation's status.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      kind: KIND_ENUM,
+      slug: { type: 'string' },
+      id: { type: 'string' },
+      status: { type: 'string', description: "One of the type's statuses, see describe_type" },
+      locale: LOCALE_PROPERTY
+    },
+    required: ['kind', 'slug', 'id', 'status'],
+    additionalProperties: false
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  access: ['update', 'content'],
+  async run(args) {
+    if (!mayPublish()) throw new ToolError('Changing status needs the content:publish scope.');
+    const { kind, slug } = contentType(args);
+    const id = requiredString(args, 'id');
+    const status = requiredString(args, 'status');
+    const options = (fieldsOf(kind, slug).status?.options ?? []) as { value: string }[];
+    if (!options.length) throw new ToolError(`Items of "${slug}" have no status.`);
+    if (!options.some((o) => o.value === status)) {
+      throw new ToolError(`status must be one of: ${options.map((o) => o.value).join(', ')}.`);
+    }
+    await requireItem(kind, slug, id);
+    const locale = stringArg(args, 'locale') ?? null;
+    saved(
+      await saveEntity({
+        kind,
+        slug,
+        id,
+        data: { status },
+        locale,
+        user: currentUser(),
+        allow: { create: false, update: true }
+      })
+    );
+    return { kind, slug, id, ...(locale ? { locale } : {}), status };
+  }
+};
+
+const restoreRevisionTool: McpTool = {
+  name: 'restore_revision',
+  title: 'Restore a revision',
+  description:
+    'Put an item back the way a revision from list_revisions recorded it, status included. Every save is recorded, so the newest revision is the current state; the restore is recorded as a new one, so it can be undone by restoring the revision before it.',
+  inputSchema: {
+    type: 'object',
+    properties: { id: { type: 'string', description: 'The revision id' } },
+    required: ['id'],
+    additionalProperties: false
+  },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  access: ['update', 'content'],
+  async run(args) {
+    const id = requiredString(args, 'id');
+    const item = await revisionItem(id);
+    if ('error' in item) throw new ToolError(item.error);
+    await guardPublished(item.kind, item.slug, item.itemId, item.locale, item.data.status);
+    const user = currentUser();
+    if (!user) throw new ToolError('Not signed in.');
+    saved(await restoreRevision(id, user));
+    return {
+      kind: item.kind,
+      slug: item.slug,
+      id: item.itemId,
+      ...(item.locale ? { locale: item.locale } : {}),
+      restored: id
+    };
+  }
+};
+
+export const writeTools: McpTool[] = [createItem, updateItem, setStatus, restoreRevisionTool];

@@ -26,6 +26,11 @@ export interface UploadOptions {
   author?: string | null;
 }
 
+/** The largest upload the settings allow, in bytes. */
+export async function maxUploadBytes(): Promise<number> {
+  return parseFileSize((await getSettings()).storage.upload.maxFileSize);
+}
+
 /** SHA-256 of the file's bytes, hex: how a re-upload of the same file is recognized. */
 export async function hashFile(file: File): Promise<string> {
   return createHash('sha256')
@@ -40,7 +45,7 @@ export async function checkUpload(
 ): Promise<void> {
   const { upload } = (await getSettings()).storage;
   const error = validateFile(file, {
-    maxSize: limits.maxSize || parseFileSize(upload.maxFileSize),
+    maxSize: limits.maxSize || (await maxUploadBytes()),
     accept: limits.accept || upload.allowedTypes.join(',')
   });
   if (error) throw new Error(error);

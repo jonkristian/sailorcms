@@ -3,7 +3,9 @@ import {
   DEFAULT_ROLES,
   permits,
   resolveRoles,
-  statementOf
+  statementOf,
+  scopesAllow,
+  parseScopes
 } from '../src/lib/sailor/core/permissions';
 
 describe('permits', () => {
@@ -51,5 +53,27 @@ describe('statementOf', () => {
     const statement = statementOf(DEFAULT_ROLES);
     expect(statement.settings.sort()).toEqual(['read', 'update']);
     expect(statement.users.sort()).toEqual(['create', 'delete', 'read', 'update']);
+  });
+});
+
+describe('token scopes', () => {
+  it('open only the actions they grant', () => {
+    expect(scopesAllow(['content:read'], 'read', 'content')).toBe(true);
+    expect(scopesAllow(['content:read'], 'update', 'content')).toBe(false);
+    expect(scopesAllow(['content:write'], 'update', 'content')).toBe(true);
+    expect(scopesAllow(['content:write'], 'delete', 'content')).toBe(false);
+    expect(scopesAllow(['content:write'], 'read', 'files')).toBe(false);
+    expect(scopesAllow(['files:write', 'content:read'], 'create', 'files')).toBe(true);
+    expect(scopesAllow([], 'read', 'content')).toBe(false);
+    expect(scopesAllow(['users:read'], 'read', 'users')).toBe(false);
+  });
+
+  it('parse to known scopes, once each, in a fixed order', () => {
+    expect(parseScopes(['files:read', 'nope', 'content:read', 'files:read'])).toEqual([
+      'content:read',
+      'files:read'
+    ]);
+    expect(parseScopes('content:read')).toEqual([]);
+    expect(parseScopes(null)).toEqual([]);
   });
 });

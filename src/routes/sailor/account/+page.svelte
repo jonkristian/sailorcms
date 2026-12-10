@@ -22,6 +22,7 @@
   import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
   import SettingRow from 'sailorcms/components/sailor/settings/SettingRow.svelte';
   import SaveBar from 'sailorcms/components/sailor/settings/SaveBar.svelte';
+  import AccessTokens from 'sailorcms/components/sailor/settings/AccessTokens.svelte';
   import { postAction } from 'sailorcms/components/sailor/settings/post-action';
   import { toast } from 'sailorcms/core/ui/toast';
   import { authClient } from 'sailorcms/core/auth';
@@ -395,13 +396,16 @@
       </SettingsCard>
     {/if}
 
-    <SettingsCard
-      title={m.account_overview_title()}
-      description={m.account_overview_description()}
-    >
+    {#if data.mcpUrl}
+      <AccessTokens mcpUrl={data.mcpUrl} />
+    {/if}
+
+    <SettingsCard title={m.account_overview_title()} description={m.account_overview_description()}>
       <SettingRow label={m.account_user_id()}>
         <div class="flex items-center gap-1">
-          <code class="bg-muted rounded px-2 py-1 text-xs">{shortenUserId(data.user?.id || '')}</code>
+          <code class="bg-muted rounded px-2 py-1 text-xs"
+            >{shortenUserId(data.user?.id || '')}</code
+          >
           <Button
             variant="ghost"
             size="icon"
