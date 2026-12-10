@@ -6,14 +6,10 @@ import { files as filesTable, users as usersTable } from '$sailor/generated/sche
 import { eq, like, desc, inArray, sql, and, count } from 'drizzle-orm';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
-import { detectImageFormatFromBytes } from 'sailorcms/core/files/file.server';
 import { StorageProviderFactory } from 'sailorcms/core/services/storage-provider.server';
-import { validateFile as validateFileUtil } from 'sailorcms/core/files/file';
 import { type FileType } from 'sailorcms/core/files/file.server';
-import { getSettings, parseFileSize } from 'sailorcms/core/settings/index';
 import { repairFileURLs } from 'sailorcms/scripts/repair-file-urls';
-import { generateUUID } from 'sailorcms/core/utils/common';
-import { ImageProcessor } from 'sailorcms/core/services/image.server';
+import { checkUpload, hashFile, storeUpload } from 'sailorcms/core/files/store.server';
 import { ImageEditService } from 'sailorcms/core/services/image-edit.server';
 import { parsePreviousCopies } from 'sailorcms/core/files/image-edits';
 import { fileUses, usedFileIds } from 'sailorcms/core/files/file-usage.server';
@@ -142,16 +138,6 @@ function reconstructFile(fileData: {
 }
 
 /**
- * Compute SHA256 hash of a file
- */
-async function computeFileHash(file: File): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer();
-  const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', arrayBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-/**
  * Upload files
  */
 export const uploadFiles = command(
@@ -181,6 +167,9 @@ export const uploadFiles = command(
     if (!Array.isArray(files) || files.length === 0) {
       return { success: false, error: 'No files provided' };
     }
+    if (!can('create', 'files')) {
+      return { success: false, error: 'You do not have permission to create files' };
+    }
 
     try {
       const uploadResults: FileType[] = [];
@@ -188,128 +177,8 @@ export const uploadFiles = command(
 
       for (const fileData of files) {
         try {
-          // Reconstruct File object from serializable format
           const file = reconstructFile(fileData);
-
-          // Check permissions (create permission for files)
-          const canCreate = await locals.security.hasPermission('create', 'files');
-
-          if (!canCreate) {
-            const errorMsg = 'You do not have permission to create files';
-            errors.push({
-              filename: fileData.name,
-              error: errorMsg
-            });
-            continue;
-          }
-
-          // Get settings for validation
-          const settings = await getSettings();
-          const maxFileSize = parseFileSize(settings.storage.upload.maxFileSize);
-          const allowedTypes = settings.storage.upload.allowedTypes;
-
-          const validationError = validateFileUtil(file, {
-            maxSize: options.maxSize || maxFileSize,
-            accept: options.accept || allowedTypes.join(',')
-          });
-
-          if (validationError) {
-            throw new Error(validationError);
-          }
-
-          if (file.type.startsWith('image/')) {
-            const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
-            const actualFormat = detectImageFormatFromBytes(head);
-            if (actualFormat === 'jxl') {
-              throw new Error(
-                `"${file.name}" is a JPEG XL file (despite its extension). Please convert to JPEG, PNG, or WebP before uploading.`
-              );
-            }
-            if (actualFormat === 'heic') {
-              throw new Error(
-                `"${file.name}" is a HEIC/HEIF file (despite its extension). Please convert to JPEG, PNG, or WebP before uploading.`
-              );
-            }
-          }
-
-          // Compute file hash for deduplication
-          const fileHash = await computeFileHash(file);
-
-          // Check if a file with this hash already exists
-          const existingFileResults = await db
-            .select()
-            .from(filesTable)
-            .where(eq(filesTable.hash, fileHash))
-            .limit(1);
-          const existingFile = existingFileResults[0];
-
-          if (existingFile) {
-            // File already exists, return the existing file record
-            // Update metadata if provided
-            if (options.alt || options.title || options.description) {
-              await db
-                .update(filesTable)
-                .set({
-                  alt: options.alt || existingFile.alt,
-                  title: options.title || existingFile.title,
-                  description: options.description || existingFile.description,
-                  updated_at: new Date()
-                })
-                .where(eq(filesTable.id, existingFile.id));
-
-              const updatedFile = {
-                ...existingFile,
-                alt: options.alt || existingFile.alt,
-                title: options.title || existingFile.title,
-                description: options.description || existingFile.description,
-                updated_at: new Date()
-              };
-
-              uploadResults.push(updatedFile as FileType);
-              continue;
-            }
-
-            uploadResults.push(existingFile as FileType);
-            continue;
-          }
-
-          // Get storage provider and upload file
-          const storageProvider = await StorageProviderFactory.getProvider();
-          const uploadResult = await storageProvider.uploadFile(file);
-
-          const fileRecord = {
-            id: generateUUID(),
-            name: file.name, // Store original filename from user
-            mime_type: file.type,
-            size: file.size,
-            path: uploadResult.path,
-            url: uploadResult.url, // Store the actual URL from storage provider
-            hash: fileHash, // Store computed hash
-            alt: options.alt || null,
-            title: options.title || null,
-            description: options.description || null,
-            author: locals.user?.id || null, // Set author to current user
-            created_at: options.created_at || new Date(), // Use custom date if provided
-            updated_at: new Date()
-          };
-
-          await db.insert(filesTable).values(fileRecord);
-
-          // Pre-warm responsive variants for images so first-paint hits the
-          // 302 redirect path instead of cold Sharp. Fire-and-forget — we
-          // don't want to delay the upload response by 4×Sharp passes, and
-          // failures here aren't user-facing. Skips silently if
-          // `storage.images.prewarmBreakpoints` is unset.
-          if (fileRecord.mime_type?.startsWith('image/')) {
-            void ImageProcessor.prewarmImageVariants(fileRecord).catch((err) => {
-              console.warn(
-                `prewarm dispatch failed for ${fileRecord.name}:`,
-                err instanceof Error ? err.message : err
-              );
-            });
-          }
-
-          uploadResults.push(fileRecord as FileType);
+          uploadResults.push(await storeUpload(file, { ...options, author: locals.user?.id }));
         } catch (err) {
           errors.push({
             filename: fileData.name,
@@ -760,6 +629,9 @@ export const importFiles = command(
   'unchecked',
   async ({ dryRun = false }: { dryRun?: boolean }) => {
     const { locals } = getRequestEvent();
+    if (!can('create', 'files')) {
+      return { success: false, error: 'You do not have permission to import files' };
+    }
 
     try {
       const stats = { scanned: 0, imported: 0, errors: 0, skipped: 0 };
@@ -1001,12 +873,7 @@ export const replaceFile = command(
 
     try {
       const file = reconstructFile(fileData);
-      const settings = await getSettings();
-      const validationError = validateFileUtil(file, {
-        maxSize: parseFileSize(settings.storage.upload.maxFileSize),
-        accept: settings.storage.upload.allowedTypes.join(',')
-      });
-      if (validationError) return { success: false, error: validationError };
+      await checkUpload(file);
 
       const storageProvider = await StorageProviderFactory.getProvider();
       const stored = await storageProvider.uploadFile(file);
@@ -1025,7 +892,7 @@ export const replaceFile = command(
           size: file.size,
           path: stored.path,
           url: stored.url,
-          hash: await computeFileHash(file),
+          hash: await hashFile(file),
           edits: null,
           original_path: null,
           original_url: null,

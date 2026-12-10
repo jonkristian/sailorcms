@@ -5,13 +5,10 @@ import { StorageProviderFactory } from 'sailorcms/core/services/storage-provider
 import { TagService } from 'sailorcms/core/services/tag.server';
 import {
   getFileUrl as getFileUrlFromClient,
-  type FileTransformOptions,
-  validateFile as validateFileUtil
+  type FileTransformOptions
 } from 'sailorcms/core/files/file.server';
-import { getSettings, parseFileSize } from 'sailorcms/core/settings/index';
 import { focusOf } from 'sailorcms/core/files/image-edits';
-import { createHash } from 'crypto';
-import crypto from 'crypto';
+import { storeUpload, type UploadOptions } from 'sailorcms/core/files/store.server';
 import type { File as FileType, Tag } from '$sailor/generated/types';
 
 /**
@@ -269,16 +266,6 @@ export interface ImageResult {
 }
 
 /**
- * Compute SHA256 hash of a file
- */
-async function computeFileHash(file: File): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer();
-  const hash = createHash('sha256');
-  hash.update(new Uint8Array(arrayBuffer));
-  return hash.digest('hex');
-}
-
-/**
  * Upload a single file with validation and deduplication (server-side only)
  *
  * @example
@@ -290,96 +277,6 @@ async function computeFileHash(file: File): Promise<string> {
  * });
  * ```
  */
-export async function uploadFile(
-  file: File,
-  options: {
-    alt?: string;
-    title?: string;
-    description?: string;
-    maxSize?: number;
-    accept?: string;
-    created_at?: Date;
-    author?: string;
-  } = {}
-): Promise<FileType> {
-  // Get settings for validation
-  const settings = await getSettings();
-  const maxFileSize = parseFileSize(settings.storage.upload.maxFileSize);
-  const allowedTypes = settings.storage.upload.allowedTypes;
-
-  const validationError = validateFileUtil(file, {
-    maxSize: options.maxSize || maxFileSize,
-    accept: options.accept || allowedTypes.join(',')
-  });
-
-  if (validationError) {
-    throw new Error(validationError);
-  }
-
-  // Compute file hash for deduplication
-  const fileHash = await computeFileHash(file);
-
-  // Check if a file with this hash already exists
-  const existingFileResults = await db
-    .select()
-    .from(filesTable)
-    .where(eq(filesTable.hash, fileHash))
-    .limit(1);
-  const existingFile = existingFileResults[0];
-
-  if (existingFile) {
-    // File already exists, return the existing file record
-    // Update metadata if provided
-    if (options.alt || options.title || options.description) {
-      await db
-        .update(filesTable)
-        .set({
-          alt: options.alt || existingFile.alt,
-          title: options.title || existingFile.title,
-          description: options.description || existingFile.description,
-          updated_at: new Date()
-        })
-        .where(eq(filesTable.id, existingFile.id));
-
-      // Return updated file
-      return {
-        ...existingFile,
-        alt: options.alt || existingFile.alt,
-        title: options.title || existingFile.title,
-        description: options.description || existingFile.description,
-        updated_at: new Date()
-      };
-    }
-
-    return existingFile;
-  }
-
-  // Get storage provider and upload file
-  const storageProvider = await StorageProviderFactory.getProvider();
-  const uploadResult = await storageProvider.uploadFile(file);
-
-  const fileRecord = {
-    id: crypto.randomUUID(),
-    name: file.name, // Store original filename from user
-    original_name: file.name, // Store original filename
-    mime_type: file.type,
-    size: file.size,
-    path: uploadResult.path,
-    url: uploadResult.url, // Store the actual URL from storage provider
-    hash: fileHash, // Store computed hash
-    alt: options.alt || undefined,
-    alt_text: options.alt || undefined,
-    title: options.title || undefined,
-    description: options.description || undefined,
-    author: options.author || '',
-    created_at: options.created_at || new Date(), // Use custom date if provided
-    updated_at: new Date()
-  };
-
-  await db.insert(filesTable).values(fileRecord);
-
-  // Return the file record with Date objects as expected by File interface
-  return {
-    ...fileRecord
-  };
+export async function uploadFile(file: File, options: UploadOptions = {}): Promise<FileType> {
+  return storeUpload(file, options);
 }

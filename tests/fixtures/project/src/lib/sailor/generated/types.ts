@@ -204,24 +204,25 @@ export interface User {
 export interface File {
   id: string;
   name: string;
-  original_name: string;
   mime_type: string;
-  size: number;
+  size: number | null;
   path: string;
-  url?: string;
-  original_path?: string | null;
-  original_url?: string | null;
+  url: string;
+  hash: string | null;
+  original_path: string | null;
+  original_url: string | null;
   // JSON ImageEdits; read with parseImageEdits().
-  edits?: string | null;
-  previous_copies?: string | null;
-  width?: number;
-  height?: number;
-  alt_text?: string;
-  alt?: string;
-  description?: string;
-  author: string;
+  edits: string | null;
+  // JSON [{ path, url }] of replaced edited copies, kept until purge.
+  previous_copies: string | null;
+  alt: string | null;
+  title: string | null;
+  description: string | null;
+  author: string | null;
   created_at: Date;
   updated_at: Date;
+  deleted_at: Date | null;
+  deleted_by: string | null;
 }
 
 export interface Tag {
