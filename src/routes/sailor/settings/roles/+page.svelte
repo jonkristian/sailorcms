@@ -1,6 +1,5 @@
 <script lang="ts">
   import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
-  import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import { m } from '$sailor/i18n';
@@ -55,55 +54,50 @@
 </svelte:head>
 
 <SettingsPage>
-  <SettingsSection
-    title={m.settings_roles_card_title()}
-    description={m.settings_roles_card_description()}
-  >
-    <DataTable items={rows} {columns}>
-      {#snippet cellRenderer(item: Row, column: { key: string })}
-        {#if column.key === 'role'}
-          <div class="flex min-w-0 flex-col gap-0.5">
-            <span class="flex flex-wrap items-center gap-2">
-              <span class="font-medium">{item.name}</span>
-              {#if item.isAdmin}<Badge>{m.settings_roles_admin_badge()}</Badge>{/if}
-              {#if item.isDefault}
-                <Badge variant="secondary">{m.settings_roles_default_badge()}</Badge>
-              {/if}
-            </span>
-            {#if item.description}
-              <span class="text-muted-foreground text-hint whitespace-normal">
-                {item.description}
-              </span>
+  <DataTable items={rows} {columns}>
+    {#snippet cellRenderer(item: Row, column: { key: string })}
+      {#if column.key === 'role'}
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <span class="flex flex-wrap items-center gap-2">
+            <span class="font-medium">{item.name}</span>
+            {#if item.isAdmin}<Badge>{m.settings_roles_admin_badge()}</Badge>{/if}
+            {#if item.isDefault}
+              <Badge variant="secondary">{m.settings_roles_default_badge()}</Badge>
             {/if}
-          </div>
-        {:else}
-          {@const granted = item.permissions?.[column.key as BetterAuthResource] ?? []}
-          <span class="flex gap-1">
-            {#each actions as action (action)}
-              {@const label = actionLabel[action]()}
-              <span
-                title={granted.includes(action)
-                  ? label
-                  : m.settings_roles_action_denied({ action: label })}
-                aria-hidden="true"
-                class={[
-                  'flex size-6 items-center justify-center rounded text-[11px] font-semibold uppercase',
-                  granted.includes(action)
-                    ? 'bg-primary/15 text-primary'
-                    : 'bg-muted text-muted-foreground/40'
-                ]}
-              >
-                {label.charAt(0)}
-              </span>
-            {/each}
-            <span class="sr-only">
-              {granted.length
-                ? granted.map((action) => actionLabel[action]()).join(', ')
-                : m.settings_roles_none()}
-            </span>
           </span>
-        {/if}
-      {/snippet}
-    </DataTable>
-  </SettingsSection>
+          {#if item.description}
+            <span class="text-muted-foreground text-hint whitespace-normal">
+              {item.description}
+            </span>
+          {/if}
+        </div>
+      {:else}
+        {@const granted = item.permissions?.[column.key as BetterAuthResource] ?? []}
+        <span class="flex gap-1">
+          {#each actions as action (action)}
+            {@const label = actionLabel[action]()}
+            <span
+              title={granted.includes(action)
+                ? label
+                : m.settings_roles_action_denied({ action: label })}
+              aria-hidden="true"
+              class={[
+                'flex size-6 items-center justify-center rounded text-[11px] font-semibold uppercase',
+                granted.includes(action)
+                  ? 'bg-primary/15 text-primary'
+                  : 'bg-muted text-muted-foreground/40'
+              ]}
+            >
+              {label.charAt(0)}
+            </span>
+          {/each}
+          <span class="sr-only">
+            {granted.length
+              ? granted.map((action) => actionLabel[action]()).join(', ')
+              : m.settings_roles_none()}
+          </span>
+        </span>
+      {/if}
+    {/snippet}
+  </DataTable>
 </SettingsPage>
