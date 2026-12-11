@@ -25,7 +25,7 @@ Each user makes their own tokens, and a token can do no more than its user's rol
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
 | Read content            | list, search and read items, globals and their revisions                                           |
 | Create and edit content | create drafts, change items that aren't published, and restore deleted items that aren't published |
-| Publish content         | change published items, and publish, unpublish or archive                                          |
+| Publish content         | change published items, publish, unpublish or archive, and change redirects                        |
 | Read files              | list files, see where they're used, and look at images                                             |
 | Upload and edit files   | upload files, set their alt text, title and description, and restore deleted files                 |
 | Delete unused files     | move files nothing uses to the trash                                                               |
@@ -70,6 +70,7 @@ Clients that can only sign in with OAuth, such as claude.ai's custom connectors,
 - **Content:** `list_types`, `describe_type`, `search`, `list_items`, `get_item`, `create_item`, `update_item`, `set_status`, `restore_items`
 - **History:** `list_revisions`, `restore_revision`
 - **Files:** `list_files`, `get_file`, `view_file`, `upload_file`, `update_file`, `delete_files`, `restore_files`
+- **Redirects:** `list_redirects`, `save_redirect`, `delete_redirects`, `list_broken_links`, `update_broken_links`. Changing redirects needs **Publish content**, since it changes where visitors land.
 
 Changes go through the same save as the admin: they're validated, indexed for search, run your [template hooks](template-hooks.md), and record a revision. The revision history shows them as yours, "via" the token's name, so you can tell an assistant's edits from your own and restore an earlier version.
 

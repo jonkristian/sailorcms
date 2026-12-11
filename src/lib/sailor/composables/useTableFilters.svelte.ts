@@ -137,8 +137,14 @@ export function useTableFilters(options: FilterOptions) {
     }
   });
 
+  /** The URL's own params (a tab, the page size) are kept; a new filter starts on page 1. */
   function buildUrl(): string {
-    const params = new URLSearchParams();
+    const params = readParams();
+    params.delete('page');
+    for (const key of ['search', 'sortBy', 'sortOrder']) params.delete(key);
+    for (const filter of [...(config.select ?? []), ...(config.multiSelect ?? [])]) {
+      params.delete(filter.key);
+    }
 
     // Add search param
     if (config.search && searchQuery.trim()) {

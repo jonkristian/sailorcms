@@ -31,6 +31,7 @@ export const load: PageServerLoad = async ({ url }) => {
   const tab = params.get('tab') === 'broken' ? 'broken' : 'redirects';
   const page = Math.max(1, parseInt(params.get('page') || '1'));
   const pageSize = Math.max(1, Math.min(100, parseInt(params.get('pageSize') || '20')));
+  const offset = (page - 1) * pageSize;
   const search = params.get('search')?.trim() || '';
   const ignored = params.get('show') === 'ignored';
   const suggestionParam = params.get('suggestion') as SuggestionFilter | null;
@@ -40,8 +41,8 @@ export const load: PageServerLoad = async ({ url }) => {
   const [openCount, list] = await Promise.all([
     countOpenBrokenLinks(),
     tab === 'broken'
-      ? listBrokenLinks({ page, pageSize, search, ignored, suggestion })
-      : listRedirects({ page, pageSize, search })
+      ? listBrokenLinks({ limit: pageSize, offset, search, ignored, suggestion })
+      : listRedirects({ limit: pageSize, offset, search })
   ]);
 
   return {

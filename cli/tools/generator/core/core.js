@@ -1,5 +1,13 @@
 // Core system tables generator (users, files, settings, etc.)
 
+/**
+ * Core tables Sailor no longer has. `db:update` puts them back for one
+ * generate (`SAILOR_KEEP_RETIRED`) when a project still has one and new
+ * tables arrive in the same update, so drizzle-kit sees the additions and the
+ * drop in separate steps and never asks whether one was renamed to the other.
+ */
+export const RETIRED_CORE_TABLES = ['roles'];
+
 export class CoreGenerator {
   constructor(adapter, groupFields = {}, groupsEnabled = true) {
     this.adapter = adapter;
@@ -425,7 +433,27 @@ ${this.buildGroupConfigColumns()}
 );`);
     }
 
+    const keep = (process.env.SAILOR_KEEP_RETIRED ?? '').split(',').filter(Boolean);
+    for (const name of keep) {
+      const definition = this.retiredTable(name);
+      if (definition) coreTableDefinitions.push(definition);
+    }
+
     return coreTableDefinitions.join('\n\n');
+  }
+
+  /** A retired core table, as it last was (see `RETIRED_CORE_TABLES`). */
+  retiredTable(name) {
+    if (name === 'roles') {
+      return `export const roles = ${this.adapter.getTableFunction()}('roles', {
+  id: ${this.adapter.getPrimaryKeyDefinition()},
+  name: ${this.adapter.getTextFieldDefinition('name', { notNull: true, unique: true })},
+  permissions: ${this.adapter.getTextFieldDefinition('permissions', { notNull: true })},
+  created_at: ${this.adapter.getTimestampDefinition('created_at')},
+  updated_at: ${this.adapter.getTimestampDefinition('updated_at')}
+});`;
+    }
+    return null;
   }
 
   /**

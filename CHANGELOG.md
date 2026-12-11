@@ -22,6 +22,8 @@ All notable changes to SailorCMS are documented here.
 - Revision history shows changes made through a token as "via" its name.
 - Redirects: a site path that answers 404 is sent on by an active redirect, or logged as a broken link with its hit count.
 - Settings → Redirects: add, edit and remove redirects, and review broken links with a suggested target for each, redirected one by one or in bulk.
+- Making another page the home page redirects its old address to `/`.
+- MCP tools for redirects and broken links; changing redirects needs `content:publish`.
 - The WordPress importer redirects each published post's WordPress address to its new one.
 - Changing a published item's slug or parent redirects its old URL, and those of the pages under it, to the new ones.
 
@@ -40,6 +42,9 @@ All notable changes to SailorCMS are documented here.
 
 ### Fixed
 
+- `db:update` stops with the reason when drizzle-kit writes no migration, such as when it needs to ask about a rename without a terminal; it used to carry on and blame the database.
+- `db:update` adds this release's new tables before dropping `roles`, so drizzle-kit doesn't ask whether one was renamed to the other.
+- `core:init` no longer copies Sailor's `App.Locals` into `src/app.d.ts`, where it went stale; `doctor` flags a copy left from before.
 - `db:restore` left the old database's `-wal` and `-shm` files behind.
 - Importing files from storage didn't check the files create permission.
 - Template or env settings copied into the database could override later changes to them.

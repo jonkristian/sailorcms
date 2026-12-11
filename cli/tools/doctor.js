@@ -285,6 +285,92 @@ async function checkKit2Leftovers(targetDir) {
   };
 }
 
+/** The top level of `interface <name> { … }` in `content`, nested blocks left out. */
+function interfaceBody(content, name) {
+  const start = content.search(new RegExp(`interface\\s+${name}\\s*\\{`));
+  if (start === -1) return '';
+  let depth = 0;
+  let body = '';
+  for (let i = content.indexOf('{', start); i < content.length; i++) {
+    const char = content[i];
+    if (char === '{' && depth++ > 0) continue;
+    if (char === '}' && --depth === 0) break;
+    if (depth === 1 && char !== '{') body += char;
+  }
+  return body;
+}
+
+/** The fields Sailor declares on `App.Locals` in src/lib/sailor/app.d.ts. */
+const SAILOR_LOCALS = ['user', 'session', 'security', 'contentLocale', 'token'];
+
+/**
+ * A project's src/app.d.ts that declares Sailor's `App.Locals` fields again.
+ * Older `core:init` copied them there; the copy goes stale as Sailor's change,
+ * and conflicting declarations break the type check.
+ */
+async function checkAppLocals(targetDir) {
+  const file = path.join(targetDir, 'src', 'app.d.ts');
+  const content = existsSync(file) ? await fs.readFile(file, 'utf8') : '';
+  const locals = interfaceBody(content, 'Locals');
+  const repeated = SAILOR_LOCALS.filter((name) =>
+    new RegExp(`^\\s*${name}\\??\\s*:`, 'm').test(locals)
+  );
+  const ok = repeated.length === 0;
+  return {
+    id: 'types:app-locals',
+    label: "src/app.d.ts leaves Sailor's App.Locals to Sailor",
+    ok,
+    message: ok
+      ? 'no Sailor fields declared again'
+      : `src/app.d.ts declares ${repeated.join(', ')} on App.Locals, which src/lib/sailor/app.d.ts already does. Remove them (and any imports they need) and keep only your own fields.`,
+    fixable: false
+  };
+}
+
+const LAYOUT_FILES = ['+layout.server.ts', '+layout.ts', '+layout.server.js', '+layout.js'];
+const TRAILING_SLASH = /export\s+const\s+trailingSlash\s*=\s*['"](\w+)['"]/;
+
+/**
+ * The site's top layout should set `trailingSlash = 'ignore'`: SvelteKit
+ * otherwise answers a path ending in a slash with its own 308 before the
+ * hook runs, so an old URL takes two hops to reach its redirect.
+ */
+async function checkTrailingSlash(targetDir) {
+  const routesDir = path.join(targetDir, 'src', 'routes');
+  const label = "site layout leaves trailing slashes to Sailor's hook";
+  const layouts = [];
+  for (const dir of [path.join(routesDir, '(site)'), routesDir]) {
+    for (const name of LAYOUT_FILES) {
+      const file = path.join(dir, name);
+      if (existsSync(file)) layouts.push({ file, content: await fs.readFile(file, 'utf8') });
+    }
+  }
+  const declared = layouts.find(({ content }) => TRAILING_SLASH.test(content));
+  const value = declared?.content.match(TRAILING_SLASH)?.[1];
+  const ok = value === 'ignore';
+  const rel = (file) => path.relative(targetDir, file);
+  const target = declared ?? layouts[0];
+  return {
+    id: 'routes:trailing-slash',
+    label,
+    ok,
+    message: ok
+      ? `${rel(declared.file)} sets trailingSlash = 'ignore'`
+      : declared
+        ? `${rel(declared.file)} sets trailingSlash = '${value}'. Sailor's site URLs have no trailing slash and its hook drops one itself; set it to 'ignore', or old URLs ending in a slash take two hops to their redirect.`
+        : `No site layout sets trailingSlash = 'ignore', so old URLs ending in a slash take two hops to their redirect. Add export const trailingSlash = 'ignore'; to the top layout of your site routes.`,
+    fixable: !ok && !declared && !!target,
+    fix: async () => {
+      const content = (await fs.readFile(target.file, 'utf8')).trimEnd();
+      await fs.writeFile(
+        target.file,
+        `${content}\n\n// Sailor's hook drops the trailing slash itself, so an old URL ending in one\n// reaches its redirect in one hop.\nexport const trailingSlash = 'ignore';\n`
+      );
+      console.log(`  added trailingSlash = 'ignore' to ${rel(target.file)}`);
+    }
+  };
+}
+
 async function checkEnvEntry(targetDir) {
   const file = ['env.ts', 'env.js']
     .map((f) => path.join(targetDir, 'src', f))
@@ -1330,6 +1416,8 @@ const CONSUMER_ONLY_CHECKS = new Set([
   checkKit2Leftovers,
   checkViteConfig,
   checkEnvEntry,
+  checkAppLocals,
+  checkTrailingSlash,
   checkLegacyDbScripts,
   checkNestedSailorcmsDeps
 ]);
@@ -1357,6 +1445,8 @@ const CHECKS = [
   checkKit2Leftovers,
   checkViteConfig,
   checkEnvEntry,
+  checkAppLocals,
+  checkTrailingSlash,
   checkLegacyDbScripts,
   checkNestedAcorn,
   checkNestedSailorcmsDeps,

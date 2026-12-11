@@ -17,6 +17,93 @@ import { findConstraintConflicts, printConstraintConflicts } from './constraint-
 import { existsSync } from 'fs';
 import fs from 'fs-extra';
 import path from 'path';
+import { RETIRED_CORE_TABLES } from './generator/core/core.js';
+
+/** The tables in drizzle's latest snapshot: what the migrations so far add up to. Null before the first. */
+async function snapshotTables(targetDir) {
+  const journalPath = path.join(targetDir, 'drizzle', 'meta', '_journal.json');
+  if (!(await fs.pathExists(journalPath))) return null;
+  const { entries = [] } = await fs.readJson(journalPath);
+  const last = entries[entries.length - 1];
+  if (!last) return null;
+  const snapshotPath = path.join(
+    targetDir,
+    'drizzle',
+    'meta',
+    `${String(last.idx).padStart(4, '0')}_snapshot.json`
+  );
+  if (!(await fs.pathExists(snapshotPath))) return null;
+  const { tables = {} } = await fs.readJson(snapshotPath);
+  return new Set(Object.values(tables).map((table) => table.name));
+}
+
+/** The tables the generated schema declares. */
+async function schemaTables(targetDir) {
+  const schema = await fs.readFile(
+    path.join(targetDir, 'src', 'lib', 'sailor', 'generated', 'schema.ts'),
+    'utf8'
+  );
+  return new Set([...schema.matchAll(/(?:sqlite|pg)Table\(\s*'([^']+)'/g)].map((m) => m[1]));
+}
+
+/**
+ * Write the migration for the generated schema. drizzle-kit reports success
+ * even when it could not ask a question it needed answered (in CI, a script or
+ * an agent's shell), and writes nothing; so check that its snapshot now has the
+ * schema's tables, and stop with the reason when it doesn't.
+ */
+async function generateMigration(targetDir) {
+  execSync('npx drizzle-kit generate --config=drizzle.config.ts', {
+    cwd: targetDir,
+    stdio: 'inherit'
+  });
+  const [snapshot, schema] = await Promise.all([
+    snapshotTables(targetDir),
+    schemaTables(targetDir)
+  ]);
+  const missing = [...schema].filter((name) => !snapshot?.has(name));
+  const extra = snapshot ? [...snapshot].filter((name) => !schema.has(name)) : [];
+  if (missing.length === 0 && extra.length === 0) return;
+  const interactive = process.stdin.isTTY && process.stdout.isTTY;
+  throw new Error(
+    [
+      'drizzle-kit did not write a migration for this schema.',
+      missing.length ? `  Not yet in the migrations: ${missing.join(', ')}` : '',
+      extra.length ? `  Still in the migrations: ${extra.join(', ')}` : '',
+      interactive
+        ? '  Check its output above, then run `npx sailor db:update` again.'
+        : '  It needs to ask whether a table or column was renamed, which takes a terminal. Run `npx sailor db:update` in a terminal and answer there.',
+      '  The database is unchanged.'
+    ]
+      .filter(Boolean)
+      .join('\n')
+  );
+}
+
+/**
+ * When the project still has a retired core table and new tables arrive in
+ * the same update, add the new tables first, with the retired one put back,
+ * so the drop that follows is a step of its own and drizzle-kit never asks
+ * whether one was renamed to the other.
+ */
+async function addBeforeRetiring(targetDir) {
+  const snapshot = await snapshotTables(targetDir);
+  if (!snapshot) return;
+  const schema = await schemaTables(targetDir);
+  const retiring = RETIRED_CORE_TABLES.filter((name) => snapshot.has(name) && !schema.has(name));
+  const adding = [...schema].filter((name) => !snapshot.has(name));
+  if (retiring.length === 0 || adding.length === 0) return;
+  console.log(`Adding ${adding.join(', ')} before dropping ${retiring.join(', ')}…`);
+  process.env.SAILOR_KEEP_RETIRED = retiring.join(',');
+  try {
+    await generateSchema(targetDir);
+    await generateMigration(targetDir);
+    await migrateChecked(targetDir);
+  } finally {
+    delete process.env.SAILOR_KEEP_RETIRED;
+  }
+  await generateSchema(targetDir);
+}
 
 /** Apply pending migrations, unless rows would break the new constraints. */
 async function migrateChecked(targetDir) {
@@ -114,10 +201,7 @@ export function registerDbUpdate(program) {
           try {
             console.log('Phase 1/2: applying transitional schema for flipping entities…');
             await generateSchema(targetDir);
-            execSync('npx drizzle-kit generate --config=drizzle.config.ts', {
-              cwd: targetDir,
-              stdio: 'inherit'
-            });
+            await generateMigration(targetDir);
             await migrateChecked(targetDir);
             // _locales now exists with relaxed-full main still intact — copy
             // main rows over and re-point child tables. Idempotent.
@@ -135,10 +219,8 @@ export function registerDbUpdate(program) {
         // __drizzle_migrations — no drift, no doctor --fix needed). For
         // already-steady entities, drizzle-kit produces no migration.
         await generateSchema(targetDir);
-        execSync('npx drizzle-kit generate --config=drizzle.config.ts', {
-          cwd: targetDir,
-          stdio: 'inherit'
-        });
+        await addBeforeRetiring(targetDir);
+        await generateMigration(targetDir);
         await migrateChecked(targetDir);
 
         const pkgSeeder = path.join(

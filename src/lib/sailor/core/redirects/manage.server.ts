@@ -24,8 +24,8 @@ const { redirects, brokenLinks } = schema;
 export const STATUS_CODES = [301, 302, 307, 308] as const;
 
 export interface Page {
-  page: number;
-  pageSize: number;
+  limit: number;
+  offset: number;
   search?: string;
 }
 
@@ -42,7 +42,7 @@ export interface RedirectRow {
 }
 
 /** A page of redirects, newest first. */
-export async function listRedirects({ page, pageSize, search }: Page) {
+export async function listRedirects({ limit, offset, search }: Page) {
   const where = search
     ? or(like(redirects.from_path, `%${search}%`), like(redirects.to_path, `%${search}%`))
     : undefined;
@@ -63,8 +63,8 @@ export async function listRedirects({ page, pageSize, search }: Page) {
       .from(redirects)
       .where(where)
       .orderBy(desc(redirects.created_at))
-      .limit(pageSize)
-      .offset((page - 1) * pageSize)
+      .limit(limit)
+      .offset(offset)
   ]);
   return { items: rows as RedirectRow[], total: Number(totals[0]?.total ?? 0) };
 }
@@ -205,8 +205,8 @@ export async function listBrokenLinks(
       .from(brokenLinks)
       .where(and(...where))
       .orderBy(desc(brokenLinks.hit_count), desc(brokenLinks.last_seen_at))
-      .limit(options.pageSize)
-      .offset((options.page - 1) * options.pageSize)
+      .limit(options.limit)
+      .offset(options.offset)
   ]);
   return {
     items: rows.map((row: Record<string, unknown>): BrokenLinkRow => ({

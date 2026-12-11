@@ -60,7 +60,7 @@ export async function handleMcp(event: RequestEvent): Promise<Response> {
     `You act as ${user.name || user.email} (role: ${user.role}). This token's scopes: ${scopes.join(', ') || 'none'}.`,
     scopes.includes('content:publish')
       ? ''
-      : 'Without content:publish, new items are saved as drafts, and published items and statuses cannot be changed: a person publishes in the admin.',
+      : 'Without content:publish, new items are saved as drafts, and published items, statuses and redirects cannot be changed: a person publishes in the admin.',
     unavailable.length
       ? `Not available to this token: ${unavailable.join('; ')}. The user creates tokens under Account in the admin.`
       : ''

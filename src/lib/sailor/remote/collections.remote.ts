@@ -347,7 +347,7 @@ export const setHomePage = command(
     if (!homeCollections().includes(collectionSlug)) {
       return { success: false, error: 'This collection has no home page' };
     }
-    await saveHomeItem(itemId ? { collectionSlug, itemId } : null);
+    await saveHomeItem(itemId ? { collectionSlug, itemId } : null, locals.user?.id ?? null);
     getHomePage().refresh();
     return { success: true };
   }

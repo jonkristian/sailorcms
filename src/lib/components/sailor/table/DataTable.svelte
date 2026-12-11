@@ -20,6 +20,7 @@
     sortable?: boolean;
     hidden?: boolean;
     width?: number | string;
+    align?: 'right';
   }
 
   export interface Props {
@@ -473,7 +474,11 @@
         {#each columns as column, columnIndex (column.key)}
           {#if !column.hidden}
             <TableHead
-              class={['text-muted-foreground text-xs font-semibold', columnIndex === 0 && firstPad]}
+              class={[
+                'text-muted-foreground text-xs font-semibold',
+                columnIndex === 0 && firstPad,
+                column.align === 'right' && 'text-right'
+              ]}
               style={column.width
                 ? `width: ${typeof column.width === 'string' ? column.width : column.width + 'px'}; ${typeof column.width === 'number' ? `min-width: ${column.width}px; max-width: ${column.width}px;` : ''}`
                 : ''}
@@ -580,7 +585,11 @@
             {#each columns as column, columnIndex (column.key)}
               {#if !column.hidden}
                 <TableCell
-                  class={[cellY, columnIndex === 0 && firstPad]}
+                  class={[
+                    cellY,
+                    columnIndex === 0 && firstPad,
+                    column.align === 'right' && 'text-right'
+                  ]}
                   style={column.width
                     ? `width: ${typeof column.width === 'string' ? column.width : column.width + 'px'}; ${typeof column.width === 'number' ? `min-width: ${column.width}px; max-width: ${column.width}px;` : ''}`
                     : ''}

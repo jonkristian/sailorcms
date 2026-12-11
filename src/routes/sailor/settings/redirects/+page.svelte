@@ -213,14 +213,14 @@
     broken
       ? [
           { key: 'path', label: m.redirects_col_path() },
-          { key: 'hits', label: m.redirects_col_hits(), width: 160 },
-          { key: 'suggestion', label: m.redirects_col_suggestion() }
+          { key: 'suggestion', label: m.redirects_col_suggestion() },
+          { key: 'hits', label: m.redirects_col_hits(), width: 120, align: 'right' as const }
         ]
       : [
           { key: 'from', label: m.redirects_col_from() },
           { key: 'to', label: m.redirects_col_to() },
           { key: 'status', label: m.redirects_col_status(), width: 96 },
-          { key: 'hits', label: m.redirects_col_hits(), width: 160 }
+          { key: 'hits', label: m.redirects_col_hits(), width: 120, align: 'right' as const }
         ]
   );
 
@@ -252,16 +252,12 @@
       bind:value={tableFilters.searchQuery}
       oninput={tableFilters.handleSearchInput}
       placeholder={m.filter_placeholder()}
-      class="w-full sm:w-72"
+      class="w-full sm:w-auto sm:max-w-72 sm:min-w-40 sm:flex-1"
     />
-  </div>
-
-  {#if broken}
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="w-full sm:w-auto sm:min-w-56">
+    {#if broken}
+      <div class="w-full sm:w-auto">
         <SegmentedControl
           label={m.redirects_show_label()}
-          size="sm"
           options={shows}
           value={data.ignored ? 'ignored' : 'open'}
         />
@@ -271,7 +267,7 @@
         value={data.suggestion ?? 'all'}
         onValueChange={(value) => goto(hrefWith({ suggestion: value === 'all' ? null : value }))}
       >
-        <Select.Trigger class="w-full sm:w-56">
+        <Select.Trigger class="w-full sm:w-44">
           {suggestionLabel(data.suggestion ?? 'all')}
         </Select.Trigger>
         <Select.Content>
@@ -281,13 +277,19 @@
         </Select.Content>
       </Select.Root>
       {#if data.canEdit}
-        <Button variant="outline" size="sm" onclick={refresh} disabled={refreshing}>
+        <Button
+          variant="outline"
+          size="icon-lg"
+          onclick={refresh}
+          disabled={refreshing}
+          title={m.redirects_refresh_suggestions()}
+          aria-label={m.redirects_refresh_suggestions()}
+        >
           <RefreshCw class={refreshing ? 'animate-spin' : ''} />
-          {m.redirects_refresh_suggestions()}
         </Button>
       {/if}
-    </div>
-  {/if}
+    {/if}
+  </div>
 
   <BulkActionsBar
     selectedCount={selection.selectedCount}
@@ -325,21 +327,22 @@
           {@render hits(link.hits, link.lastSeenAt)}
         {:else if column.key === 'suggestion'}
           {#if link.suggestion}
-            <div class="flex min-w-0 items-center gap-2">
-              <Badge variant={link.suggestion.confidence === 'fuzzy' ? 'outline' : 'secondary'}>
-                {CONFIDENCE[link.suggestion.confidence]()}
-              </Badge>
-              <div class="flex min-w-0 flex-col">
-                <span class="text-sm whitespace-normal"
-                  >{link.suggestion.title ?? link.suggestion.to}</span
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="truncate text-sm">{link.suggestion.title ?? link.suggestion.to}</span>
+                <Badge
+                  variant={link.suggestion.confidence === 'fuzzy' ? 'outline' : 'secondary'}
+                  class="shrink-0"
                 >
-                <span class="text-muted-foreground font-mono text-xs break-all whitespace-normal">
-                  {link.suggestion.to}
-                </span>
+                  {CONFIDENCE[link.suggestion.confidence]()}
+                </Badge>
               </div>
+              <span class="text-muted-foreground font-mono text-xs break-all whitespace-normal">
+                {link.suggestion.to}
+              </span>
             </div>
           {:else}
-            <span class="text-muted-foreground text-sm">{m.redirects_confidence_none()}</span>
+            <span class="text-muted-foreground">–</span>
           {/if}
         {/if}
       {:else}
@@ -423,7 +426,7 @@
 </div>
 
 {#snippet hits(count: number, last: Date | null)}
-  <div class="flex flex-col">
+  <div class="flex flex-col items-end">
     <span class="text-sm tabular-nums">{count}</span>
     {#if last}
       <span class="text-muted-foreground text-xs">{formatTableDate(last, locale)}</span>

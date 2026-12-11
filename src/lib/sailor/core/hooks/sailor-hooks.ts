@@ -326,6 +326,18 @@ async function handleSailorRequest(
     }
   }
 
+  // The site's layout sets `trailingSlash = 'ignore'`, so a path ending in a
+  // slash reaches us: one hop to its redirect, else to the path without it.
+  if (isPageRead && !event.isDataRequest && /.\/$/.test(event.url.pathname)) {
+    const found = await findRedirect(event.url.pathname);
+    if (found) countRedirectHit(found.id);
+    const to = found?.to ?? (event.url.pathname.replace(/\/+$/, '') || '/');
+    return new Response(null, {
+      status: found?.status ?? 308,
+      headers: { location: redirectLocation(to, event.url.search) }
+    });
+  }
+
   const langForHtml = isAdminRoute ? locale : publicLangForHtml;
   const response = await localeStore.run(locale, () =>
     resolve(
