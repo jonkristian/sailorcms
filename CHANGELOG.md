@@ -2,6 +2,30 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.4.1] - 11 December 2026
+
+### Upgrading
+
+- Run `npx sailor core:update` for the new and removed admin messages.
+
+### Changed
+
+- Settings use the editor's layout: the menu on the left, the page title and description in the main header, setup and maintenance in a side panel.
+- Settings headers render on the server, so a page's buttons (New redirect) no longer appear late.
+- Side panels stick under the header, scroll on their own and run to the bottom of the window.
+- Editors show their save buttons in a bar at the bottom when there are changes and the header is scrolled away.
+- Shared components for page wrappers, cards, link lists, side menus, tags, banners, copyable values, dialog fields, add tiles and the sort menu, so sizes and spacing match across the admin.
+- Muted hints use one 13px size (`text-hint`), and spacing follows a 4/8/12/16/24/32/48 px scale.
+- Recovery is one list, and Recovery and Globals use the narrow page width.
+- Storage names the S3 service it talks to (Cloudflare R2, DigitalOcean Spaces and others) and shows the endpoint.
+- Image cache figures read as one line each; Prune and Clear sit together.
+- Headings that repeated the page title are gone (Roles, Tags, Storage).
+
+### Fixed
+
+- An empty inline global (FAQ) shows its empty state with an add button.
+- Content without side panels is left-aligned instead of centred.
+
 ## [2.4.0] - 11 December 2026
 
 ### Upgrading
