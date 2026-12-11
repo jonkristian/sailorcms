@@ -2,6 +2,20 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.4.2] - 11 December 2026
+
+### Fixed
+
+- The globals overview no longer crashes when there are two or more globals.
+- `getImage(v, { width })` without `widths` asks for that one size; `src` was always the largest breakpoint.
+- A link row's label no longer disappears behind long text on the right (the dashboard's Globals row).
+
+### Changed
+
+- Power editing applies everywhere: every page gets the slim header and every table tighter rows, not just the editors, collections and media.
+- The slim header has even padding above and below the title.
+- Block cards keep the card radius in power editing.
+
 ## [2.4.1] - 11 December 2026
 
 ### Upgrading

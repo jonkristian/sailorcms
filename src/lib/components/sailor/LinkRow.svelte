@@ -32,7 +32,7 @@
       <span class="text-muted-foreground text-hint truncate">{description}</span>
     {/if}
   </span>
-  {#if meta}<span class="text-muted-foreground text-hint truncate">{meta}</span>{/if}
+  {#if meta}<span class="text-muted-foreground text-hint max-w-1/2 truncate">{meta}</span>{/if}
   {#if count !== undefined}<CountPill {count} />{/if}
   <ChevronRight class="text-muted-foreground size-4 shrink-0" />
 </a>
