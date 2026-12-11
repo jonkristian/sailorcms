@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TagChip from './TagChip.svelte';
   import {
     ChevronDown,
     ChevronRight,
@@ -233,9 +234,7 @@
       </span>
     {/if}
     {#each tags.slice(0, 3) as tag (typeof tag === 'string' ? tag : tag.name)}
-      <span class="bg-secondary text-primary shrink-0 rounded-full px-2 py-0.5 text-xs">
-        {typeof tag === 'string' ? tag : tag.name}
-      </span>
+      <TagChip>{typeof tag === 'string' ? tag : tag.name}</TagChip>
     {/each}
     {#if tags.length > 3}
       <span class="text-muted-foreground shrink-0 text-xs">
@@ -243,9 +242,7 @@
       </span>
     {/if}
     {#if featured}
-      <span class="bg-secondary text-primary shrink-0 rounded-full px-2 py-0.5 text-xs font-medium">
-        {m.draggable_featured()}
-      </span>
+      <TagChip>{m.draggable_featured()}</TagChip>
     {/if}
 
     <div

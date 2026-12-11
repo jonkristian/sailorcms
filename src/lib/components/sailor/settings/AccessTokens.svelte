@@ -1,7 +1,8 @@
 <script lang="ts">
+  import Field from '../Field.svelte';
+  import CopyValue from '../CopyValue.svelte';
   import EmptyState from '../EmptyState.svelte';
   import Plus from '@lucide/svelte/icons/plus';
-  import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Input } from 'sailorcms/components/ui/input/index.js';
@@ -95,11 +96,6 @@
     toast.success(m.account_tokens_revoked());
   }
 
-  async function copy(text: string) {
-    await navigator.clipboard.writeText(text);
-    toast.success(m.account_tokens_copied());
-  }
-
   function usage(token: { lastUsedAt: Date | null; expiresAt: Date | null }): string {
     const locale = getUserLocale();
     const used = token.lastUsedAt
@@ -153,10 +149,9 @@
       </Dialog.Header>
       <div class="flex flex-col gap-4">
         {@render copyable(secret)}
-        <div class="flex flex-col gap-1.5">
-          <span class="text-sm font-semibold">{m.account_tokens_command_label()}</span>
+        <Field label={m.account_tokens_command_label()}>
           {@render copyable(claudeCommand)}
-        </div>
+        </Field>
       </div>
       <Dialog.Footer>
         <Button onclick={() => (creating = false)}>{m.common_close()}</Button>
@@ -165,19 +160,16 @@
       <Dialog.Header>
         <Dialog.Title>{m.account_tokens_new()}</Dialog.Title>
       </Dialog.Header>
-      <div class="flex flex-col gap-5">
-        <div class="flex flex-col gap-1.5">
-          <label for="token-name" class="text-sm font-semibold">
-            {m.account_tokens_field_name()}
-          </label>
+      <div class="flex flex-col gap-6">
+        <Field id="token-name" label={m.account_tokens_field_name()}>
           <Input
             id="token-name"
             bind:value={form.name}
             placeholder={m.account_tokens_field_name_placeholder()}
           />
-        </div>
+        </Field>
         <fieldset class="flex flex-col gap-2">
-          <legend class="mb-1.5 text-sm font-semibold">{m.account_tokens_field_scopes()}</legend>
+          <legend class="pb-2 text-sm font-semibold">{m.account_tokens_field_scopes()}</legend>
           {#each TOKEN_SCOPES as scope (scope)}
             <label class="flex items-center gap-2 text-sm">
               <Checkbox
@@ -188,8 +180,7 @@
             </label>
           {/each}
         </fieldset>
-        <div class="flex flex-col gap-1.5">
-          <span class="text-sm font-semibold">{m.account_tokens_field_expires()}</span>
+        <Field label={m.account_tokens_field_expires()}>
           <Select.Root type="single" bind:value={form.expiry}>
             <Select.Trigger class="w-full">
               {EXPIRY_OPTIONS.find((o) => o.value === form.expiry)?.label}
@@ -200,7 +191,7 @@
               {/each}
             </Select.Content>
           </Select.Root>
-        </div>
+        </Field>
       </div>
       <Dialog.Footer>
         <Button variant="outline" onclick={() => (creating = false)}>{m.common_cancel()}</Button>
@@ -213,15 +204,5 @@
 </Dialog.Root>
 
 {#snippet copyable(text: string)}
-  <div class="flex items-center gap-1">
-    <code class="bg-muted min-w-0 flex-1 rounded px-2 py-1.5 text-xs break-all">{text}</code>
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label={m.account_tokens_copy()}
-      onclick={() => copy(text)}
-    >
-      <Copy />
-    </Button>
-  </div>
+  <CopyValue value={text} label={m.account_tokens_copy()} copied={m.account_tokens_copied()} />
 {/snippet}

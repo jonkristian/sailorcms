@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AddTile from '../AddTile.svelte';
   import FileTile, { type TileFile } from 'sailorcms/components/sailor/files/FileTile.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Trash2, X, Plus, ImagePlus, FilePlus } from '@lucide/svelte';
@@ -97,21 +98,13 @@
 <div class="flex flex-col gap-2">
   {#if ids.length === 0}
     {#if onAdd}
-      <button
-        type="button"
+      <AddTile
+        layout="stack"
+        icon={images ? ImagePlus : FilePlus}
+        label={addLabel}
         onclick={onAdd}
-        class={[
-          'border-input text-muted-foreground hover:border-primary hover:text-primary text-hint flex w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed transition-colors',
-          images ? 'h-32' : 'h-16'
-        ]}
-      >
-        {#if images}
-          <ImagePlus class="size-5" />
-        {:else}
-          <FilePlus class="size-5" />
-        {/if}
-        {addLabel}
-      </button>
+        class={images ? 'h-32' : 'h-16'}
+      />
     {:else}
       <span class="text-muted-foreground text-hint">—</span>
     {/if}
@@ -142,14 +135,7 @@
       {/each}
       {#if onAdd && (multiple || ids.length === 0)}
         <li>
-          <button
-            type="button"
-            onclick={onAdd}
-            class="border-input text-muted-foreground hover:border-primary hover:text-primary text-hint flex w-full items-center gap-2 rounded-md border border-dashed p-2.5 transition-colors"
-          >
-            <Plus class="size-4" />
-            {addLabel}
-          </button>
+          <AddTile icon={Plus} label={addLabel} onclick={onAdd} />
         </li>
       {:else if onAdd}
         <li>
@@ -232,15 +218,7 @@
       {/snippet}
       {#snippet trailing()}
         {#if onAdd}
-          <button
-            type="button"
-            onclick={onAdd}
-            aria-label={addLabel}
-            title={addLabel}
-            class="border-input text-muted-foreground hover:border-primary hover:text-primary flex aspect-square items-center justify-center rounded-md border border-dashed transition-colors"
-          >
-            <Plus class="size-6" />
-          </button>
+          <AddTile layout="square" icon={Plus} label={addLabel} onclick={onAdd} />
         {/if}
       {/snippet}
     </Grid>

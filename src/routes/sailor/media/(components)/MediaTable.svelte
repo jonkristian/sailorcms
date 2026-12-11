@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TagChip from 'sailorcms/components/sailor/TagChip.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import type { MediaFile } from './media-file';
   import type { Snippet } from 'svelte';
@@ -88,9 +89,7 @@
     {:else if column.key === 'tags'}
       <span class="flex flex-wrap gap-1">
         {#each item.tags ?? [] as tag (tag.id)}
-          <span class="bg-secondary text-primary rounded-full px-2 py-0.5 text-xs font-medium">
-            {tag.name}
-          </span>
+          <TagChip>{tag.name}</TagChip>
         {/each}
       </span>
     {:else if column.key === 'author'}

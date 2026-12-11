@@ -1,14 +1,14 @@
 <script lang="ts">
+  import RoleBadge from 'sailorcms/components/sailor/RoleBadge.svelte';
+  import CopyValue from 'sailorcms/components/sailor/CopyValue.svelte';
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import { untrack } from 'svelte';
   import { goto, refreshAll } from '$app/navigation';
   import { page } from '$app/state';
-  import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import UserPlus from '@lucide/svelte/icons/user-plus';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Input } from 'sailorcms/components/ui/input/index.js';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import ConfirmDialog from 'sailorcms/components/sailor/dialogs/ConfirmDialog.svelte';
   import TransferContentField from '../(components)/TransferContentField.svelte';
@@ -24,7 +24,7 @@
   import { m } from '$sailor/i18n';
   import { formatDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { getRoleColor, copyUserId, shortenUserId } from 'sailorcms/core/utils/user';
+  import { shortenUserId } from 'sailorcms/core/utils/user';
   import type { PageData } from './$types';
 
   const { data }: { data: PageData } = $props();
@@ -176,22 +176,18 @@
           <div class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-4 gap-y-2">
             <span class="flex items-center gap-2">
               <UserAvatar name={user.name || user.email} highlight={isMe} class="size-6" />
-              <Badge variant="secondary" class={getRoleColor(user.role || '')}>
-                {user.role || m.users_summary_role_not_set()}
-              </Badge>
+              <RoleBadge role={user.role} />
             </span>
             <span>{m.users_summary_member_since()} {since(user.created_at)}</span>
             <span>{m.users_summary_last_updated()} {since(user.updated_at)}</span>
-            <button
-              type="button"
-              class="hover:text-foreground flex items-center gap-1.5"
-              title={user.id}
-              onclick={() => copyUserId(user.id)}
-            >
-              {m.users_summary_user_id()}
-              <code class="text-xs">{shortenUserId(user.id)}</code>
-              <Copy class="size-3.5" />
-            </button>
+            <CopyValue
+              inline
+              value={user.id}
+              display={shortenUserId(user.id)}
+              label={m.users_summary_user_id()}
+              copied={m.toast_user_id_copied()}
+              failed={m.toast_user_id_copy_failed()}
+            />
           </div>
         {/if}
       {/snippet}

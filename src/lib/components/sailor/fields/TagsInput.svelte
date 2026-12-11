@@ -1,8 +1,7 @@
 <script lang="ts">
+  import TagChip from '../TagChip.svelte';
   import './TagsInput.css';
   import { debounce } from 'sailorcms/core/utils/debounce';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import { X } from '@lucide/svelte';
   import { searchTags } from 'sailorcms/remote/tags.remote.js';
   import { m } from '$sailor/i18n';
 
@@ -265,17 +264,9 @@
     <div class="flex flex-col gap-2">
       <div class="flex flex-wrap gap-2">
         {#each displayTags as tag, index (tag.id || `${tag.name}-${index}`)}
-          <Badge variant="secondary" class="flex items-center gap-1 px-3 py-1">
-            <span class="max-w-[200px] truncate">{typeof tag === 'object' ? tag.name : tag}</span>
-            <button
-              type="button"
-              onclick={() => removeTag(index)}
-              class="hover:text-foreground focus:ring-ring ml-1 rounded transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none"
-              title={m.tags_remove_tag()}
-            >
-              <X class="h-3 w-3" />
-            </button>
-          </Badge>
+          <TagChip onRemove={() => removeTag(index)}>
+            {typeof tag === 'object' ? tag.name : tag}
+          </TagChip>
         {/each}
       </div>
     </div>

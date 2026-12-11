@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Callout from './Callout.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
@@ -462,12 +463,7 @@
       </SettingsCard>
 
       {#if previewError}
-        <div
-          class="bg-destructive/10 text-destructive flex items-start gap-3 rounded-xl p-4 text-sm"
-        >
-          <CircleAlert class="mt-0.5 size-4 shrink-0" />
-          {previewError}
-        </div>
+        <Callout tone="danger" icon={CircleAlert}>{previewError}</Callout>
       {/if}
 
       {@render actions(

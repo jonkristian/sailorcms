@@ -12,7 +12,16 @@
    * The panel on the right of an editor or settings page: settings, setup and maintenance,
    * sticky under the header beside the content and below it on phones.
    */
-  let { hidden = false, children }: { hidden?: boolean; children: Snippet } = $props();
+  let {
+    hidden = false,
+    label,
+    children
+  }: {
+    hidden?: boolean;
+    /** Names the panel for screen readers, when it isn't plain settings. */
+    label?: string;
+    children: Snippet;
+  } = $props();
 
   setContext(KEY, true);
 </script>
@@ -20,6 +29,8 @@
 <!-- The column runs as tall as the page; what's in it sticks at most a viewport high and
      scrolls on its own, so the panel never makes the page longer -->
 <div
+  role={label ? 'complementary' : undefined}
+  aria-label={label}
   class={[
     'bg-background border-t md:w-80 md:shrink-0 md:border-t-0 md:border-l',
     hidden && 'hidden'

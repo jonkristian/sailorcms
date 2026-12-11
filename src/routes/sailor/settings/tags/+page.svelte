@@ -1,9 +1,10 @@
 <script lang="ts">
+  import BulkActionsBar from 'sailorcms/components/sailor/table/BulkActionsBar.svelte';
+  import TagChip from 'sailorcms/components/sailor/TagChip.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { toast } from 'sailorcms/core/ui/toast';
   import { refreshAll } from '$app/navigation';
@@ -71,17 +72,19 @@
     title={m.settings_taggables_all_heading()}
     meta={m.settings_taggables_stats({ inUse: data.stats.inUse, unused: data.stats.unused })}
   >
-    <SearchField
-      bind:value={tableFilters.searchQuery}
-      oninput={tableFilters.handleSearchInput}
-      placeholder={m.filter_placeholder()}
-      class="w-full sm:w-72"
-    />
+    <BulkActionsBar selectedCount={0} totalCount={0}>
+      <SearchField
+        bind:value={tableFilters.searchQuery}
+        oninput={tableFilters.handleSearchInput}
+        placeholder={m.filter_placeholder()}
+        class="w-full sm:w-72"
+      />
+    </BulkActionsBar>
 
     <DataTable items={data.tags} {columns} footer={data.pagination ? pagination : undefined}>
       {#snippet cellRenderer(item: Tag, column: { key: string })}
         {#if column.key === 'name'}
-          <Badge variant="outline">{item.name}</Badge>
+          <TagChip>{item.name}</TagChip>
         {:else if column.key === 'usage'}
           {@const totalUses = item.usage.reduce((sum, u) => sum + u.usage_count, 0)}
           <span class="text-muted-foreground text-hint">

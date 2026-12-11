@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import Field from 'sailorcms/components/sailor/Field.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Input } from 'sailorcms/components/ui/input/index.js';
   import { Switch } from 'sailorcms/components/ui/switch/index.js';
@@ -82,19 +83,15 @@
         <Dialog.Description>{m.redirects_dialog_description()}</Dialog.Description>
       </Dialog.Header>
 
-      <div class="flex flex-col gap-1.5">
-        <label for="redirect-from" class="text-sm font-semibold">{m.redirects_field_from()}</label>
+      <Field id="redirect-from" label={m.redirects_field_from()}>
         <Input id="redirect-from" bind:value={form.from} placeholder="/old-page" required />
-      </div>
+      </Field>
 
-      <div class="flex flex-col gap-1.5">
-        <label for="redirect-to" class="text-sm font-semibold">{m.redirects_field_to()}</label>
+      <Field id="redirect-to" label={m.redirects_field_to()} hint={m.redirects_field_to_hint()}>
         <Input id="redirect-to" bind:value={form.to} placeholder="/new-page" required />
-        <p class="text-muted-foreground text-hint">{m.redirects_field_to_hint()}</p>
-      </div>
+      </Field>
 
-      <div class="flex flex-col gap-1.5">
-        <span class="text-sm font-semibold">{m.redirects_field_status()}</span>
+      <Field label={m.redirects_field_status()}>
         <Select.Root
           type="single"
           value={String(form.status)}
@@ -109,7 +106,7 @@
             {/each}
           </Select.Content>
         </Select.Root>
-      </div>
+      </Field>
 
       <label class="flex items-center gap-3 text-sm">
         <Switch bind:checked={form.active} />

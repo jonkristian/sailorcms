@@ -74,7 +74,7 @@
       </div>
     {/if}
 
-    <Dialog.Footer class="gap-3">
+    <Dialog.Footer>
       <Button variant="outline" onclick={() => setOpen(false)} disabled={isLoading}>
         {m.common_cancel()}
       </Button>

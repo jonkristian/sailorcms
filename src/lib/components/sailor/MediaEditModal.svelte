@@ -214,7 +214,7 @@
       </div>
     {/if}
 
-    <Dialog.Footer class="gap-2">
+    <Dialog.Footer>
       <Button variant="ghost" onclick={handleClose} disabled={saving}>{m.common_cancel()}</Button>
       {#if imageEdit}
         <Button variant="outline" onclick={handleSaveCopy} disabled={saving || !imageEdit.dirty}>

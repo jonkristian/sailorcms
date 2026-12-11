@@ -1,4 +1,6 @@
 <script lang="ts">
+  import SortSelect from 'sailorcms/components/sailor/table/SortSelect.svelte';
+  import AddTile from 'sailorcms/components/sailor/AddTile.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
@@ -17,7 +19,6 @@
   import { m } from '$sailor/i18n';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
-  import * as Select from 'sailorcms/components/ui/select/index.js';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import MediaEditModal from 'sailorcms/components/sailor/MediaEditModal.svelte';
@@ -295,21 +296,11 @@
             class="w-full sm:w-72"
           />
           <div class="ml-auto flex items-center gap-2">
-            <span class="text-muted-foreground text-hint">{m.collections_sort_label()}</span>
-            <Select.Root
-              type="single"
+            <SortSelect
               value={data.filters.sort}
-              onValueChange={(value) => value && goto(withParams(page.url, { sort: value }))}
-            >
-              <Select.Trigger>
-                {sorts.find((sort) => sort.value === data.filters.sort)?.label}
-              </Select.Trigger>
-              <Select.Content>
-                {#each sorts as sort (sort.value)}
-                  <Select.Item value={sort.value}>{sort.label}</Select.Item>
-                {/each}
-              </Select.Content>
-            </Select.Root>
+              options={sorts}
+              onChange={(value) => goto(withParams(page.url, { sort: value }))}
+            />
             <SegmentedControl
               options={[
                 {
@@ -341,15 +332,14 @@
       {/if}
 
       {#if data.counts.all === 0}
-        <button
-          type="button"
+        <AddTile
+          layout="stack"
+          icon={UploadCloud}
+          label={m.media_empty_title()}
+          hint={m.media_drop_hint()}
           onclick={pickFiles}
-          class="text-muted-foreground hover:border-primary hover:text-foreground flex flex-col items-center gap-2 rounded-xl border-2 border-dashed py-16"
-        >
-          <UploadCloud class="size-8" />
-          <span class="text-foreground font-semibold">{m.media_empty_title()}</span>
-          <span class="text-sm">{m.media_drop_hint()}</span>
-        </button>
+          class="py-16"
+        />
       {:else if !files.length}
         <EmptyState title={m.media_empty_no_files()}>
           {#if filtered}

@@ -256,7 +256,7 @@
       </div>
     {/if}
 
-    <Dialog.Footer class="flex gap-2">
+    <Dialog.Footer>
       <Button variant="outline" onclick={onClose} disabled={restoring}>{m.common_close()}</Button>
       {#if total > 0 && current && !isLatest}
         {#if restoreLocaleMismatch}

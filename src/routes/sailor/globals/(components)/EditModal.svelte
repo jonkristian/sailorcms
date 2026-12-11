@@ -119,7 +119,7 @@
       {#each formFields as { key, field }}
         <div class="flex flex-col gap-2">
           {#if field.type === 'array'}
-            <label for={key} class="text-sm font-medium">{field.label}</label>
+            <label for={key} class="text-sm font-semibold">{field.label}</label>
             <ArrayField
               items={formData[key] || []}
               itemSchema={field.items?.properties || {}}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import RoleBadge from 'sailorcms/components/sailor/RoleBadge.svelte';
+  import CopyValue from 'sailorcms/components/sailor/CopyValue.svelte';
   import MetaLabel from 'sailorcms/components/sailor/MetaLabel.svelte';
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import { untrack } from 'svelte';
@@ -6,7 +8,6 @@
   import Globe from '@lucide/svelte/icons/globe';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
-  import Copy from '@lucide/svelte/icons/copy';
   import Plus from '@lucide/svelte/icons/plus';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -30,7 +31,7 @@
   import { authClient } from 'sailorcms/core/auth';
   import { formatDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { getRoleColor, copyUserId, shortenUserId } from 'sailorcms/core/utils/user';
+  import { shortenUserId } from 'sailorcms/core/utils/user';
   import { m } from '$sailor/i18n';
 
   const { data } = $props();
@@ -403,22 +404,16 @@
 
   <SettingsCard title={m.account_overview_title()} description={m.account_overview_description()}>
     <SettingRow label={m.account_user_id()}>
-      <div class="flex items-center gap-1">
-        <code class="bg-muted rounded px-2 py-1 text-xs">{shortenUserId(data.user?.id || '')}</code>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={m.account_user_id()}
-          onclick={() => copyUserId(data.user?.id || '')}
-        >
-          <Copy />
-        </Button>
-      </div>
+      <CopyValue
+        value={data.user?.id || ''}
+        display={shortenUserId(data.user?.id || '')}
+        label={m.account_user_id()}
+        copied={m.toast_user_id_copied()}
+        failed={m.toast_user_id_copy_failed()}
+      />
     </SettingRow>
     <SettingRow label={m.users_field_role()}>
-      <Badge class={['self-start', getRoleColor(data.user?.role || '')]}>
-        {data.user?.role || m.account_role_not_set()}
-      </Badge>
+      <RoleBadge role={data.user?.role} />
     </SettingRow>
     {#if !data.hasCredentialAccount}
       <SettingRow label={m.account_oauth_title()}>
@@ -497,7 +492,7 @@
         {/if}
       </div>
 
-      <Dialog.Footer class="gap-2 sm:gap-2">
+      <Dialog.Footer>
         {#if unlinkConfirming}
           <Button variant="outline" disabled={unlinking} onclick={() => (unlinkConfirming = false)}>
             {m.common_cancel()}

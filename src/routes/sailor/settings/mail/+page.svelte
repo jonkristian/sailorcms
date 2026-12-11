@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CopyValue from 'sailorcms/components/sailor/CopyValue.svelte';
+  import Callout from 'sailorcms/components/sailor/Callout.svelte';
   import MetaLabel from 'sailorcms/components/sailor/MetaLabel.svelte';
   import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
@@ -17,7 +19,6 @@
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
-  import Copy from '@lucide/svelte/icons/copy';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
@@ -76,15 +77,6 @@
   };
   const envSet = $derived(envKeys.filter((key) => data.envSettings[key]));
   const envMissing = $derived(envKeys.filter((key) => !data.envSettings[key]));
-
-  async function copyMessageId(messageId: string) {
-    try {
-      await navigator.clipboard.writeText(messageId);
-      toast.success(m.mail_outbox_message_id_copied());
-    } catch {
-      toast.error(m.mail_outbox_message_id_copy_error());
-    }
-  }
 
   async function handleRetry(id: string) {
     retrying = true;
@@ -177,20 +169,19 @@
 
 <SettingsPage>
   {#if failed}
-    <div class="bg-destructive/10 flex items-start gap-3 rounded-xl p-4">
-      <MailX class="text-destructive mt-0.5 size-5 shrink-0" />
-      <div class="min-w-0 flex-1">
-        <p class="font-semibold">
-          {m.settings_mail_failed_banner({ subject: failed.subject, to: failed.to_address })}
-        </p>
-        {#if failed.error_message}
-          <p class="text-muted-foreground text-hint break-words">{failed.error_message}</p>
-        {/if}
-      </div>
-      <Button size="sm" onclick={() => handleRetry(failed.id)} disabled={retrying}>
-        <RotateCcw />{retrying ? m.mail_outbox_retrying() : m.mail_outbox_retry()}
-      </Button>
-    </div>
+    <Callout tone="danger" icon={MailX}>
+      <p class="font-semibold">
+        {m.settings_mail_failed_banner({ subject: failed.subject, to: failed.to_address })}
+      </p>
+      {#if failed.error_message}
+        <p class="text-muted-foreground text-hint break-words">{failed.error_message}</p>
+      {/if}
+      {#snippet action()}
+        <Button size="sm" onclick={() => handleRetry(failed.id)} disabled={retrying}>
+          <RotateCcw />{retrying ? m.mail_outbox_retrying() : m.mail_outbox_retry()}
+        </Button>
+      {/snippet}
+    </Callout>
   {/if}
 
   <SettingsCard>
@@ -382,22 +373,13 @@
             </span>
           {/if}
           {#if event.message_id}
-            <!--
-              Grouped with status / attempts as one left-aligned metadata
-              strip — symmetric right-alignment looked off when the attempts
-              text was absent. Buttonified so the admin can copy the ID for
-              cross-referencing with the SMTP/Gmail logs.
-            -->
-            <button
-              type="button"
-              class="text-muted-foreground hover:text-foreground inline-flex h-5 items-center gap-1.5 leading-none transition-colors"
-              onclick={() => copyMessageId(event.message_id!)}
-              title={m.mail_outbox_message_id_copy_hint()}
-            >
-              <span>{m.mail_outbox_message_id_label()}</span>
-              <span>{event.message_id}</span>
-              <Copy class="h-3 w-3 opacity-60" />
-            </button>
+            <CopyValue
+              inline
+              value={event.message_id}
+              label={m.mail_outbox_message_id_label()}
+              copied={m.mail_outbox_message_id_copied()}
+              failed={m.mail_outbox_message_id_copy_error()}
+            />
           {/if}
         </div>
 

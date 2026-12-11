@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RoleBadge from 'sailorcms/components/sailor/RoleBadge.svelte';
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import { goto } from '$app/navigation';
@@ -13,12 +14,10 @@
   import UserAvatar from 'sailorcms/components/sailor/UserAvatar.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import UserBulkDeleteDialog from './(components)/UserBulkDeleteDialog.svelte';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
   import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
   import { formatTableDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { getRoleColor } from 'sailorcms/core/utils/user';
   import { m } from '$sailor/i18n';
 
   const { data } = $props();
@@ -118,7 +117,7 @@
       {:else if column.key === 'role'}
         <!-- As stored: a role has no translation, and custom ones (content-manager) would
              only be mangled by capitalising -->
-        <Badge variant="secondary" class={getRoleColor(item.role)}>{item.role}</Badge>
+        <RoleBadge role={item.role} />
       {:else if column.key === 'created_at'}
         {formatTableDate(item.created_at, getUserLocale())}
       {:else}

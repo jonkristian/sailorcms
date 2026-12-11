@@ -1,8 +1,9 @@
 <script lang="ts">
+  import SidePanel from 'sailorcms/components/sailor/editor/SidePanel.svelte';
+  import PanelHeader from 'sailorcms/components/sailor/editor/PanelHeader.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
-  import X from '@lucide/svelte/icons/x';
   import Crop from '@lucide/svelte/icons/crop';
   import Link from '@lucide/svelte/icons/link';
   import Replace from '@lucide/svelte/icons/replace';
@@ -10,7 +11,6 @@
   import FileText from '@lucide/svelte/icons/file-text';
   import { m } from '$sailor/i18n';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import FileMetaFields from 'sailorcms/components/sailor/files/FileMetaFields.svelte';
   import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
@@ -132,19 +132,12 @@
   }
 </script>
 
-<aside
-  class="bg-card sticky top-(--header-height) flex h-[calc(100vh-var(--header-height))] w-80 shrink-0 flex-col gap-5 overflow-y-auto border-l p-5"
-  aria-label={m.media_details()}
->
-  <div class="flex items-start gap-2">
-    <div class="min-w-0 flex-1">
-      <h2 class="truncate font-bold" title={file.name}>{file.title || file.name}</h2>
-      <p class="text-muted-foreground text-xs">
-        {getFileTypeLabel(file.mime_type)}, {formatFileSize(file.size ?? 0)}
-      </p>
-    </div>
-    <IconAction icon={X} label={m.common_close()} onclick={onClose} />
-  </div>
+<SidePanel label={m.media_details()}>
+  <PanelHeader
+    title={file.title || file.name}
+    subtitle="{getFileTypeLabel(file.mime_type)}, {formatFileSize(file.size ?? 0)}"
+    {onClose}
+  />
 
   <div
     class="bg-muted relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg"
@@ -213,4 +206,4 @@
       <Trash2 />{m.common_delete()}
     </Button>
   </div>
-</aside>
+</SidePanel>

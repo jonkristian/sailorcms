@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AddTile from 'sailorcms/components/sailor/AddTile.svelte';
+  import Callout from 'sailorcms/components/sailor/Callout.svelte';
   import Card from 'sailorcms/components/sailor/Card.svelte';
   import EditorLayout from 'sailorcms/components/sailor/editor/EditorLayout.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
@@ -1014,17 +1016,14 @@
   >
     <PrefillNotice from={data.page?._localePrefilledFrom} locale={data.currentLocale} />
     {#if isInRecovery}
-      <div
-        class="border-warning/40 bg-warning/10 text-warning flex items-center justify-between gap-4 rounded-md border px-4 py-3 text-sm"
-      >
-        <div class="flex items-center gap-2">
-          <AlertTriangle class="size-4 shrink-0" />
-          <span>{m.editor_recovery_banner()}</span>
-        </div>
-        <Button variant="outline" size="sm" onclick={handleRestoreFromBanner}>
-          <RotateCcw />{m.editor_recovery_restore()}
-        </Button>
-      </div>
+      <Callout icon={AlertTriangle}>
+        {m.editor_recovery_banner()}
+        {#snippet action()}
+          <Button variant="outline" size="sm" onclick={handleRestoreFromBanner}>
+            <RotateCcw />{m.editor_recovery_restore()}
+          </Button>
+        {/snippet}
+      </Callout>
     {/if}
     {#if revisionsEnabled && revisionsDialogOpen}
       <RevisionsDialog
@@ -1094,13 +1093,7 @@
             {/if}
           {/snippet}
         </NestedList>
-        <button
-          type="button"
-          onclick={() => openPicker()}
-          class="border-border text-muted-foreground hover:border-primary hover:text-primary flex items-center justify-center gap-2 rounded-xl border-2 border-dashed py-4 font-semibold"
-        >
-          <Plus class="size-4" />{m.editor_blocks_add_button()}
-        </button>
+        <AddTile icon={Plus} label={m.editor_blocks_add_button()} onclick={() => openPicker()} />
         {#if power}
           <button
             type="button"

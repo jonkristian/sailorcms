@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SortSelect from 'sailorcms/components/sailor/table/SortSelect.svelte';
   import CountPill from 'sailorcms/components/sailor/CountPill.svelte';
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
@@ -44,7 +45,6 @@
   import { getStatusBadge } from 'sailorcms/core/ui/status-badge';
   import { withParams } from 'sailorcms/core/ui/url-params';
   import { pluralize } from 'sailorcms/utils/ui/text';
-  import * as Select from 'sailorcms/components/ui/select/index.js';
   import SelectDialog from 'sailorcms/components/sailor/dialogs/SelectDialog.svelte';
   import {
     cloneCollectionItems,
@@ -493,27 +493,12 @@
           />
 
           <div class="ml-auto flex items-center gap-2">
-            <span class="text-muted-foreground text-hint">{m.collections_sort_label()}</span>
-            <Select.Root
-              type="single"
+            <SortSelect
               value={tableFilters.sortBy}
-              onValueChange={(value) => {
-                if (value) {
-                  const newOrder = value === 'sort' ? 'asc' : 'desc';
-                  tableFilters.handleSort(value, newOrder);
-                }
-              }}
-            >
-              <Select.Trigger>
-                {allSortOptions.find((o) => o.value === tableFilters.sortBy)?.label ||
-                  m.common_unknown()}
-              </Select.Trigger>
-              <Select.Content>
-                {#each allSortOptions as option (option.value)}
-                  <Select.Item value={option.value}>{option.label}</Select.Item>
-                {/each}
-              </Select.Content>
-            </Select.Root>
+              options={allSortOptions}
+              onChange={(value) =>
+                tableFilters.handleSort(value, value === 'sort' ? 'asc' : 'desc')}
+            />
             {#if nestable}
               <SegmentedControl
                 options={[

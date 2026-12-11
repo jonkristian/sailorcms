@@ -1,14 +1,13 @@
 <script lang="ts">
+  import PanelHeader from './PanelHeader.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
-  import X from '@lucide/svelte/icons/x';
   import { m } from '$sailor/i18n';
   import { formatRelativeTime } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import StatusDot from '../StatusDot.svelte';
-  import IconAction from './IconAction.svelte';
   import { itemList, loadItems, relatedItems } from './item-list.svelte';
 
   /**
@@ -89,10 +88,7 @@
 {/snippet}
 
 <section aria-label={name} class="flex min-h-0 flex-col gap-3">
-  <div class="flex items-center gap-1">
-    <h2 class="flex-1 text-sm font-semibold">{name}</h2>
-    <IconAction icon={X} label={m.common_close()} onclick={onClose} />
-  </div>
+  <PanelHeader title={name} {onClose} />
   <SearchField
     bind:value={itemList.search}
     oninput={onSearch}

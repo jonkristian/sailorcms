@@ -249,7 +249,13 @@
 
 <SettingsPage>
   <div class="flex flex-col gap-4">
-    <div class="flex flex-wrap items-center gap-3">
+    <BulkActionsBar
+      selectedCount={selection.selectedCount}
+      totalCount={selection.totalCount}
+      onClear={selection.clearSelection}
+      {labels}
+      actions={bulkActions}
+    >
       <div class="w-full sm:w-auto sm:min-w-72">
         <SegmentedControl label={m.redirects_title()} options={tabs} value={data.tab} />
       </div>
@@ -260,7 +266,7 @@
         class="w-full sm:w-auto sm:max-w-72 sm:min-w-40 sm:flex-1"
       />
       {#if broken}
-        <div class="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
+        <div class="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
           <div class="w-full sm:w-auto">
             <SegmentedControl
               label={m.redirects_show_label()}
@@ -297,15 +303,7 @@
           {/if}
         </div>
       {/if}
-    </div>
-
-    <BulkActionsBar
-      selectedCount={selection.selectedCount}
-      totalCount={selection.totalCount}
-      onClear={selection.clearSelection}
-      {labels}
-      actions={bulkActions}
-    />
+    </BulkActionsBar>
 
     <DataTable
       {items}
