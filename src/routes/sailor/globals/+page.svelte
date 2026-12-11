@@ -13,8 +13,10 @@
   <title>{m.globals_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Page>
-  <Header title={m.globals_page_title()} description={m.globals_page_description()} />
+<Page narrow>
+  {#snippet header()}
+    <Header title={m.globals_page_title()} description={m.globals_page_description()} />
+  {/snippet}
 
   <LinkList>
     {#each data.globals as global (global.slug)}
