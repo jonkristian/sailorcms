@@ -27,7 +27,7 @@ export async function watchMovedPaths(
   try {
     const scopes = new Map<string, Scope>();
     for (const input of inputs) {
-      if (input.kind !== 'collection') continue;
+      if (input.kind !== 'collection' || input.hooks === false) continue;
       if (input.id && !URL_FIELDS.some((field) => field in input.data)) continue;
       const localized = definitionOf('collection', input.slug)?.localized === true;
       const locale = localized ? input.locale || getContentSettings().defaultLocale || null : null;

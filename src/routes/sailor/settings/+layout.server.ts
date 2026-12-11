@@ -3,6 +3,7 @@ import { envSettingEntries } from 'sailorcms/core/settings/env.server';
 import { tryParseJson } from 'sailorcms/core/utils/common';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { countFailedMailEvents } from 'sailorcms/core/services/mail-events.server';
+import { countOpenBrokenLinks } from 'sailorcms/core/redirects/manage.server';
 
 export const load = async () => {
   // For the payload preview on every settings page: values changed in the
@@ -19,14 +20,15 @@ export const load = async () => {
   }
 
   // For the section menu: the site's name, and what needs a look
-  const [failedMail, tags] = await Promise.all([
+  const [failedMail, tags, brokenLinks] = await Promise.all([
     countFailedMailEvents().catch(() => 0),
-    TagService.getAllTags().catch(() => [])
+    TagService.getAllTags().catch(() => []),
+    countOpenBrokenLinks().catch(() => 0)
   ]);
 
   return {
     settingsData,
     siteName: (settingsData.site?.['site.name']?.value as string | undefined) ?? '',
-    nav: { failedMail, tags: tags.length }
+    nav: { failedMail, tags: tags.length, brokenLinks }
   };
 };

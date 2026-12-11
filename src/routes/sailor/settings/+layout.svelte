@@ -5,6 +5,7 @@
   import Shield from '@lucide/svelte/icons/shield';
   import Tags from '@lucide/svelte/icons/tags';
   import Search from '@lucide/svelte/icons/search';
+  import Signpost from '@lucide/svelte/icons/signpost';
   import Import from '@lucide/svelte/icons/import';
   import Mail from '@lucide/svelte/icons/mail';
   import HardDrive from '@lucide/svelte/icons/hard-drive';
@@ -44,6 +45,12 @@
           href: '/sailor/settings/tags',
           icon: Tags,
           badge: data.nav.tags ? { text: String(data.nav.tags) } : undefined
+        },
+        {
+          label: m.settings_nav_redirects_label(),
+          href: '/sailor/settings/redirects',
+          icon: Signpost,
+          badge: data.nav.brokenLinks ? { text: String(data.nav.brokenLinks) } : undefined
         },
         { label: m.settings_nav_search_label(), href: '/sailor/settings/search', icon: Search },
         { label: m.settings_nav_import_label(), href: '/sailor/settings/import', icon: Import }
@@ -141,7 +148,7 @@
   >
     {@render nav()}
   </div>
-  <div class="flex max-w-4xl min-w-0 flex-1 flex-col">
+  <div class="flex max-w-6xl min-w-0 flex-1 flex-col">
     <NestedHeaders>{@render children()}</NestedHeaders>
   </div>
 </div>

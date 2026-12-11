@@ -55,7 +55,7 @@ export interface SaveInput {
   allow?: { create: boolean; update: boolean };
   /** Dates to record instead of now, for imports that carry their own. */
   dates?: { created?: Date; updated?: Date };
-  /** Run the template's lifecycle hooks after the save. Defaults to true; imports turn them off. */
+  /** Run the template's lifecycle hooks and add redirects for URLs the save moves. Defaults to true; imports turn them off and add their own redirects. */
   hooks?: boolean;
 }
 

@@ -97,6 +97,7 @@ export async function itemPath(
 
 export interface ListedPath {
   path: string;
+  title: string | null;
   /** Whether the item is public at this path: published in this language, not shown through a fallback. */
   published: boolean;
 }
@@ -115,11 +116,13 @@ export async function collectionPaths(
   if (!source) return paths;
   const parentColumn = source.column('parent_id');
   const statusColumn = source.column('status');
+  const titleColumn = source.column('title');
   const rows: {
     id: string;
     slug: string | null;
     parentId?: string | null;
     status?: string | null;
+    title?: string | null;
     isFallback: number | boolean;
   }[] = await source
     .from({
@@ -127,7 +130,8 @@ export async function collectionPaths(
       slug: source.column('slug'),
       isFallback: source.isFallback,
       ...(parentColumn ? { parentId: parentColumn } : {}),
-      ...(statusColumn ? { status: statusColumn } : {})
+      ...(statusColumn ? { status: statusColumn } : {}),
+      ...(titleColumn ? { title: titleColumn } : {})
     })
     .where(and(...source.where));
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -148,6 +152,7 @@ export async function collectionPaths(
   for (const row of rows) {
     paths.set(row.id, {
       path: row.id === home ? '/' : joinPath(collectionSlug, slugsOf(row.id)),
+      title: row.title ?? null,
       published: !Number(row.isFallback) && (statusColumn ? row.status === 'published' : true)
     });
   }

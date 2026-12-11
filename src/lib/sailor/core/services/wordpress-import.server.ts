@@ -8,6 +8,10 @@ import { generateSlug } from '../utils/common';
 import { definitionOf, fieldsOf } from '../content/definitions';
 import { saveEntity } from '../content/save.server';
 import { localesTable, mainTable, type EntityKind } from '../content/storage';
+import { itemPath } from '../content/item-path.server';
+import { buildLocalePath, getContentSettings } from '../settings/i18n';
+import { normalizePath } from '../redirects/paths';
+import { redirectMovedPath } from '../redirects/redirects.server';
 
 // WordPress REST API Response Interfaces
 export interface WordPressAPIPost {
@@ -106,6 +110,8 @@ export interface WordPressAPIAuthor {
 export interface WordPressPost {
   id: string; // Sailor UUID
   wp_id?: number; // Original WordPress ID for mapping relationships
+  /** The post's address on the WordPress site, redirected to its new one. */
+  link?: string;
   title: string;
   content: string;
   excerpt: string;
@@ -185,6 +191,8 @@ export interface ImportResult {
     imported: number;
     failed: number;
   };
+  /** Redirects added from posts' WordPress addresses. */
+  redirects?: number;
 }
 
 export interface ImportProgressCallback {
@@ -351,6 +359,7 @@ export class WordPressImportService {
       const date = this.getTextContent(element, 'wp:post_date') || '';
       const modified = this.getTextContent(element, 'wp:post_modified') || '';
       const author = this.getTextContent(element, 'dc:creator') || '';
+      const link = this.getTextContent(element, 'link') || undefined;
 
       // Parse categories and tags
       const categories: string[] = [];
@@ -396,6 +405,7 @@ export class WordPressImportService {
 
       return {
         id: crypto.randomUUID(),
+        link,
         title,
         content,
         excerpt,
@@ -524,6 +534,9 @@ export class WordPressImportService {
 
     // Collect all WordPress parent IDs to understand hierarchy
     const postsWithParents: Array<{ wpId: number; sailorId: string; wpParentId: number }> = [];
+
+    // Published posts' WordPress addresses, redirected once parents are set
+    const oldLinks: Array<{ link: string; itemId: string }> = [];
 
     // Report initial progress
     onProgress?.(0, posts.length, 'Starting import...');
@@ -665,6 +678,8 @@ export class WordPressImportService {
           hooks: false
         });
         if (!saved.success) throw new Error(saved.error);
+        if (post.link && status === 'published')
+          oldLinks.push({ link: post.link, itemId: post.id });
 
         // Track WordPress ID to Sailor ID mapping for parent relationships
         if (post.wp_id) {
@@ -726,14 +741,49 @@ export class WordPressImportService {
       }
     }
 
+    result.redirects = await this.redirectOldLinks(
+      options.collectionSlug,
+      oldLinks,
+      options.currentUserId ?? null
+    );
+
     // Report completion
     onProgress?.(
       posts.length,
       posts.length,
-      `Import completed: ${result.imported} imported, ${result.skipped} skipped${postsWithParents.length > 0 ? `, ${postsWithParents.length} hierarchical relationships established` : ''}`
+      `Import completed: ${result.imported} imported, ${result.skipped} skipped${postsWithParents.length > 0 ? `, ${postsWithParents.length} hierarchical relationships established` : ''}${result.redirects ? `, ${result.redirects} old addresses redirected` : ''}`
     );
 
     return result;
+  }
+
+  /**
+   * Redirect imported posts' WordPress addresses to their new ones, where
+   * they differ. Plain permalinks (`/?p=123`) have no path to match, so they
+   * are left out. Returns how many redirects were added.
+   */
+  private static async redirectOldLinks(
+    collectionSlug: string,
+    oldLinks: Array<{ link: string; itemId: string }>,
+    userId: string | null
+  ): Promise<number> {
+    const localized = definitionOf('collection', collectionSlug)?.localized === true;
+    const { defaultLocale } = getContentSettings();
+    let added = 0;
+    for (const { link, itemId } of oldLinks) {
+      try {
+        const from = normalizePath(link);
+        const path = await itemPath(collectionSlug, itemId);
+        if (!from || from === '/' || !path) continue;
+        const to = localized && defaultLocale ? buildLocalePath(path, defaultLocale) : path;
+        if (from === normalizePath(to)) continue;
+        await redirectMovedPath(from, to, { source: 'import', userId });
+        added++;
+      } catch (error) {
+        console.warn(`Could not redirect '${link}':`, error);
+      }
+    }
+    return added;
   }
 
   /**
@@ -1369,6 +1419,7 @@ export class WordPressImportService {
         const convertedPost: WordPressPost = {
           id: crypto.randomUUID(),
           wp_id: apiPost.id, // Preserve original WordPress ID for relationship mapping
+          link: apiPost.link || undefined,
           title: apiPost.title?.rendered || '',
           content,
           excerpt,

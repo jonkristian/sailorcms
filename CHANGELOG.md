@@ -21,6 +21,8 @@ All notable changes to SailorCMS are documented here.
 - Access tokens under Account, with scopes and expiry. Without the publish scope, an assistant only makes drafts.
 - Revision history shows changes made through a token as "via" its name.
 - Redirects: a site path that answers 404 is sent on by an active redirect, or logged as a broken link with its hit count.
+- Settings → Redirects: add, edit and remove redirects, and review broken links with a suggested target for each, redirected one by one or in bulk.
+- The WordPress importer redirects each published post's WordPress address to its new one.
 - Changing a published item's slug or parent redirects its old URL, and those of the pages under it, to the new ones.
 
 ### Changed

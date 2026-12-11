@@ -35,6 +35,11 @@
 
   const links = $derived(options.every((option) => option.href));
 
+  const groupClass = $derived([
+    'bg-muted flex rounded-lg p-0.5 font-semibold',
+    size === 'sm' ? 'text-xs' : 'text-sm'
+  ]);
+
   const segment = (on: boolean, icon: boolean) => [
     'flex items-center justify-center rounded-md transition-colors',
     icon ? 'size-8' : ['flex-1', size === 'sm' ? 'px-2 py-0.5' : 'px-3 py-1.5'],
@@ -58,7 +63,7 @@
 {/snippet}
 
 {#if links}
-  <nav class="bg-muted flex rounded-lg p-0.5" aria-label={label}>
+  <nav class={groupClass} aria-label={label}>
     {#each options as option (option.value)}
       <a
         href={option.href}
@@ -76,7 +81,7 @@
     role="radiogroup"
     aria-label={label}
     tabindex="-1"
-    class={['bg-muted flex rounded-lg p-0.5 font-semibold', size === 'sm' ? 'text-xs' : 'text-sm']}
+    class={groupClass}
     onkeydown={step}
   >
     {#each options as option (option.value)}
