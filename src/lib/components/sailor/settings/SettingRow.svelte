@@ -11,25 +11,45 @@
     label,
     hint,
     id,
+    inline = false,
     children
-  }: { label: string; hint?: string; id?: string; children: Snippet } = $props();
+  }: {
+    label: string;
+    hint?: string;
+    id?: string;
+    /** A read-only figure: label and value on one line, the value on the right. */
+    inline?: boolean;
+    children: Snippet;
+  } = $props();
 
   const plain = inSidePanel();
 </script>
 
-<div
-  class={[
-    'grid gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] @md:items-start @md:gap-8',
-    plain ? 'py-3' : ['px-4', isPower() ? 'py-3' : 'py-4']
-  ]}
->
-  <div class="flex flex-col gap-0.5">
-    {#if id}
-      <label for={id} class="text-sm font-semibold">{label}</label>
-    {:else}
-      <span class="text-sm font-semibold">{label}</span>
-    {/if}
-    {#if hint}<p class="text-muted-foreground text-hint">{hint}</p>{/if}
+{#if inline}
+  <div
+    class={[
+      'flex items-baseline justify-between gap-4',
+      plain ? 'py-2' : ['px-4', isPower() ? 'py-2' : 'py-3']
+    ]}
+  >
+    <span class="text-sm font-semibold">{label}</span>
+    <div class="flex min-w-0 flex-col items-end gap-1 text-right">{@render children()}</div>
   </div>
-  <div class="flex min-w-0 flex-col gap-2">{@render children()}</div>
-</div>
+{:else}
+  <div
+    class={[
+      'grid gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] @md:items-start @md:gap-8',
+      plain ? 'py-3' : ['px-4', isPower() ? 'py-3' : 'py-4']
+    ]}
+  >
+    <div class="flex flex-col gap-0.5">
+      {#if id}
+        <label for={id} class="text-sm font-semibold">{label}</label>
+      {:else}
+        <span class="text-sm font-semibold">{label}</span>
+      {/if}
+      {#if hint}<p class="text-muted-foreground text-hint">{hint}</p>{/if}
+    </div>
+    <div class="flex min-w-0 flex-col gap-2">{@render children()}</div>
+  </div>
+{/if}

@@ -363,7 +363,7 @@
 
     <SettingsCard title={m.settings_storage_image_cache_title()}>
       {#if stats}
-        <SettingRow label={m.settings_storage_image_transform_label()}>
+        <SettingRow inline label={m.settings_storage_image_transform_label()}>
           <span class="text-sm font-medium">
             {stats.transformProvider === 'local'
               ? m.settings_storage_image_transform_local()
@@ -386,10 +386,10 @@
           {/if}
         </SettingRow>
         {#if stats.count !== null && stats.bytes !== null}
-          <SettingRow label={m.settings_storage_image_cache_variants_label()}>
+          <SettingRow inline label={m.settings_storage_image_cache_variants_label()}>
             <span class="text-sm tabular-nums">{stats.count}</span>
           </SettingRow>
-          <SettingRow label={m.settings_storage_image_cache_size_label()}>
+          <SettingRow inline label={m.settings_storage_image_cache_size_label()}>
             <span class="text-sm tabular-nums">
               {stats.limit > 0
                 ? m.settings_storage_image_cache_size({
@@ -400,19 +400,6 @@
                     size: formatFileSize(stats.bytes)
                   })}
             </span>
-            <Button
-              variant="outline"
-              class="self-start"
-              onclick={enforceCacheSize}
-              disabled={enforcing}
-            >
-              {#if enforcing}
-                <WakeLoader label={m.settings_storage_image_cache_enforce_running()} />
-                {m.settings_storage_image_cache_enforce_running()}
-              {:else}
-                {m.settings_storage_image_cache_enforce_button()}
-              {/if}
-            </Button>
           </SettingRow>
         {/if}
       {/if}
@@ -420,14 +407,26 @@
         label={m.settings_storage_image_cache_button()}
         hint={m.settings_storage_image_cache_description()}
       >
-        <Button variant="destructive" class="self-start" onclick={purgeCache} disabled={purging}>
-          {#if purging}
-            <WakeLoader label={m.settings_storage_image_cache_purging()} />
-            {m.settings_storage_image_cache_purging()}
-          {:else}
-            <Trash2 />{m.settings_storage_image_cache_button()}
+        <div class="flex flex-wrap gap-2">
+          {#if stats && stats.count !== null && stats.bytes !== null}
+            <Button variant="outline" onclick={enforceCacheSize} disabled={enforcing}>
+              {#if enforcing}
+                <WakeLoader label={m.settings_storage_image_cache_enforce_running()} />
+                {m.settings_storage_image_cache_enforce_running()}
+              {:else}
+                {m.settings_storage_image_cache_enforce_button()}
+              {/if}
+            </Button>
           {/if}
-        </Button>
+          <Button variant="destructive" onclick={purgeCache} disabled={purging}>
+            {#if purging}
+              <WakeLoader label={m.settings_storage_image_cache_purging()} />
+              {m.settings_storage_image_cache_purging()}
+            {:else}
+              <Trash2 />{m.settings_storage_image_cache_button()}
+            {/if}
+          </Button>
+        </div>
       </SettingRow>
     </SettingsCard>
   {/snippet}
