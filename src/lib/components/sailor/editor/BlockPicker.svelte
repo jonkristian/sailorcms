@@ -166,7 +166,7 @@
         {#each sections as section, s (section.title ?? s)}
           <div class="flex flex-col pb-2" role="group" aria-label={section.title ?? undefined}>
             {#if section.title}
-              <p class="text-muted-foreground text-hint px-2 pt-1 pb-1.5 font-semibold">
+              <p class="text-muted-foreground text-hint px-2 pt-2 pb-1 font-semibold">
                 {section.title}
               </p>
             {/if}

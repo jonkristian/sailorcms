@@ -266,7 +266,7 @@
   </Header>
 
   <div class="flex flex-1">
-    <aside class={['hidden shrink-0 border-r px-4 lg:block', dense ? 'w-48 py-4' : 'w-56 py-6']}>
+    <aside class={['hidden w-64 shrink-0 border-r px-4 lg:block', dense ? 'py-4' : 'py-6']}>
       <MediaFilters counts={data.counts} tags={data.tags} filters={data.filters} />
     </aside>
 

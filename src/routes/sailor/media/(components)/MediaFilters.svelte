@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Component } from 'svelte';
+  import NavItem from 'sailorcms/components/sailor/nav/NavItem.svelte';
+  import NavGroup from 'sailorcms/components/sailor/nav/NavGroup.svelte';
   import { page } from '$app/state';
   import Layers from '@lucide/svelte/icons/layers';
   import Image from '@lucide/svelte/icons/image';
@@ -64,87 +65,54 @@
   }
 </script>
 
-{#snippet option(
-  href: string,
-  current: boolean,
-  Icon: Component,
-  label: string,
-  count: number | undefined,
-  alert = false,
-  title?: string
-)}
-  <a
-    {href}
-    {title}
-    aria-current={current ? 'page' : undefined}
-    class="hover:bg-muted aria-[current=page]:bg-secondary flex items-center gap-2 rounded-md px-2 py-1.5 text-sm aria-[current=page]:font-semibold"
-  >
-    <Icon class={['size-4 shrink-0', alert && count ? 'text-warning' : 'text-muted-foreground']} />
-    <span class="min-w-0 flex-1 truncate">{label}</span>
-    {#if count !== undefined}
-      <span
-        class={[
-          'text-xs tabular-nums',
-          alert && count ? 'text-warning font-semibold' : 'text-muted-foreground'
-        ]}
-      >
-        {count}
-      </span>
-    {/if}
-  </a>
-{/snippet}
-
 <nav class="flex flex-col gap-6" aria-label={m.media_filters()}>
-  <div class="flex flex-col gap-0.5">
-    <h2 class="px-2 pb-1 text-sm font-semibold">{m.media_filter_type_label()}</h2>
+  <NavGroup title={m.media_filter_type_label()}>
     {#each types as type (type.value)}
-      {@render option(
-        withParams(page.url, { type: type.value }),
-        filters.type === type.value,
-        type.icon,
-        type.label,
-        type.count
-      )}
+      <NavItem
+        href={withParams(page.url, { type: type.value })}
+        current={filters.type === type.value}
+        icon={type.icon}
+        label={type.label}
+        count={type.count}
+      />
     {/each}
-  </div>
+  </NavGroup>
 
-  <div class="flex flex-col gap-0.5">
-    <h2 class="px-2 pb-1 text-sm font-semibold">{m.media_filter_fix()}</h2>
+  <NavGroup title={m.media_filter_fix()}>
     {#each fixes as fix (fix.value)}
       {@const current = filters.fix === fix.value}
-      {@render option(
-        withParams(page.url, { fix: current ? null : fix.value }),
-        current,
-        fix.icon,
-        fix.label,
-        fix.count,
-        fix.alert,
-        fix.title
-      )}
+      <NavItem
+        href={withParams(page.url, { fix: current ? null : fix.value })}
+        {current}
+        icon={fix.icon}
+        label={fix.label}
+        count={fix.count}
+        tone={fix.alert && fix.count ? 'warning' : 'muted'}
+        title={fix.title}
+      />
     {/each}
-  </div>
+  </NavGroup>
 
   {#if tags.length}
-    <div class="flex flex-col gap-0.5">
-      <h2 class="px-2 pb-1 text-sm font-semibold">{m.media_filter_tags_label()}</h2>
+    <NavGroup title={m.media_filter_tags_label()}>
       {#each shownTags as tag (tag.name)}
-        {@render option(
-          tagHref(tag.name),
-          filters.tags.includes(tag.name),
-          Tag,
-          tag.name,
-          tag.count
-        )}
+        <NavItem
+          href={tagHref(tag.name)}
+          current={filters.tags.includes(tag.name)}
+          icon={Tag}
+          label={tag.name}
+          count={tag.count}
+        />
       {/each}
       {#if tags.length > SHOWN}
         <button
           type="button"
-          class="text-muted-foreground hover:text-foreground text-hint px-2 py-1 text-left font-semibold"
+          class="text-muted-foreground hover:text-foreground text-hint p-2 text-left font-semibold"
           onclick={() => (allTags = !allTags)}
         >
           {allTags ? m.media_tags_fewer() : m.media_tags_all({ count: tags.length })}
         </button>
       {/if}
-    </div>
+    </NavGroup>
   {/if}
 </nav>

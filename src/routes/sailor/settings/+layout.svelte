@@ -1,4 +1,6 @@
 <script lang="ts">
+  import NavItem from 'sailorcms/components/sailor/nav/NavItem.svelte';
+  import NavGroup from 'sailorcms/components/sailor/nav/NavGroup.svelte';
   import type { Component } from 'svelte';
   import { page } from '$app/state';
   import Globe from '@lucide/svelte/icons/globe';
@@ -131,32 +133,19 @@
 {#snippet nav(onPick?: () => void)}
   <nav class={['flex flex-col', power ? 'gap-4' : 'gap-6']} aria-label={m.settings_page_title()}>
     {#each groups as group (group.label)}
-      <div class="flex flex-col gap-0.5">
-        <h2 class="text-muted-foreground text-hint px-2 pb-1 font-semibold">{group.label}</h2>
+      <NavGroup title={group.label}>
         {#each group.items as item (item.href)}
-          <a
+          <NavItem
             href={item.href}
+            icon={item.icon}
+            label={item.label}
+            current={page.url.pathname === item.href}
+            count={item.badge?.text}
+            tone={item.badge?.alert ? 'alert' : 'muted'}
             onclick={onPick}
-            aria-current={page.url.pathname === item.href ? 'page' : undefined}
-            class="hover:bg-muted aria-[current=page]:bg-secondary flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm font-medium aria-[current=page]:font-semibold"
-          >
-            <item.icon class="text-muted-foreground size-4 shrink-0" />
-            <span class="min-w-0 flex-1 truncate">{item.label}</span>
-            {#if item.badge}
-              <span
-                class={[
-                  'rounded-full px-1.5 text-xs font-semibold',
-                  item.badge.alert
-                    ? 'bg-destructive/10 text-destructive'
-                    : 'bg-muted text-muted-foreground'
-                ]}
-              >
-                {item.badge.text}
-              </span>
-            {/if}
-          </a>
+          />
         {/each}
-      </div>
+      </NavGroup>
     {/each}
   </nav>
 {/snippet}

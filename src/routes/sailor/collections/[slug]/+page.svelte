@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CountPill from 'sailorcms/components/sailor/CountPill.svelte';
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
@@ -432,19 +433,10 @@
           <a
             href={view.href}
             aria-current={view.current ? 'page' : undefined}
-            class="text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground text-hint -mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 font-semibold"
+            class="text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground -mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 text-sm font-semibold"
           >
             {view.label}
-            <span
-              class={[
-                'rounded-full px-1.5 text-xs font-semibold',
-                view.alert && view.count
-                  ? 'bg-warning/15 text-warning'
-                  : 'bg-muted text-muted-foreground'
-              ]}
-            >
-              {view.count}
-            </span>
+            <CountPill count={view.count} tone={view.alert && view.count ? 'warning' : 'muted'} />
           </a>
         {/each}
       </nav>
