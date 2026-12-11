@@ -159,7 +159,7 @@
           </Label>
         {/if}
         {#if description}
-          <p id={descriptionId} class="text-muted-foreground text-[13px]">{description}</p>
+          <p id={descriptionId} class="text-muted-foreground text-hint">{description}</p>
         {/if}
       </div>
     {/if}
@@ -193,7 +193,7 @@
       {:else if field.type === 'wysiwyg' && wysiwygModule}
         {#await wysiwygModule}
           <div
-            class="text-muted-foreground flex items-center justify-center gap-2 rounded-lg border p-8 text-sm"
+            class="text-muted-foreground text-hint flex items-center justify-center gap-2 rounded-lg border p-8"
           >
             <WakeLoader label={m.field_wysiwyg_loading()} />
             {m.field_wysiwyg_loading()}

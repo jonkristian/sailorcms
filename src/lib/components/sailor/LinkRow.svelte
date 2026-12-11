@@ -29,10 +29,10 @@
   <span class="flex min-w-0 flex-1 flex-col">
     <span class="truncate text-sm font-medium">{label}</span>
     {#if description}
-      <span class="text-muted-foreground truncate text-[13px]">{description}</span>
+      <span class="text-muted-foreground text-hint truncate">{description}</span>
     {/if}
   </span>
-  {#if meta}<span class="text-muted-foreground truncate text-[13px]">{meta}</span>{/if}
+  {#if meta}<span class="text-muted-foreground text-hint truncate">{meta}</span>{/if}
   {#if count !== undefined}<CountPill {count} />{/if}
   <ChevronRight class="text-muted-foreground size-4 shrink-0" />
 </a>

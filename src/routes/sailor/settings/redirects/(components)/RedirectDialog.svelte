@@ -90,7 +90,7 @@
       <div class="flex flex-col gap-1.5">
         <label for="redirect-to" class="text-sm font-semibold">{m.redirects_field_to()}</label>
         <Input id="redirect-to" bind:value={form.to} placeholder="/new-page" required />
-        <p class="text-muted-foreground text-xs">{m.redirects_field_to_hint()}</p>
+        <p class="text-muted-foreground text-hint">{m.redirects_field_to_hint()}</p>
       </div>
 
       <div class="flex flex-col gap-1.5">

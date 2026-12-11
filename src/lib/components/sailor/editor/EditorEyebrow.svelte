@@ -38,7 +38,7 @@
 
 {#snippet sep()}<span aria-hidden="true">/</span>{/snippet}
 
-<div class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+<div class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-2 gap-y-1">
   <a href={back.href} class="hover:text-foreground">{back.label}</a>
   {#if status}
     {@render sep()}

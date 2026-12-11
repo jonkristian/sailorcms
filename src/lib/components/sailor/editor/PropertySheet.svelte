@@ -44,7 +44,7 @@
       <div class="grid items-center gap-x-4 gap-y-1 py-0.5 sm:grid-cols-[10rem_1fr]">
         <dt
           class={[
-            'flex items-center gap-2 text-[13px]',
+            'text-hint flex items-center gap-2',
             missing ? 'text-destructive font-medium' : 'text-muted-foreground'
           ]}
           title={missing ? m.editor_required_empty() : undefined}

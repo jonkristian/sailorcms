@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
   import X from '@lucide/svelte/icons/x';
@@ -198,7 +199,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="text-muted-foreground text-sm">{m.media_used_nowhere()}</p>
+      <EmptyState inline text={m.media_used_nowhere()} />
     {/if}
   </section>
 

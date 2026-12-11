@@ -114,7 +114,7 @@
 <Page>
   <Header title={greeting}>
     {#snippet eyebrow()}
-      <p class="text-muted-foreground text-sm first-letter:uppercase">
+      <p class="text-muted-foreground text-hint first-letter:uppercase">
         {today}{#if dash.siteInfo.name}, {dash.siteInfo.name}{/if}
       </p>
     {/snippet}

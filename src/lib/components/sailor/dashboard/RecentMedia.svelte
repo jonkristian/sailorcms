@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from '../EmptyState.svelte';
   import FileTile from 'sailorcms/components/sailor/files/FileTile.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { type FileType } from 'sailorcms/core/files/file';
@@ -48,7 +49,7 @@
       {/each}
     </div>
   {:else}
-    <p class="text-muted-foreground text-sm">{m.dashboard_media_empty()}</p>
+    <EmptyState inline text={m.dashboard_media_empty()} />
   {/if}
 </DashboardSection>
 

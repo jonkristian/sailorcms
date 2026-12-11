@@ -173,7 +173,7 @@
       {#snippet meta()}
         {#if data.targetUser}
           {@const user = data.targetUser}
-          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <div class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-4 gap-y-2">
             <span class="flex items-center gap-2">
               <UserAvatar name={user.name || user.email} highlight={isMe} class="size-6" />
               <Badge variant="secondary" class={getRoleColor(user.role || '')}>
@@ -293,7 +293,7 @@
           aria-invalid={mismatch}
         />
         {#if mismatch}
-          <p class="text-destructive text-[13px]">{m.toast_passwords_no_match()}</p>
+          <p class="text-destructive text-hint">{m.toast_passwords_no_match()}</p>
         {/if}
       </SettingRow>
     </SettingsCard>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
@@ -83,7 +84,7 @@
           <Badge variant="outline">{item.name}</Badge>
         {:else if column.key === 'usage'}
           {@const totalUses = item.usage.reduce((sum, u) => sum + u.usage_count, 0)}
-          <span class="text-muted-foreground text-sm">
+          <span class="text-muted-foreground text-hint">
             {item.usage.length > 0
               ? m.settings_taggables_usage_summary({
                   count: totalUses,
@@ -107,9 +108,10 @@
         />
       {/snippet}
       {#snippet empty()}
-        <p class="text-muted-foreground text-sm">
-          {data.searchQuery ? m.table_no_results() : m.settings_taggables_no_tags()}
-        </p>
+        <EmptyState
+          inline
+          text={data.searchQuery ? m.table_no_results() : m.settings_taggables_no_tags()}
+        />
       {/snippet}
     </DataTable>
   </SettingsSection>

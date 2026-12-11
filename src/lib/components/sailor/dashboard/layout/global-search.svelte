@@ -83,7 +83,6 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-
 <Command.Dialog
   bind:open={globalSearch.open}
   onOpenChange={handleOpenChange}
@@ -94,7 +93,9 @@
   <Command.Input bind:value oninput={scheduleSearch} placeholder={m.omnibar_placeholder()} />
   <Command.List>
     {#if loading}
-      <Command.Loading class="text-muted-foreground flex items-center justify-center gap-2 py-6 text-sm">
+      <Command.Loading
+        class="text-muted-foreground text-hint flex items-center justify-center gap-2 py-6"
+      >
         <WakeLoader class="size-4" label={m.common_searching()} />{m.common_searching()}
       </Command.Loading>
     {/if}

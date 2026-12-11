@@ -27,19 +27,19 @@
       <div class="grid gap-6 md:grid-cols-2">
         <div class="flex flex-col gap-1">
           <h3 class="text-sm font-semibold">{m.help_step1_title()}</h3>
-          <p class="text-muted-foreground text-[13px]">{m.help_step1_text()}</p>
+          <p class="text-muted-foreground text-hint">{m.help_step1_text()}</p>
         </div>
         <div class="flex flex-col gap-1">
           <h3 class="text-sm font-semibold">{m.help_step2_title()}</h3>
-          <p class="text-muted-foreground text-[13px]">{m.help_step2_text()}</p>
+          <p class="text-muted-foreground text-hint">{m.help_step2_text()}</p>
         </div>
         <div class="flex flex-col gap-1">
           <h3 class="text-sm font-semibold">{m.help_step3_title()}</h3>
-          <p class="text-muted-foreground text-[13px]">{m.help_step3_text()}</p>
+          <p class="text-muted-foreground text-hint">{m.help_step3_text()}</p>
         </div>
         <div class="flex flex-col gap-1">
           <h3 class="text-sm font-semibold">{m.help_step4_title()}</h3>
-          <p class="text-muted-foreground text-[13px]">{m.help_step4_text()}</p>
+          <p class="text-muted-foreground text-hint">{m.help_step4_text()}</p>
         </div>
       </div>
       <Button

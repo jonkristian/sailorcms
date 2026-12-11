@@ -163,7 +163,7 @@
               {/snippet}
             </VerticalList>
           {:else}
-            <p class="text-muted-foreground text-sm">{m.file_picker_click_to_select()}</p>
+            <p class="text-muted-foreground text-hint">{m.file_picker_click_to_select()}</p>
           {/if}
         </aside>
 

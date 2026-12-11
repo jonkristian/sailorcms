@@ -819,7 +819,7 @@
     </div>
 
     {#if placeholder && !value}
-      <div class="text-muted-foreground px-4 py-2 text-sm">
+      <div class="text-muted-foreground text-hint px-4 py-2">
         {placeholder}
       </div>
     {/if}

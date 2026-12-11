@@ -21,5 +21,5 @@
 
 <div class="flex items-center gap-3">
   <Switch {id} aria-describedby={describedBy} {checked} onCheckedChange={onChange} />
-  <span class="text-muted-foreground text-sm">{checked ? m.common_yes() : m.common_no()}</span>
+  <span class="text-muted-foreground text-hint">{checked ? m.common_yes() : m.common_no()}</span>
 </div>

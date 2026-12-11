@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MetaLabel from 'sailorcms/components/sailor/MetaLabel.svelte';
   import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
@@ -183,7 +184,7 @@
           {m.settings_mail_failed_banner({ subject: failed.subject, to: failed.to_address })}
         </p>
         {#if failed.error_message}
-          <p class="text-muted-foreground text-sm break-words">{failed.error_message}</p>
+          <p class="text-muted-foreground text-hint break-words">{failed.error_message}</p>
         {/if}
       </div>
       <Button size="sm" onclick={() => handleRetry(failed.id)} disabled={retrying}>
@@ -218,7 +219,7 @@
           </Select.Content>
         </Select.Root>
       {/if}
-      <p class="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+      <p class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-3 gap-y-1">
         {#if envSet.length}
           <span class="flex items-center gap-1.5">
             <CircleCheck class="text-success size-3.5" />
@@ -239,7 +240,7 @@
     {#if driverNeedsAccount}
       <SettingRow label={m.settings_mail_sender_label()} hint={m.settings_mail_sender_hint()}>
         {#if candidates.length === 0}
-          <p class="text-muted-foreground text-sm">{m.settings_mail_sender_none()}</p>
+          <p class="text-muted-foreground text-hint">{m.settings_mail_sender_none()}</p>
         {:else}
           <Select.Root
             type="single"
@@ -316,7 +317,7 @@
           {:else if column.key === 'subject'}
             <span class="block truncate" title={item.subject}>{item.subject}</span>
           {:else if column.key === 'created_at'}
-            <span class="text-muted-foreground text-sm">
+            <span class="text-muted-foreground text-hint">
               {formatRelativeTime(item.created_at as any, getUserLocale())}
             </span>
           {/if}
@@ -402,9 +403,9 @@
 
         {#if event.status === 'failed' && event.error_message}
           <div class="flex flex-col gap-1">
-            <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+            <MetaLabel>
               {m.mail_outbox_error_label()}
-            </p>
+            </MetaLabel>
             <p
               class="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-2 text-xs"
             >
@@ -416,9 +417,9 @@
         {#if event.body_text || event.body_html}
           <div class="flex flex-col gap-2">
             <div class="flex items-center justify-between">
-              <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+              <MetaLabel>
                 {m.mail_outbox_body_label()}
-              </p>
+              </MetaLabel>
               {#if event.body_html}
                 <!--
                   Preview / Source toggle only when HTML is present. Plain-text

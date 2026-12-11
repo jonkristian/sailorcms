@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from '../EmptyState.svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -136,7 +137,7 @@
       </div>
     </SettingRow>
   {:else}
-    <p class="text-muted-foreground px-5 py-4 text-[13px]">{m.account_tokens_empty()}</p>
+    <EmptyState inline text={m.account_tokens_empty()} class="p-4" />
   {/each}
   <div class="px-5 py-4">
     <Button variant="outline" onclick={openCreate}><Plus />{m.account_tokens_new()}</Button>

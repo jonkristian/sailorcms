@@ -122,11 +122,11 @@
       </button>
     </h2>
     {#if !open && summary}
-      <p class="text-muted-foreground min-w-0 truncate text-sm">{summary}</p>
+      <p class="text-muted-foreground text-hint min-w-0 truncate">{summary}</p>
     {/if}
     <div class="ml-auto flex shrink-0 items-center">
       {#if open && dense}
-        <span class="text-muted-foreground pr-1 text-[13px]">{m.editor_editing()}</span>
+        <span class="text-muted-foreground text-hint pr-1">{m.editor_editing()}</span>
       {/if}
       {#if open}
         {#if onMove}

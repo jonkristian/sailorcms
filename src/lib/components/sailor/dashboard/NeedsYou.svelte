@@ -43,7 +43,7 @@
             </span>
             <div class="min-w-0 flex-1">
               <p class="font-semibold">{need.title}</p>
-              {#if need.detail}<p class="text-muted-foreground text-sm">{need.detail}</p>{/if}
+              {#if need.detail}<p class="text-muted-foreground text-hint">{need.detail}</p>{/if}
             </div>
             <Button
               href={need.href}
@@ -56,7 +56,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="text-muted-foreground flex items-center gap-2 p-4">
+      <p class="text-muted-foreground text-hint flex items-center gap-2 p-4">
         <CircleCheck class="text-success size-4" />{m.dashboard_needs_empty()}
       </p>
     {/if}

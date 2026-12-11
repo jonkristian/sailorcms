@@ -108,7 +108,7 @@
     label={m.editor_items_which()}
   />
   {#if itemList.relatedTo}
-    <p class="text-muted-foreground text-xs">{m.editor_related_hint()}</p>
+    <p class="text-muted-foreground text-hint">{m.editor_related_hint()}</p>
     <ol
       class={['-mx-1 flex flex-col gap-0.5', related?.loading && 'opacity-60']}
       aria-busy={related?.loading}
@@ -125,7 +125,7 @@
         )}
       {:else}
         {#if related?.current}
-          <li class="text-muted-foreground px-2 py-4 text-sm">{m.editor_related_empty()}</li>
+          <li class="text-muted-foreground text-hint px-2 py-4">{m.editor_related_empty()}</li>
         {/if}
       {/each}
     </ol>
@@ -141,7 +141,7 @@
         )}
       {:else}
         {#if !itemList.loading}
-          <li class="text-muted-foreground px-2 py-4 text-sm">{m.editor_items_empty()}</li>
+          <li class="text-muted-foreground text-hint px-2 py-4">{m.editor_items_empty()}</li>
         {/if}
       {/each}
     </ol>

@@ -1,5 +1,8 @@
 import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+// `text-hint` is a font size (sailor.css), not a colour, so it mustn't replace `text-muted-foreground`
+const twMerge = extendTailwindMerge({ extend: { theme: { text: ['hint'] } } });
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

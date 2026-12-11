@@ -53,7 +53,7 @@
         <SailLogo tile class="size-14" />
         <div class="flex flex-col gap-1">
           <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-          <p class="text-muted-foreground text-sm">{subtitle}</p>
+          <p class="text-muted-foreground text-hint">{subtitle}</p>
         </div>
       </div>
 
@@ -80,7 +80,7 @@
   </Card>
 
   {#if link}
-    <a href={link.href} class="text-muted-foreground self-center text-sm hover:underline">
+    <a href={link.href} class="text-muted-foreground text-hint self-center hover:underline">
       {link.label}
     </a>
   {/if}

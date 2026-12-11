@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from '../EmptyState.svelte';
   import Card from '../Card.svelte';
   import * as Tabs from 'sailorcms/components/ui/tabs/index.js';
   import { m } from '$sailor/i18n';
@@ -38,16 +39,16 @@
               {item.created ? m.dashboard_logbook_created() : m.dashboard_logbook_edited()}
               <a href={item.href} class="text-primary font-semibold hover:underline">{item.title}</a
               >
-              <span class="text-muted-foreground text-sm">{item.typeLabel}</span>
+              <span class="text-muted-foreground text-hint">{item.typeLabel}</span>
             </p>
-            <span class="text-muted-foreground shrink-0 text-sm"
+            <span class="text-muted-foreground text-hint shrink-0"
               >{timeAgo(item.updatedAt, getUserLocale())}</span
             >
           </li>
         {/each}
       </ol>
     {:else}
-      <p class="text-muted-foreground p-4 text-sm">{m.dashboard_logbook_empty()}</p>
+      <EmptyState inline text={m.dashboard_logbook_empty()} class="p-4" />
     {/if}
   </Card>
 </DashboardSection>

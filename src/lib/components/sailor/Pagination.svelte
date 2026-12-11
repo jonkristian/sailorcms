@@ -82,7 +82,7 @@
 
 <!-- One quiet line: the range shown, rows per page and the page controls -->
 <div
-  class={['text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-2 text-sm', className]}
+  class={['text-muted-foreground text-hint flex flex-wrap items-center gap-x-3 gap-y-2', className]}
 >
   {#if showTotalItems}
     <span>
@@ -95,7 +95,7 @@
   {/if}
   <div class="ml-auto flex items-center gap-2">
     {#if showPageSizeSelector}
-      <Label for="rows-per-page" class="text-muted-foreground text-sm font-normal"
+      <Label for="rows-per-page" class="text-muted-foreground text-hint font-normal"
         >{m.pagination_rows_per_page()}</Label
       >
       <Select.Root

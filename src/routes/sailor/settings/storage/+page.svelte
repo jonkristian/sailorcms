@@ -267,7 +267,7 @@
               {/if}
             </span>
           {:else if column.key === 'size'}
-            <span class="text-muted-foreground text-sm whitespace-nowrap">
+            <span class="text-muted-foreground text-hint whitespace-nowrap">
               {#if folder.count === 0}
                 {m.settings_storage_overview_empty_folder()}
               {:else}
@@ -304,7 +304,7 @@
           {/if}
         </div>
         {#if importScanResult}
-          <p class="text-muted-foreground text-sm">
+          <p class="text-muted-foreground text-hint">
             {importScanResult.stats.imported === 0
               ? m.settings_storage_import_none()
               : m.settings_storage_import_ready({ count: importScanResult.stats.imported })}
@@ -345,7 +345,7 @@
           {/if}
         </div>
         {#if repairScanResult}
-          <p class="text-muted-foreground text-sm">
+          <p class="text-muted-foreground text-hint">
             {repairScanResult.repaired === 0
               ? m.settings_storage_repair_none()
               : m.settings_storage_repair_summary({
@@ -373,13 +373,13 @@
              neither written nor read, so a figure would describe nothing. -->
           {#if stats.count === null || stats.bytes === null}
             {#if stats.transformProvider !== 'local'}
-              <p class="text-muted-foreground text-[13px]">
+              <p class="text-muted-foreground text-hint">
                 {m.settings_storage_image_transform_external_note({
                   provider: stats.transformProvider
                 })}
               </p>
             {:else if !stats.cacheEnabled}
-              <p class="text-muted-foreground text-[13px]">
+              <p class="text-muted-foreground text-hint">
                 {m.settings_storage_image_cache_disabled()}
               </p>
             {/if}

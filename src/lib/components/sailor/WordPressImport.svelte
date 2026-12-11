@@ -343,7 +343,7 @@
   {#if fieldMappings[key]}
     <div class="flex items-center gap-2">
       <Checkbox id="{key}-strip-html" bind:checked={stripHtmlOptions[key]} />
-      <Label for="{key}-strip-html" class="text-muted-foreground text-[13px] font-normal">
+      <Label for="{key}-strip-html" class="text-muted-foreground text-hint font-normal">
         {m.wp_strip_html()}
       </Label>
     </div>
@@ -352,7 +352,7 @@
 
 {#snippet statusSelect(key: StatusKey, label: string)}
   <div class="flex flex-col gap-1.5">
-    <Label for="status-{key}" class="text-muted-foreground text-[13px] font-normal">{label}</Label>
+    <Label for="status-{key}" class="text-muted-foreground text-hint font-normal">{label}</Label>
     <Select.Root
       type="single"
       value={statusMapping[key]}
@@ -413,7 +413,7 @@
         ? m.wp_import_title_media()
         : m.wp_import_title_collection({ collection: collectionSlug })}
     </h2>
-    <ol class="text-muted-foreground flex flex-wrap gap-x-4 text-[13px]">
+    <ol class="text-muted-foreground text-hint flex flex-wrap gap-x-4">
       {#each steps as step, i (step)}
         <li
           class={[i + 1 <= stepIndex && 'text-primary', i + 1 === stepIndex && 'font-semibold']}
@@ -546,7 +546,7 @@
       description={mapping ? m.wp_field_mapping_description({ type: selectedPostType }) : undefined}
     >
       {#if loadingFields}
-        <p class="text-muted-foreground flex items-center gap-2 text-sm">
+        <p class="text-muted-foreground text-hint flex items-center gap-2">
           <WakeLoader label={m.wp_loading_fields()} />
           {m.wp_loading_fields()}
         </p>
@@ -618,12 +618,12 @@
         <SettingRow label={m.wp_summary_heading()}>
           {#if isMediaLibraryImport}
             <span class="text-sm font-medium">{m.wp_import_media_label()}</span>
-            <span class="text-muted-foreground text-[13px]">{m.wp_import_media_meta()}</span>
+            <span class="text-muted-foreground text-hint">{m.wp_import_media_meta()}</span>
           {:else}
             <span class="text-sm font-medium">
               {selectedPostTypeData?.label || selectedPostType}
             </span>
-            <span class="text-muted-foreground text-[13px]">
+            <span class="text-muted-foreground text-hint">
               {m.wp_summary_post_type({ type: selectedPostType })}
             </span>
           {/if}
@@ -690,7 +690,7 @@
       <SettingRow label={m.wp_importing_dots()} hint={importStatus}>
         <Progress value={importProgress} />
         {#if importProgress > 0}
-          <p class="text-muted-foreground text-[13px]">
+          <p class="text-muted-foreground text-hint">
             {m.wp_progress_complete({ percent: importProgress })}
           </p>
         {/if}
@@ -704,7 +704,7 @@
         {#each resultStats as stat (stat.label)}
           <div class="flex flex-col gap-0.5">
             <span class={['text-2xl font-bold tabular-nums', stat.tone]}>{stat.count}</span>
-            <span class="text-muted-foreground text-[13px]">{stat.label}</span>
+            <span class="text-muted-foreground text-hint">{stat.label}</span>
           </div>
         {/each}
       </div>

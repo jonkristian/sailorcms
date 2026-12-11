@@ -139,7 +139,7 @@
       {#if tags.length > SHOWN}
         <button
           type="button"
-          class="text-muted-foreground hover:text-foreground px-2 py-1 text-left text-sm font-semibold"
+          class="text-muted-foreground hover:text-foreground text-hint px-2 py-1 text-left font-semibold"
           onclick={() => (allTags = !allTags)}
         >
           {allTags ? m.media_tags_fewer() : m.media_tags_all({ count: tags.length })}

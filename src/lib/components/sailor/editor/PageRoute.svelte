@@ -269,7 +269,7 @@
          says, so focusing never moves the route -->
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
       <span class="text-sm font-semibold">{m.editor_route_title()}</span>
-      <p class="text-muted-foreground min-h-[2lh] text-[13px]">
+      <p class="text-muted-foreground text-hint min-h-[2lh]">
         {#if focus.active}
           {m.editor_route_focusing({ count: focused, total: stops.length })}
           <button

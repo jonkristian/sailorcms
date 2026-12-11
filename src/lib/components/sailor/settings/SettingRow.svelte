@@ -29,7 +29,7 @@
     {:else}
       <span class="text-sm font-semibold">{label}</span>
     {/if}
-    {#if hint}<p class="text-muted-foreground text-[13px]">{hint}</p>{/if}
+    {#if hint}<p class="text-muted-foreground text-hint">{hint}</p>{/if}
   </div>
   <div class="flex min-w-0 flex-col gap-2">{@render children()}</div>
 </div>

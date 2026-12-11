@@ -35,7 +35,7 @@
         {/each}
       </Select.Content>
     </Select.Root>
-    <p class="text-muted-foreground text-[13px]">
+    <p class="text-muted-foreground text-hint">
       {picked ? m.users_transfer_will_transfer({ name: nameOf(picked) }) : deleteHint}
     </p>
   </div>

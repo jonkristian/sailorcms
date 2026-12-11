@@ -132,7 +132,7 @@
   <nav class={['flex flex-col', power ? 'gap-4' : 'gap-6']} aria-label={m.settings_page_title()}>
     {#each groups as group (group.label)}
       <div class="flex flex-col gap-0.5">
-        <h2 class="text-muted-foreground px-2 pb-1 text-[13px] font-semibold">{group.label}</h2>
+        <h2 class="text-muted-foreground text-hint px-2 pb-1 font-semibold">{group.label}</h2>
         {#each group.items as item (item.href)}
           <a
             href={item.href}
@@ -169,7 +169,7 @@
   compact={power}
 >
   {#snippet eyebrow()}
-    <a href="/sailor/settings" class="text-muted-foreground hover:text-foreground text-sm"
+    <a href="/sailor/settings" class="text-muted-foreground hover:text-foreground text-hint"
       >{m.settings_page_title()}</a
     >
   {/snippet}

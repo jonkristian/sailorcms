@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import type { MediaFile } from './media-file';
   import type { Snippet } from 'svelte';
   import Link from '@lucide/svelte/icons/link';
@@ -81,7 +82,7 @@
         </span>
       </span>
     {:else if column.key === 'type'}
-      <span class="text-muted-foreground text-sm">{getFileTypeLabel(item.mime_type)}</span>
+      <span class="text-muted-foreground text-hint">{getFileTypeLabel(item.mime_type)}</span>
     {:else if column.key === 'size'}
       <span class="text-sm tabular-nums">{formatFileSize(item.size ?? 0)}</span>
     {:else if column.key === 'tags'}
@@ -95,7 +96,7 @@
     {:else if column.key === 'author'}
       <span class="truncate text-sm">{item.authorName || '-'}</span>
     {:else if column.key === 'created_at'}
-      <span class="text-muted-foreground text-sm">
+      <span class="text-muted-foreground text-hint">
         {formatRelativeTime(item.created_at, getUserLocale())}
       </span>
     {/if}
@@ -105,6 +106,6 @@
     <IconAction icon={Trash2} label={m.common_delete()} onclick={() => onDelete(item.id)} />
   {/snippet}
   {#snippet empty()}
-    <p class="text-muted-foreground text-sm">{m.media_empty_no_files()}</p>
+    <EmptyState inline text={m.media_empty_no_files()} />
   {/snippet}
 </DataTable>

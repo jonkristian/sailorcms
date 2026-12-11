@@ -87,11 +87,11 @@
 
 {#snippet when(date: Health['lastUpdatedAt'])}
   {#if date}
-    <span class="text-muted-foreground text-sm" title={formatTimestamp(date, getUserLocale())}>
+    <span class="text-muted-foreground text-hint" title={formatTimestamp(date, getUserLocale())}>
       {formatRelativeTime(date, getUserLocale())}
     </span>
   {:else}
-    <span class="text-muted-foreground text-sm">-</span>
+    <span class="text-muted-foreground text-hint">-</span>
   {/if}
 {/snippet}
 

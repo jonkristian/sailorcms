@@ -133,7 +133,7 @@
     <!-- After the button, so tabbing goes through the form first -->
     <a
       href="/sailor/auth/forgot-password"
-      class="text-muted-foreground hover:text-foreground self-center text-sm hover:underline"
+      class="text-muted-foreground hover:text-foreground text-hint self-center hover:underline"
     >
       {m.auth_login_forgot_password()}
     </a>

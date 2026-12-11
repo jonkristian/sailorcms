@@ -170,7 +170,7 @@
                `rolledUpCounts`. -->
           {@const direct = Array.isArray(item[column.key]) ? item[column.key].length : 0}
           {@const count = rolledUpCounts.get(column.key)?.get(item.id) ?? direct}
-          <span class="text-muted-foreground text-sm tabular-nums">{count}</span>
+          <span class="text-muted-foreground text-hint tabular-nums">{count}</span>
         {:else if fieldType === 'select'}
           <Badge
             variant={item[column.key] === 'new'

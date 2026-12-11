@@ -71,7 +71,7 @@
               {/if}
             </span>
             {#if item.description}
-              <span class="text-muted-foreground text-[13px] whitespace-normal">
+              <span class="text-muted-foreground text-hint whitespace-normal">
                 {item.description}
               </span>
             {/if}

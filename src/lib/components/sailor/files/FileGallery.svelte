@@ -101,7 +101,7 @@
         type="button"
         onclick={onAdd}
         class={[
-          'border-input text-muted-foreground hover:border-primary hover:text-primary flex w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed text-sm transition-colors',
+          'border-input text-muted-foreground hover:border-primary hover:text-primary text-hint flex w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed transition-colors',
           images ? 'h-32' : 'h-16'
         ]}
       >
@@ -113,7 +113,7 @@
         {addLabel}
       </button>
     {:else}
-      <span class="text-muted-foreground text-sm">—</span>
+      <span class="text-muted-foreground text-hint">—</span>
     {/if}
   {:else if !allImages}
     <!-- Documents and mixed lists, by name -->
@@ -145,7 +145,7 @@
           <button
             type="button"
             onclick={onAdd}
-            class="border-input text-muted-foreground hover:border-primary hover:text-primary flex w-full items-center gap-2 rounded-md border border-dashed p-2.5 text-sm transition-colors"
+            class="border-input text-muted-foreground hover:border-primary hover:text-primary text-hint flex w-full items-center gap-2 rounded-md border border-dashed p-2.5 transition-colors"
           >
             <Plus class="size-4" />
             {addLabel}

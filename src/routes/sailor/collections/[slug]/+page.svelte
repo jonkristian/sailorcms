@@ -410,7 +410,7 @@
       expandCollapseAction={(open) => fold.setAll(open)}
     >
       {#snippet eyebrow()}
-        <span class="text-muted-foreground flex items-center gap-2 text-sm">
+        <span class="text-muted-foreground text-hint flex items-center gap-2">
           {pagination.totalItems}
           {pluralize(
             pagination.totalItems,
@@ -432,7 +432,7 @@
           <a
             href={view.href}
             aria-current={view.current ? 'page' : undefined}
-            class="text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground -mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 text-sm font-semibold"
+            class="text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground text-hint -mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 font-semibold"
           >
             {view.label}
             <span
@@ -501,7 +501,7 @@
           />
 
           <div class="ml-auto flex items-center gap-2">
-            <span class="text-muted-foreground text-sm">{m.collections_sort_label()}</span>
+            <span class="text-muted-foreground text-hint">{m.collections_sort_label()}</span>
             <Select.Root
               type="single"
               value={tableFilters.sortBy}

@@ -257,7 +257,7 @@
     submitting={uploads.busy}
   >
     {#snippet eyebrow()}
-      <span class="text-muted-foreground text-sm">
+      <span class="text-muted-foreground text-hint">
         {data.counts.all}
         {pluralize(data.counts.all, m.common_file_singular(), m.common_file_plural())},
         {formatFileSize(data.counts.bytes)}
@@ -295,7 +295,7 @@
             class="w-full sm:w-72"
           />
           <div class="ml-auto flex items-center gap-2">
-            <span class="text-muted-foreground text-sm">{m.collections_sort_label()}</span>
+            <span class="text-muted-foreground text-hint">{m.collections_sort_label()}</span>
             <Select.Root
               type="single"
               value={data.filters.sort}
@@ -334,7 +334,7 @@
 
       {#if !dense && data.counts.all > 0}
         <p
-          class="text-muted-foreground flex items-center justify-center gap-2 rounded-xl border-2 border-dashed py-3 text-sm"
+          class="text-muted-foreground text-hint flex items-center justify-center gap-2 rounded-xl border-2 border-dashed py-3"
         >
           <UploadCloud class="size-4" />{m.media_drop_hint()}
         </p>

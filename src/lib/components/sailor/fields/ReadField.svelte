@@ -110,7 +110,7 @@
   </div>
 {:else}
   <div class="grid grid-cols-[minmax(8rem,12rem)_1fr] items-baseline gap-x-6 py-3">
-    <div class="text-muted-foreground text-sm">{label}</div>
+    <div class="text-muted-foreground text-hint">{label}</div>
     <div class="text-sm break-words">{@render valueContent()}</div>
   </div>
 {/if}

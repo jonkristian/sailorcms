@@ -251,7 +251,7 @@
         </div>
       </div>
     {:else}
-      <div class="text-muted-foreground py-8 text-center text-sm">
+      <div class="text-muted-foreground text-hint py-8 text-center">
         {m.revisions_empty_save_first()}
       </div>
     {/if}

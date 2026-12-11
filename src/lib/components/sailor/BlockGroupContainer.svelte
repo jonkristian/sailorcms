@@ -38,7 +38,7 @@
 </script>
 
 <div class={['flex items-center gap-2 pl-1', isDragging && 'opacity-60']} {...dragAttributes}>
-  <span class="text-muted-foreground flex items-center gap-1.5 text-sm font-semibold">
+  <span class="text-muted-foreground text-hint flex items-center gap-1.5 font-semibold">
     {m.block_group_label()}
     <CountPill count={childCount} title={m.block_group_child_count({ count: childCount })} />
   </span>
@@ -74,7 +74,7 @@
 </div>
 
 {#if childCount === 0}
-  <p class="border-muted-foreground/40 text-muted-foreground border-l-2 py-4 pl-4 text-sm">
+  <p class="border-muted-foreground/40 text-muted-foreground text-hint border-l-2 py-4 pl-4">
     {m.block_group_empty_hint()}
   </p>
 {/if}

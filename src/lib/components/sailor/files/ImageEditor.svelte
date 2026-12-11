@@ -222,7 +222,7 @@
     class="bg-muted/40 flex min-h-48 items-center justify-center overflow-hidden rounded-lg border p-2 dark:bg-zinc-100"
   >
     {#if loadFailed}
-      <p class="text-muted-foreground text-sm">{m.image_editor_load_failed()}</p>
+      <p class="text-muted-foreground text-hint">{m.image_editor_load_failed()}</p>
     {:else}
       {#if !editor.image}
         <WakeLoader class="size-6" />
@@ -384,7 +384,7 @@
     </div>
   {:else if editor.tool === 'focus'}
     <div class="flex flex-wrap items-center gap-2">
-      <p class="text-muted-foreground text-sm">{m.image_editor_focus_hint()}</p>
+      <p class="text-muted-foreground text-hint">{m.image_editor_focus_hint()}</p>
       {#if editor.focus}
         <Button size="xs" variant="ghost" onclick={() => (editor.focus = null)} {disabled}>
           {m.image_editor_focus_clear()}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import { page } from '$app/state';
   import { goto, refreshAll } from '$app/navigation';
@@ -323,7 +324,7 @@
           {@const link = item as BrokenLink}
           {#if column.key === 'path'}
             <div class="flex min-w-0 flex-col gap-0.5">
-              <span class="font-mono text-[13px] break-all whitespace-normal">{link.path}</span>
+              <span class="text-hint font-mono break-all whitespace-normal">{link.path}</span>
               {#if link.referrer}
                 <span class="text-muted-foreground text-xs break-all whitespace-normal">
                   {m.redirects_from_referrer({ referrer: link.referrer })}
@@ -357,7 +358,7 @@
           {@const redirect = item as Redirect}
           {#if column.key === 'from'}
             <div class={['flex min-w-0 items-center gap-2', { 'opacity-60': !redirect.active }]}>
-              <span class="font-mono text-[13px] break-all whitespace-normal">{redirect.from}</span>
+              <span class="text-hint font-mono break-all whitespace-normal">{redirect.from}</span>
               {#if !redirect.active}
                 <Badge variant="outline">{m.redirects_off()}</Badge>
               {/if}
@@ -371,13 +372,13 @@
             </div>
           {:else if column.key === 'to'}
             <div class={['flex min-w-0 items-center gap-1.5', { 'opacity-60': !redirect.active }]}>
-              <span class="font-mono text-[13px] break-all whitespace-normal">{redirect.to}</span>
+              <span class="text-hint font-mono break-all whitespace-normal">{redirect.to}</span>
               {#if isExternal(redirect.to)}
                 <ExternalLink class="text-muted-foreground size-3.5 shrink-0" />
               {/if}
             </div>
           {:else if column.key === 'status'}
-            <span class="font-mono text-[13px]">{redirect.status}</span>
+            <span class="text-hint font-mono">{redirect.status}</span>
           {:else if column.key === 'hits'}
             {@render hits(redirect.hits, redirect.lastHitAt)}
           {/if}
@@ -420,15 +421,16 @@
         {/if}
       {/snippet}
       {#snippet empty()}
-        <p class="text-muted-foreground text-sm">
-          {#if data.search}
-            {m.table_no_results()}
-          {:else if broken}
-            {data.ignored ? m.redirects_empty_ignored() : m.redirects_empty_broken()}
-          {:else}
-            {m.redirects_empty()}
-          {/if}
-        </p>
+        <EmptyState
+          inline
+          text={data.search
+            ? m.table_no_results()
+            : broken
+              ? data.ignored
+                ? m.redirects_empty_ignored()
+                : m.redirects_empty_broken()
+              : m.redirects_empty()}
+        />
       {/snippet}
     </DataTable>
   </div>

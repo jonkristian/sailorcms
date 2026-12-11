@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from '../EmptyState.svelte';
   import Card from '../Card.svelte';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import { FoldState, parentIds } from '../fold-state.svelte';
@@ -678,13 +679,13 @@
             colspan={columns.length + (selectable ? 1 : 0) + (rowActions ? 1 : 0)}
             class="h-24 text-center"
           >
-            {#if empty}
-              {@render empty()}
-            {:else}
-              <div class="text-center">
-                <h3 class="text-sm font-medium">{m.table_no_results()}</h3>
-              </div>
-            {/if}
+            <div class="flex justify-center">
+              {#if empty}
+                {@render empty()}
+              {:else}
+                <EmptyState inline text={m.table_no_results()} />
+              {/if}
+            </div>
           </TableCell>
         </TableRow>
       {/if}

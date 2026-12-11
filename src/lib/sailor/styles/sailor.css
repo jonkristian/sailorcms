@@ -182,6 +182,10 @@
 
   --font-sans: var(--sailor-font);
 
+  /* Muted hints and descriptions: between text-xs (metadata) and text-sm (body) */
+  --text-hint: 0.8125rem;
+  --text-hint--line-height: 1.5;
+
   /* Status colours not covered by shadcn */
   --color-success: var(--success);
   --color-info: var(--info);

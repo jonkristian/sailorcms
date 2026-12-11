@@ -844,7 +844,7 @@
             handleUpdateBlockContent(item.id, { ...item.content, [fieldKey]: value })}
         />
       {:else}
-        <p class="text-muted-foreground text-sm">{m.editor_blocks_no_fields()}</p>
+        <p class="text-muted-foreground text-hint">{m.editor_blocks_no_fields()}</p>
       {/each}
     </div>
   </BlockCard>
@@ -864,7 +864,7 @@
     {#if data.collectionType?.options?.seo}
       <button
         type="button"
-        class="text-muted-foreground hover:text-foreground self-start text-[13px]"
+        class="text-muted-foreground hover:text-foreground text-hint self-start"
         aria-expanded={showSeo}
         onclick={() => (showSeo = !showSeo)}
       >
@@ -1043,7 +1043,7 @@
           <button
             type="button"
             onclick={() => focus.add(...row.hidden.map((stop) => stop.id))}
-            class="text-muted-foreground hover:text-foreground flex items-center gap-3 py-1 text-[13px]"
+            class="text-muted-foreground hover:text-foreground text-hint flex items-center gap-3 py-1"
           >
             <span class="border-border flex-1 border-t border-dashed"></span>
             {row.hidden.length === 1
@@ -1104,7 +1104,7 @@
         {#if power}
           <button
             type="button"
-            class="text-muted-foreground hover:text-foreground self-start text-[13px]"
+            class="text-muted-foreground hover:text-foreground text-hint self-start"
             onclick={() => (shortcutsOpen = true)}
           >
             <Kbd keys="?" />

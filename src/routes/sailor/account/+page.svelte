@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MetaLabel from 'sailorcms/components/sailor/MetaLabel.svelte';
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
@@ -240,7 +241,7 @@
     </SettingRow>
     <SettingRow id="email" label={m.account_field_email()} hint={m.account_field_email_help()}>
       <Input id="email" type="email" value={data.user?.email || ''} disabled />
-      <p class="text-muted-foreground flex items-center gap-1.5 text-[13px]">
+      <p class="text-muted-foreground text-hint flex items-center gap-1.5">
         {#if data.user?.email_verified}
           <CircleCheck class="text-success size-3.5" />{m.account_overview_email_verified()}
         {:else}
@@ -324,7 +325,7 @@
           aria-invalid={passwordsMismatch || undefined}
         />
         {#if passwordsMismatch}
-          <p class="text-destructive text-[13px]">{m.account_passwords_no_match()}</p>
+          <p class="text-destructive text-hint">{m.account_passwords_no_match()}</p>
         {/if}
         <Button
           variant="outline"
@@ -385,7 +386,7 @@
               </DropdownMenu.Content>
             </DropdownMenu.Root>
           {:else}
-            <p class="text-muted-foreground text-[13px]">
+            <p class="text-muted-foreground text-hint">
               {m.account_connect_unconfigured_hint({
                 providers: data.unconfiguredProviders.map(getProviderName).join(', ')
               })}
@@ -472,17 +473,17 @@
 
       <div class="flex flex-col gap-4 py-2">
         <div class="flex flex-col gap-2">
-          <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+          <MetaLabel>
             {m.account_oauth_purposes_label()}
-          </p>
+          </MetaLabel>
           {@render purposeBadges(acc.purposes)}
         </div>
 
         {#if acc.purposes.mail && acc.purposes.mailScope}
           <div class="flex flex-col items-start gap-2">
-            <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+            <MetaLabel>
               {m.account_oauth_purpose_mail()}
-            </p>
+            </MetaLabel>
             <Button
               variant="outline"
               size="sm"
@@ -548,9 +549,9 @@
       </Dialog.Header>
 
       <div class="flex flex-col gap-2 py-2">
-        <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+        <MetaLabel>
           {m.account_oauth_purposes_label()}
-        </p>
+        </MetaLabel>
         {@render purposeBadges(cp.purposes)}
       </div>
 

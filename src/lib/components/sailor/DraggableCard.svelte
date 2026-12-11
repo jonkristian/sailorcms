@@ -269,7 +269,7 @@
         <button
           type="button"
           onclick={handleStatusClick}
-          class="hover:bg-muted mr-1 rounded-md px-2 py-1 text-[13px]"
+          class="hover:bg-muted text-hint mr-1 rounded-md px-2 py-1"
           title={m.draggable_status_toggle()}
         >
           <StatusDot {status} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyState from '../EmptyState.svelte';
   import Card from '../Card.svelte';
   import { m } from '$sailor/i18n';
   import { timeAgo } from 'sailorcms/utils/ui/datetime';
@@ -21,7 +22,7 @@
           >
             <p class="text-muted-foreground text-xs font-semibold">{item.typeLabel}</p>
             <p class="truncate font-semibold">{item.title}</p>
-            <p class="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm">
+            <p class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-2">
               {#if item.status}<StatusDot status={item.status} />{/if}
               <span>{timeAgo(item.updatedAt, getUserLocale())}</span>
             </p>
@@ -30,6 +31,6 @@
       {/each}
     </div>
   {:else}
-    <p class="text-muted-foreground text-sm">{m.dashboard_resume_empty()}</p>
+    <EmptyState inline text={m.dashboard_resume_empty()} />
   {/if}
 </DashboardSection>

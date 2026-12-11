@@ -69,7 +69,7 @@
       {/each}
     </ul>
     {#if finished && needAlt && altHref}
-      <p class="text-muted-foreground text-sm">
+      <p class="text-muted-foreground text-hint">
         {m.upload_needs_alt({ count: needAlt })}
         <a href={altHref} class="text-primary font-semibold" onclick={() => tracker.close()}>
           {m.upload_describe()}

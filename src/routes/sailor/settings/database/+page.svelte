@@ -227,7 +227,7 @@
           {:else if column.key === 'type'}
             <Badge variant="secondary" class={tone[item.kind]}>{item.type}</Badge>
           {:else if column.key === 'description'}
-            <span class="text-muted-foreground block truncate text-sm" title={item.description}>
+            <span class="text-muted-foreground text-hint block truncate" title={item.description}>
               {item.description}
             </span>
           {/if}

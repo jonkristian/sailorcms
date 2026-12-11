@@ -73,7 +73,7 @@
         ]}
       />
       {#if !dense}
-        <span class="truncate text-[13px] font-medium" title={file.name}>{file.name}</span>
+        <span class="text-hint truncate font-medium" title={file.name}>{file.name}</span>
       {/if}
     </li>
   {/each}
