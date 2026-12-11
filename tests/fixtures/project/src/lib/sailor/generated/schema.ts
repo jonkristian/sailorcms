@@ -291,6 +291,46 @@ export const apiTokens = sqliteTable(
   ]
 );
 
+export const redirects = sqliteTable(
+  'redirects',
+  {
+    id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+    from_path: text('from_path').notNull(),
+    to_path: text('to_path').notNull(),
+    status_code: integer('status_code').notNull().default(301),
+    is_active: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    source: text('source').notNull().default("manual"),
+    hit_count: integer('hit_count').notNull().default(0),
+    last_hit_at: integer('last_hit_at', { mode: 'timestamp' }),
+    created_by: text('created_by'),
+    created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+    updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
+  },
+  (table) => [
+    uniqueIndex('redirects_from_path_idx').on(table.from_path),
+    index('redirects_to_path_idx').on(table.to_path)
+  ]
+);
+
+export const brokenLinks = sqliteTable(
+  'broken_links',
+  {
+    id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+    path: text('path').notNull(),
+    hit_count: integer('hit_count').notNull().default(1),
+    referrer: text('referrer'),
+    ignored: integer('ignored', { mode: 'boolean' }).notNull().default(false),
+    suggestion: text('suggestion'),
+    suggested_at: integer('suggested_at', { mode: 'timestamp' }),
+    first_seen_at: integer('first_seen_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
+    last_seen_at: integer('last_seen_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
+  },
+  (table) => [
+    uniqueIndex('broken_links_path_idx').on(table.path),
+    index('broken_links_hits_idx').on(table.hit_count)
+  ]
+);
+
 export const blockGroups = sqliteTable(
   'block_groups',
   {

@@ -353,6 +353,52 @@ export class CoreGenerator {
     uniqueIndex('api_tokens_hash_idx').on(table.token_hash),
     index('api_tokens_user_idx').on(table.user_id)
   ]
+);`,
+
+      // Redirects: an old site path sent on to a new path or URL. Looked up
+      // only when the site answers 404, so live content always wins. `source`
+      // is 'manual', 'auto' (a published item's URL changed) or 'import'.
+      `export const redirects = ${this.adapter.getTableFunction()}(
+  'redirects',
+  {
+    id: ${this.adapter.getPrimaryKeyDefinition()},
+    from_path: ${this.adapter.getTextFieldDefinition('from_path', { notNull: true })},
+    to_path: ${this.adapter.getTextFieldDefinition('to_path', { notNull: true })},
+    status_code: ${this.adapter.getIntegerFieldDefinition('status_code', { notNull: true, default: 301 })},
+    is_active: ${this.adapter.getIntegerFieldDefinition('is_active', { mode: 'boolean', notNull: true, default: true })},
+    source: ${this.adapter.getTextFieldDefinition('source', { notNull: true, default: 'manual' })},
+    hit_count: ${this.adapter.getIntegerFieldDefinition('hit_count', { notNull: true, default: 0 })},
+    last_hit_at: ${this.adapter.getNullableTimestampDefinition('last_hit_at')},
+    created_by: ${this.adapter.getTextFieldDefinition('created_by')},
+    created_at: ${this.adapter.getTimestampDefinition('created_at')},
+    updated_at: ${this.adapter.getTimestampDefinition('updated_at')}
+  },
+  (table) => [
+    uniqueIndex('redirects_from_path_idx').on(table.from_path),
+    index('redirects_to_path_idx').on(table.to_path)
+  ]
+);`,
+
+      // Broken links: site paths that answered 404 with no redirect, counted,
+      // so editors can see what visitors miss and redirect it. `suggestion`
+      // is a JSON guess at where the path should go.
+      `export const brokenLinks = ${this.adapter.getTableFunction()}(
+  'broken_links',
+  {
+    id: ${this.adapter.getPrimaryKeyDefinition()},
+    path: ${this.adapter.getTextFieldDefinition('path', { notNull: true })},
+    hit_count: ${this.adapter.getIntegerFieldDefinition('hit_count', { notNull: true, default: 1 })},
+    referrer: ${this.adapter.getTextFieldDefinition('referrer')},
+    ignored: ${this.adapter.getIntegerFieldDefinition('ignored', { mode: 'boolean', notNull: true, default: false })},
+    suggestion: ${this.adapter.getTextFieldDefinition('suggestion')},
+    suggested_at: ${this.adapter.getNullableTimestampDefinition('suggested_at')},
+    first_seen_at: ${this.adapter.getTimestampDefinition('first_seen_at')},
+    last_seen_at: ${this.adapter.getTimestampDefinition('last_seen_at')}
+  },
+  (table) => [
+    uniqueIndex('broken_links_path_idx').on(table.path),
+    index('broken_links_hits_idx').on(table.hit_count)
+  ]
 );`
     ];
 

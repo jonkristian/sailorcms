@@ -102,6 +102,13 @@ export interface SaveDeps {
    * revisions, hooks. Must not throw; a failure here never undoes a save.
    */
   afterSave?: (saved: SavedEntity) => Promise<void>;
+  /**
+   * Runs before the transaction with what is about to be saved, for steps
+   * that compare before and after (such as redirects for moved URLs). It may
+   * return a step to run with the saved entities once the save commits. Must
+   * not throw.
+   */
+  beforeSave?: (inputs: SaveInput[]) => Promise<((saved: SavedEntity[]) => Promise<void>) | void>;
 }
 
 const GROUP = { collection: 'collections', global: 'globals', block: 'blocks' } as const;
@@ -1014,6 +1021,7 @@ export function createSaveModule(deps: SaveDeps) {
 
   /** Save several entities in one transaction: all of them, or none. */
   async function saveMany(inputs: SaveInput[]): Promise<SaveManyResult> {
+    const afterCommit = await deps.beforeSave?.(inputs);
     let saved: SavedEntity[];
     try {
       saved = await db.transaction(async (tx: Loose) => {
@@ -1025,6 +1033,7 @@ export function createSaveModule(deps: SaveDeps) {
       return { success: false, ...describeFailure(error) };
     }
     await runAfterSave(saved);
+    await afterCommit?.(saved);
     return {
       success: true,
       items: saved.map(({ itemId, entityId }) => ({ itemId, entityId }))

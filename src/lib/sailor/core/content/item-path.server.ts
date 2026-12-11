@@ -95,6 +95,12 @@ export async function itemPath(
   return (await itemPathChain(collectionSlug, itemId, locale))?.path ?? null;
 }
 
+export interface ListedPath {
+  path: string;
+  /** Whether the item is public at this path: published in this language, not shown through a fallback. */
+  published: boolean;
+}
+
 /**
  * The paths of every live item in a collection, by id, in `locale`: one
  * query for the whole tree, for the sitemap and for finding which URLs a
@@ -103,16 +109,25 @@ export async function itemPath(
 export async function collectionPaths(
   collectionSlug: string,
   locale?: string | null
-): Promise<Map<string, string>> {
+): Promise<Map<string, ListedPath>> {
   const source = listSource('collection', collectionSlug, { locale, missing: 'fallback' });
-  const paths = new Map<string, string>();
+  const paths = new Map<string, ListedPath>();
   if (!source) return paths;
   const parentColumn = source.column('parent_id');
-  const rows: { id: string; slug: string | null; parentId?: string | null }[] = await source
+  const statusColumn = source.column('status');
+  const rows: {
+    id: string;
+    slug: string | null;
+    parentId?: string | null;
+    status?: string | null;
+    isFallback: number | boolean;
+  }[] = await source
     .from({
       id: source.main.id,
       slug: source.column('slug'),
-      ...(parentColumn ? { parentId: parentColumn } : {})
+      isFallback: source.isFallback,
+      ...(parentColumn ? { parentId: parentColumn } : {}),
+      ...(statusColumn ? { status: statusColumn } : {})
     })
     .where(and(...source.where));
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -131,7 +146,10 @@ export async function collectionPaths(
 
   const home = await homeItemId(collectionSlug);
   for (const row of rows) {
-    paths.set(row.id, row.id === home ? '/' : joinPath(collectionSlug, slugsOf(row.id)));
+    paths.set(row.id, {
+      path: row.id === home ? '/' : joinPath(collectionSlug, slugsOf(row.id)),
+      published: !Number(row.isFallback) && (statusColumn ? row.status === 'published' : true)
+    });
   }
   return paths;
 }

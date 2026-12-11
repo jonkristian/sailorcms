@@ -299,7 +299,7 @@ async function readCollectionForSitemap(
       )
     );
     items.forEach((item, i) => {
-      item.pathIn = (locale) => paths.get(locale)?.get(listed[i].id);
+      item.pathIn = (locale) => paths.get(locale)?.get(listed[i].id)?.path;
     });
   }
 

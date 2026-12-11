@@ -1,5 +1,6 @@
 // The app's save module: the generated schema and definitions, with search,
-// revisions and template hooks as the after-save steps.
+// revisions and template hooks as the after-save steps, and redirects for
+// URLs a save moves.
 
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.server';
@@ -18,6 +19,7 @@ import { createSaveModule, type SaveUser, type SavedEntity } from './save';
 import { definitionOf } from './definitions';
 import { loadStoredItem } from './stored-item.server';
 import { localesTable, mainTable } from './storage';
+import { watchMovedPaths } from '../redirects/moved-paths.server';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const tables = schema as Record<string, any>;
@@ -126,5 +128,6 @@ export const { saveEntity, saveMany } = createSaveModule({
   definitions: fieldConfigurations as never,
   relations: forwardRelations as never,
   defaultLocale: () => getContentSettings().defaultLocale,
-  afterSave
+  afterSave,
+  beforeSave: watchMovedPaths
 });

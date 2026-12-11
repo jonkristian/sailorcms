@@ -20,6 +20,12 @@ import {
 } from '$sailor/i18n/paraglide/runtime';
 import { resolvePreferences } from 'sailorcms/core/utils/user-preferences';
 import { ensureGeneratedFreshness } from 'sailorcms/core/utils/generator-freshness';
+import {
+  countRedirectHit,
+  findRedirect,
+  recordBrokenLink
+} from 'sailorcms/core/redirects/redirects.server';
+import { redirectLocation } from 'sailorcms/core/redirects/paths';
 
 // Per-request locale via the official Paraglide pattern: we own a single
 // AsyncLocalStorage, override `getLocale()` once at module load to read from
@@ -307,6 +313,19 @@ async function handleSailorRequest(
     }
   }
 
+  // A client-side navigation renders its 404 in the browser, so a redirect
+  // has to be found before the page loads. Full page loads look it up only
+  // when the site answers 404, below, so live content always wins.
+  const isPageRead =
+    !isAdminRoute && (event.request.method === 'GET' || event.request.method === 'HEAD');
+  if (isPageRead && event.isDataRequest) {
+    const found = await findRedirect(event.url.pathname);
+    if (found) {
+      countRedirectHit(found.id);
+      redirect(found.status, redirectLocation(found.to, event.url.search));
+    }
+  }
+
   const langForHtml = isAdminRoute ? locale : publicLangForHtml;
   const response = await localeStore.run(locale, () =>
     resolve(
@@ -325,6 +344,18 @@ async function handleSailorRequest(
 
   if (isAdminRoute) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  }
+
+  if (isPageRead && !event.isDataRequest && response.status === 404) {
+    const found = await findRedirect(event.url.pathname);
+    if (found) {
+      countRedirectHit(found.id);
+      return new Response(null, {
+        status: found.status,
+        headers: { location: redirectLocation(found.to, event.url.search) }
+      });
+    }
+    recordBrokenLink(event.url.pathname, event.request.headers.get('referer'));
   }
 
   return response;

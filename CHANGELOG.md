@@ -6,7 +6,7 @@ All notable changes to SailorCMS are documented here.
 
 ### Upgrading
 
-- Run `npx sailor core:update`, then `npx sailor db:update`. It adds the `api_tokens` table and `revisions.token_id`, and drops the unused `roles` table.
+- Run `npx sailor core:update`, then `npx sailor db:update`. It adds the `api_tokens`, `redirects` and `broken_links` tables and `revisions.token_id`, and drops the unused `roles` table.
 - Roles come from `roles` in `templates/settings.ts` over Sailor's defaults, nowhere else. Editors now get `settings:read`, as the docs said.
 - Collections keep revisions by default, 50 per item; `options.revisions: false` turns them off.
 - The settings table only holds values changed in the admin, and env values win over them. Rows copied from the template or env are removed on startup.
@@ -20,6 +20,8 @@ All notable changes to SailorCMS are documented here.
 - MCP server at `/sailor/api/mcp`, off by default: Claude and other assistants read and edit content, revisions and files as the user. See Connecting Claude in the docs.
 - Access tokens under Account, with scopes and expiry. Without the publish scope, an assistant only makes drafts.
 - Revision history shows changes made through a token as "via" its name.
+- Redirects: a site path that answers 404 is sent on by an active redirect, or logged as a broken link with its hit count.
+- Changing a published item's slug or parent redirects its old URL, and those of the pages under it, to the new ones.
 
 ### Changed
 
