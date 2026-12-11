@@ -14,6 +14,13 @@ export function definitionOf(kind: DefinitionKind, slug: string): FieldConfig | 
   return (fieldConfigurations as Record<string, Record<string, FieldConfig>>)[GROUP[kind]]?.[slug];
 }
 
+/** The slugs of every template of a kind. */
+export function definitionSlugs(kind: DefinitionKind): string[] {
+  return Object.keys(
+    (fieldConfigurations as Record<string, Record<string, FieldConfig>>)[GROUP[kind]] ?? {}
+  );
+}
+
 /** A template's effective fields, or `{}` when the slug is unknown. */
 export function fieldsOf(kind: DefinitionKind, slug: string): Record<string, FieldConfig> {
   return definitionOf(kind, slug)?.fields ?? {};

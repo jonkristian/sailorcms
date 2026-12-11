@@ -48,7 +48,7 @@ export const globalDefinitions = {
     name: { singular: 'Topic', plural: 'Topics' },
     slug: 'topics',
     dataType: 'repeatable',
-    options: { sortable: true, nestable: true },
+    options: { sortable: true, nestable: true, basePath: '/topics/', seo: true },
     fields: {
       title: { label: 'Name' },
       description: { type: 'text', label: 'Description' },

@@ -1,9 +1,16 @@
 // Guessing where a broken path should go: the live page with the same last
 // segment, else the one sharing a model code ("pl-501", "is-2000f"), else the
-// one whose slug reads most alike. Similarity is trigram overlap (as Postgres'
-// pg_trgm counts it), nudged by the numbers in a slug, since "deck-40" and
-// "deck-50" differ by little text but mean different things. Pure, so it can
-// be tested.
+// one whose slug starts the old one ("om-oss" for "om-oss-og-vare-..."), else
+// the one whose slug reads most alike, else where the nearest parent went:
+// still live, redirected or itself given a suggestion.
+// Slugs are compared word by word, each word matched to its likeliest
+// counterpart, so "tapemaskiner" finds "kartonglukker-og-tapemaskin" though
+// the other words differ, and whole, with the hyphens dropped, since a word
+// is often joined in one slug and hyphenated in another ("brukt-utstyr",
+// "bruktutstyr"); the better of the two counts. Words compare by trigram overlap (as Postgres'
+// pg_trgm counts it), with trigrams many slugs share ("maskiner" in half a
+// catalogue) counting less. Scores are nudged by the numbers in a slug, since "deck-40" and "deck-50" differ by
+// little text but mean different things. Pure, so it can be tested.
 
 export type Confidence = 'exact' | 'strong' | 'fuzzy';
 
@@ -43,12 +50,22 @@ export function trigrams(text: string): Set<string> {
   return grams;
 }
 
-export function similarity(a: Set<string>, b: Set<string>): number {
+/** Trigram overlap, each trigram counting `weight(gram)`. */
+export function similarity(
+  a: Set<string>,
+  b: Set<string>,
+  weight: (gram: string) => number = () => 1
+): number {
   if (a.size === 0 || b.size === 0) return 0;
   if (Math.min(a.size, b.size) / Math.max(a.size, b.size) < SIZE_RATIO) return 0;
   let shared = 0;
-  for (const gram of a) if (b.has(gram)) shared++;
-  return shared / (a.size + b.size - shared);
+  let total = 0;
+  for (const gram of a) {
+    total += weight(gram);
+    if (b.has(gram)) shared += weight(gram);
+  }
+  for (const gram of b) if (!a.has(gram)) total += weight(gram);
+  return total ? shared / total : 0;
 }
 
 /** The words of a slug that hold a digit, whole: "2000f" and "2000c" differ. */
@@ -79,27 +96,107 @@ export function numberAffinity(input: Set<string>, candidate: Set<string>): numb
   return 0.9;
 }
 
+interface Word {
+  length: number;
+  grams: Set<string>;
+}
+
+function wordsOf(segment: string): Word[] {
+  return segment
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((word) => ({ length: word.length, grams: trigrams(word) }));
+}
+
+/** How much of `from`, by length, has a likely counterpart in `to`. */
+function coverage(from: Word[], to: Word[], weight: (gram: string) => number): number {
+  let covered = 0;
+  let total = 0;
+  for (const word of from) {
+    total += word.length;
+    covered +=
+      word.length * Math.max(0, ...to.map((other) => similarity(word.grams, other.grams, weight)));
+  }
+  return total ? covered / total : 0;
+}
+
+/** How alike two slugs read, word by word, both ways. */
+function wordSimilarity(a: Word[], b: Word[], weight: (gram: string) => number): number {
+  return (coverage(a, b, weight) + coverage(b, a, weight)) / 2;
+}
+
+/** A slug's trigrams with its words run together. */
+function joinedGrams(segment: string): Set<string> {
+  return trigrams(segment.replace(/[^\p{L}\p{N}]+/gu, ''));
+}
+
 interface Prepared extends Candidate {
   segment: string;
+  words: Word[];
+  joined: Set<string>;
   grams: Set<string>;
   nums: Set<string>;
   codes: Set<string>;
 }
 
-/** Candidates made ready for many lookups. */
-export function prepareCandidates(candidates: Candidate[]): Prepared[] {
-  return candidates
+/** Where a path went that isn't live: its redirect, or its own suggestion. */
+export type Moved = Map<string, { to: string; title: string | null }>;
+
+export interface Candidates {
+  items: Prepared[];
+  /** Live paths, for finding a parent still there. */
+  paths: Map<string, Prepared>;
+  /** Paths that went elsewhere, for a parent that did. Add to it as suggestions are made. */
+  moved: Moved;
+  /** How much a trigram says: less the more slugs share it. */
+  weight: (gram: string) => number;
+}
+
+/** Candidates made ready for many lookups, with where gone paths went. */
+export function prepareCandidates(candidates: Candidate[], moved: Moved = new Map()): Candidates {
+  const items = candidates
     .filter((candidate) => lastSegment(candidate.path))
     .map((candidate) => {
       const segment = lastSegment(candidate.path).toLowerCase();
       return {
         ...candidate,
         segment,
+        words: wordsOf(segment),
+        joined: joinedGrams(segment),
         grams: trigrams(segment),
         nums: numbers(segment),
         codes: modelCodes(segment)
       };
     });
+  const shared = new Map<string, number>();
+  for (const item of items) {
+    for (const gram of item.grams) shared.set(gram, (shared.get(gram) ?? 0) + 1);
+  }
+  return {
+    items,
+    paths: new Map(items.map((item) => [item.path, item])),
+    moved,
+    weight: (gram) => Math.log(1 + items.length / (1 + (shared.get(gram) ?? 0)))
+  };
+}
+
+/**
+ * Where the parent nearest `path` is now: live, or where it went. At least
+ * two segments deep: one segment is a whole section.
+ */
+function nearestParent(
+  path: string,
+  candidates: Candidates
+): { to: string; title: string | null } | null {
+  const parts = path.split('/').filter(Boolean);
+  for (let depth = parts.length - 1; depth >= 2; depth--) {
+    const parent = `/${parts.slice(0, depth).join('/')}`;
+    const found = candidates.paths.get(parent);
+    if (found) return { to: found.path, title: found.title };
+    const went = candidates.moved.get(parent);
+    if (went) return went;
+  }
+  return null;
 }
 
 /** Of the paths sharing the most leading segments with `path`, the first. */
@@ -115,10 +212,11 @@ function closest(path: string, matches: Prepared[]): Prepared {
 }
 
 /** Where `path` most likely belongs, or null when nothing is close. */
-export function suggest(path: string, candidates: Prepared[]): Suggestion | null {
+export function suggest(path: string, candidates: Candidates): Suggestion | null {
   const segment = lastSegment(path).toLowerCase();
   if (!segment) return null;
-  const others = candidates.filter((c) => c.path !== path);
+  const { weight } = candidates;
+  const others = candidates.items.filter((c) => c.path !== path);
 
   const exact = others.filter((c) => c.segment === segment);
   if (exact.length) {
@@ -126,8 +224,14 @@ export function suggest(path: string, candidates: Prepared[]): Suggestion | null
     return { to: best.path, title: best.title, confidence: 'exact' };
   }
 
-  const grams = trigrams(segment);
+  const words = wordsOf(segment);
+  const joined = joinedGrams(segment);
   const codes = modelCodes(segment);
+  const alike = (candidate: Prepared) =>
+    Math.max(
+      wordSimilarity(words, candidate.words, weight),
+      similarity(joined, candidate.joined, weight)
+    );
 
   // A page naming the same model is the one, however the words around it
   // changed; one naming another model never is.
@@ -137,13 +241,16 @@ export function suggest(path: string, candidates: Prepared[]): Suggestion | null
         candidate,
         shared: [...codes].filter((code) => candidate.codes.has(code)).length,
         prefix: segment.startsWith(`${candidate.segment}-`),
-        score: similarity(grams, candidate.grams)
+        extra: [...candidate.codes].some((code) => !codes.has(code)),
+        score: alike(candidate)
       }))
       .filter((match) => match.shared > 0)
       .sort((a, b) => b.shared - a.shared || +b.prefix - +a.prefix || b.score - a.score);
     if (sharing.length) {
       const [best, next] = sharing;
-      const sure = best.prefix || !next || next.shared < best.shared;
+      // Sure when its slug starts the old one, or it alone names the model
+      // and no other: "r1000-r1500" for "r1000-foils" may be another product
+      const sure = best.prefix || (!best.extra && (!next || next.shared < best.shared));
       return {
         to: best.candidate.path,
         title: best.candidate.title,
@@ -152,17 +259,27 @@ export function suggest(path: string, candidates: Prepared[]): Suggestion | null
     }
   }
 
+  // A live page whose whole slug starts the old one, the longest; short
+  // slugs ("om", "no") start too much to mean anything
+  const starting = others
+    .filter((c) => c.segment.length >= 6 && segment.startsWith(`${c.segment}-`))
+    .sort((a, b) => b.segment.length - a.segment.length)[0];
+  if (starting) return { to: starting.path, title: starting.title, confidence: 'strong' };
+
   const nums = numbers(segment);
   let best: { candidate: Prepared; score: number } | null = null;
   for (const candidate of others) {
     if (codes.size && candidate.codes.size) continue;
-    const base = similarity(grams, candidate.grams);
+    const base = alike(candidate);
     if (base < FUZZY) continue;
     const score = base * numberAffinity(nums, candidate.nums);
     if (score < FUZZY) continue;
     if (!best || score > best.score) best = { candidate, score };
   }
-  if (!best) return null;
+  if (!best) {
+    const parent = nearestParent(path, candidates);
+    return parent ? { ...parent, confidence: 'fuzzy' } : null;
+  }
   return {
     to: best.candidate.path,
     title: best.candidate.title,

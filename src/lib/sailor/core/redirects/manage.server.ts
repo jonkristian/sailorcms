@@ -5,10 +5,9 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, or, type SQL } from 'drizzle-orm';
 import { db } from '../db/index.server';
 import * as schema from '$sailor/generated/schema';
-import { collectionDefinitions } from '$sailor/templates/collections';
-import { collectionPaths } from '../content/item-path.server';
-import { definitionOf } from '../content/definitions';
-import { buildLocalePath, getContentSettings } from '../settings/i18n';
+import { itemPaths } from '../content/item-path.server';
+import { buildLocalePath } from '../settings/i18n';
+import { allScopes } from './moved-paths.server';
 import { invalidateRedirects, type RedirectSource } from './redirects.server';
 import { isExternal, normalizePath } from './paths';
 import {
@@ -16,6 +15,7 @@ import {
   suggest,
   type Candidate,
   type Confidence,
+  type Moved,
   type Suggestion
 } from './suggest';
 
@@ -259,36 +259,61 @@ export async function clearSuggestions(): Promise<void> {
     .where(isNotNull(brokenLinks.suggested_at));
 }
 
-/** Every published collection item's URL, in every language, as places a broken path may belong. */
+/** Every published item's URL, in every language, as places a broken path may belong. */
 async function liveCandidates(): Promise<Candidate[]> {
-  const { locales = [] } = getContentSettings();
   const candidates: Candidate[] = [];
-  for (const slug of Object.keys(collectionDefinitions)) {
-    const localized = definitionOf('collection', slug)?.localized === true;
-    for (const locale of localized && locales.length ? locales : [null]) {
-      for (const listed of (await collectionPaths(slug, locale)).values()) {
-        if (!listed.published) continue;
-        candidates.push({
-          path: locale ? buildLocalePath(listed.path, locale) : listed.path,
-          title: listed.title
-        });
-      }
+  for (const { kind, slug, locale } of allScopes()) {
+    for (const listed of (await itemPaths(kind, slug, locale)).values()) {
+      if (!listed.published) continue;
+      candidates.push({
+        path: locale ? buildLocalePath(listed.path, locale) : listed.path,
+        title: listed.title
+      });
     }
   }
   return candidates;
 }
 
-/** Work out a suggestion for each broken link that has none yet. */
+/** Where gone paths went: broken links' suggestions, then active redirects. */
+async function movedPaths(live: Candidate[]): Promise<Moved> {
+  const titles = new Map(live.map((candidate) => [candidate.path, candidate.title]));
+  const moved: Moved = new Map();
+  const suggested: { path: string; suggestion: string | null }[] = await db
+    .select({ path: brokenLinks.path, suggestion: brokenLinks.suggestion })
+    .from(brokenLinks)
+    .where(isNotNull(brokenLinks.suggestion));
+  for (const row of suggested) {
+    const suggestion = parseSuggestion(row.suggestion);
+    if (suggestion) moved.set(row.path, { to: suggestion.to, title: suggestion.title });
+  }
+  const active: { from: string; to: string }[] = await db
+    .select({ from: redirects.from_path, to: redirects.to_path })
+    .from(redirects)
+    .where(eq(redirects.is_active, true));
+  for (const row of active) {
+    if (!isExternal(row.to)) moved.set(row.from, { to: row.to, title: titles.get(row.to) ?? null });
+  }
+  return moved;
+}
+
+/**
+ * Work out a suggestion for each broken link that has none yet. Parents go
+ * first, so a child whose parent got a suggestion can follow it.
+ */
 async function fillSuggestions(): Promise<void> {
   const pending: { id: string; path: string }[] = await db
     .select({ id: brokenLinks.id, path: brokenLinks.path })
     .from(brokenLinks)
     .where(isNull(brokenLinks.suggested_at));
   if (pending.length === 0) return;
-  const candidates = prepareCandidates(await liveCandidates());
+  const live = await liveCandidates();
+  const candidates = prepareCandidates(live, await movedPaths(live));
+  const depth = (path: string) => path.split('/').length;
+  pending.sort((a, b) => depth(a.path) - depth(b.path));
   const now = new Date();
   for (const link of pending) {
     const suggestion = suggest(link.path, candidates);
+    if (suggestion) candidates.moved.set(link.path, suggestion);
     await db
       .update(brokenLinks)
       .set({ suggestion: suggestion ? JSON.stringify(suggestion) : null, suggested_at: now })

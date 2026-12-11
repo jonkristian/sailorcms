@@ -773,7 +773,7 @@ export class WordPressImportService {
     for (const { link, itemId } of oldLinks) {
       try {
         const from = normalizePath(link);
-        const path = await itemPath(collectionSlug, itemId);
+        const path = await itemPath('collection', collectionSlug, itemId);
         if (!from || from === '/' || !path) continue;
         const to = localized && defaultLocale ? buildLocalePath(path, defaultLocale) : path;
         if (from === normalizePath(to)) continue;

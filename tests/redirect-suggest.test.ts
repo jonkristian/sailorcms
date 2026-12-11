@@ -79,6 +79,66 @@ describe('model codes', () => {
   });
 });
 
+describe('a catalogue', () => {
+  const catalogue = prepareCandidates([
+    { path: '/produkter', title: 'Produkter' },
+    { path: '/produkter/etikettmaskiner', title: 'Etikettmaskiner' },
+    { path: '/produkter/etikettmaskiner/rundtometikettering', title: 'Rundtometikettering' },
+    { path: '/produkter/fyllemaskiner', title: 'Fyllemaskiner' },
+    { path: '/produkter/korkemaskiner', title: 'Korkemaskiner' },
+    { path: '/produkter/vaskemaskiner', title: 'Vaskemaskiner' },
+    { path: '/produkt/kartonglukker-og-tapemaskin', title: 'Kartonglukker og tapemaskin' },
+    { path: '/produkt/r1000-r1500', title: 'R1000 / R1500' },
+    { path: '/bruktutstyr', title: 'Brukt utstyr' },
+    { path: '/om-oss', title: 'Om oss' }
+  ]);
+
+  it('weighs words many slugs share less than the rest', () => {
+    expect(suggest('/produkter/kartong-og-handtering/tapemaskiner', catalogue)?.to).toBe(
+      '/produkt/kartonglukker-og-tapemaskin'
+    );
+  });
+
+  it("isn't sure of a page that names another model too", () => {
+    const found = suggest('/r1000-foils', catalogue);
+    expect(found?.to).toBe('/produkt/r1000-r1500');
+    expect(found?.confidence).toBe('fuzzy');
+  });
+
+  it('matches a word joined in one slug and hyphenated in the other', () => {
+    expect(suggest('/brukt-utstyr', catalogue)?.to).toBe('/bruktutstyr');
+  });
+
+  it('sends an old slug to the page whose whole slug starts it', () => {
+    expect(suggest('/om-oss-og-vare-etikettmaskiner-etikettskrivere', catalogue)).toMatchObject({
+      to: '/om-oss',
+      confidence: 'strong'
+    });
+  });
+
+  it('follows a parent that was redirected or given a suggestion', () => {
+    const withMoved = prepareCandidates(
+      [{ path: '/produkter/printere/blekkstraleskrivere-inkjet', title: 'Blekkstråleskrivere' }],
+      new Map([
+        [
+          '/produkter/etikettskrivere/blekkstraleskrivere',
+          { to: '/produkter/printere/blekkstraleskrivere-inkjet', title: 'Blekkstråleskrivere' }
+        ]
+      ])
+    );
+    expect(
+      suggest('/produkter/etikettskrivere/blekkstraleskrivere/micron-mchp1', withMoved)
+    ).toMatchObject({ to: '/produkter/printere/blekkstraleskrivere-inkjet', confidence: 'fuzzy' });
+  });
+
+  it('falls back to the nearest parent still live, but not a bare section', () => {
+    expect(
+      suggest('/produkter/etikettmaskiner/rundtometikettering/pro-515-qq', catalogue)
+    ).toMatchObject({ to: '/produkter/etikettmaskiner/rundtometikettering', confidence: 'fuzzy' });
+    expect(suggest('/produkter/zzqqxx', catalogue)).toBeNull();
+  });
+});
+
 describe('numberAffinity', () => {
   it('rewards matching numbers and penalises different ones', () => {
     expect(numberAffinity(new Set(['40']), new Set(['40']))).toBeGreaterThan(1);

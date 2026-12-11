@@ -482,9 +482,24 @@ export const global_topics = sqliteTable('global_topics', {
   sort: integer('sort').notNull().default(0),
   parent_id: text('parent_id'),
   last_modified_by: text('last_modified_by'),
+  meta_title: text('meta_title'),
+  meta_description: text('meta_description'),
+  og_title: text('og_title'),
+  og_description: text('og_description'),
+  canonical_url: text('canonical_url'),
+  noindex: integer('noindex', { mode: 'boolean' }).default(false),
   description: text('description')
 });
 export const global_topics_image = sqliteTable('global_topics_image', {
+  id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
+  parent_id: text('parent_id'),
+  parent_type: text('parent_type').notNull(),
+  file_id: text('file_id').notNull(),
+  sort: integer('sort').notNull().default(0),
+  alt_override: text('alt_override'),
+  created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
+});
+export const global_topics_og_image = sqliteTable('global_topics_og_image', {
   id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
   parent_id: text('parent_id'),
   parent_type: text('parent_type').notNull(),
@@ -892,6 +907,16 @@ export const global_topics_imageRelations = relations(global_topics_image, ({ on
   }),
   file: one(files, {
     fields: [global_topics_image.file_id],
+    references: [files.id]
+  })
+}));
+export const global_topics_og_imageRelations = relations(global_topics_og_image, ({ one }) => ({
+  parent: one(global_topics, {
+    fields: [global_topics_og_image.parent_id],
+    references: [global_topics.id]
+  }),
+  file: one(files, {
+    fields: [global_topics_og_image.file_id],
     references: [files.id]
   })
 }));

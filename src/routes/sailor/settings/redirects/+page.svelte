@@ -60,13 +60,17 @@
   }
 
   const tabs = $derived([
-    { value: 'redirects', label: m.redirects_tab_redirects(), href: '/sailor/settings/redirects' },
+    {
+      value: 'redirects',
+      label: m.redirects_tab_redirects(),
+      href: hrefWith({ tab: null, show: null, suggestion: null })
+    },
     {
       value: 'broken',
       label: data.openCount
         ? m.redirects_tab_broken_count({ count: data.openCount })
         : m.redirects_tab_broken(),
-      href: '/sailor/settings/redirects?tab=broken'
+      href: hrefWith({ tab: 'broken' })
     }
   ]);
 
@@ -255,39 +259,41 @@
       class="w-full sm:w-auto sm:max-w-72 sm:min-w-40 sm:flex-1"
     />
     {#if broken}
-      <div class="w-full sm:w-auto">
-        <SegmentedControl
-          label={m.redirects_show_label()}
-          options={shows}
-          value={data.ignored ? 'ignored' : 'open'}
-        />
-      </div>
-      <Select.Root
-        type="single"
-        value={data.suggestion ?? 'all'}
-        onValueChange={(value) => goto(hrefWith({ suggestion: value === 'all' ? null : value }))}
-      >
-        <Select.Trigger class="w-full sm:w-44">
-          {suggestionLabel(data.suggestion ?? 'all')}
-        </Select.Trigger>
-        <Select.Content>
-          {#each suggestionFilters as value (value)}
-            <Select.Item {value}>{suggestionLabel(value)}</Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-      {#if data.canEdit}
-        <Button
-          variant="outline"
-          size="icon-lg"
-          onclick={refresh}
-          disabled={refreshing}
-          title={m.redirects_refresh_suggestions()}
-          aria-label={m.redirects_refresh_suggestions()}
+      <div class="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
+        <div class="w-full sm:w-auto">
+          <SegmentedControl
+            label={m.redirects_show_label()}
+            options={shows}
+            value={data.ignored ? 'ignored' : 'open'}
+          />
+        </div>
+        <Select.Root
+          type="single"
+          value={data.suggestion ?? 'all'}
+          onValueChange={(value) => goto(hrefWith({ suggestion: value === 'all' ? null : value }))}
         >
-          <RefreshCw class={refreshing ? 'animate-spin' : ''} />
-        </Button>
-      {/if}
+          <Select.Trigger class="w-full sm:w-44">
+            {suggestionLabel(data.suggestion ?? 'all')}
+          </Select.Trigger>
+          <Select.Content>
+            {#each suggestionFilters as value (value)}
+              <Select.Item {value}>{suggestionLabel(value)}</Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+        {#if data.canEdit}
+          <Button
+            variant="outline"
+            size="icon-lg"
+            onclick={refresh}
+            disabled={refreshing}
+            title={m.redirects_refresh_suggestions()}
+            aria-label={m.redirects_refresh_suggestions()}
+          >
+            <RefreshCw class={refreshing ? 'animate-spin' : ''} />
+          </Button>
+        {/if}
+      </div>
     {/if}
   </div>
 

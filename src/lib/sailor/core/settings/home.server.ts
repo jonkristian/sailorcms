@@ -39,7 +39,10 @@ export async function saveHomeItem(
       (slug): slug is string => !!slug
     )
   );
-  const redirectMoved = await watchPaths([...collections].flatMap(scopesOf), userId);
+  const redirectMoved = await watchPaths(
+    [...collections].flatMap((slug) => scopesOf('collection', slug)),
+    userId
+  );
   await SystemSettingsService.setSetting(
     KEY,
     target ? JSON.stringify(target) : '',

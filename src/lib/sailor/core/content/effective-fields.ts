@@ -16,10 +16,16 @@ interface TemplateLike {
   dataType?: string;
 }
 
+/** Whether a template gets the SEO fields: a collection or repeatable global with `options.seo`. */
+export function hasSeo(kind: EntityKind, template: TemplateLike): boolean {
+  if (template.options?.seo !== true) return false;
+  return kind === 'collection' || (kind === 'global' && template.dataType === 'repeatable');
+}
+
 /**
  * Core fields for an entity, before the template's own fields:
- * - collections: the core fields, plus SEO fields with `options.seo`
- * - repeatable and relational globals: the core fields
+ * - collections and repeatable globals: the core fields, plus SEO fields with `options.seo`
+ * - relational globals: the core fields
  * - flat globals: `last_modified_by` only
  * - blocks: the block core fields (title, sort)
  */
@@ -28,7 +34,7 @@ function coreFieldsFor(kind: EntityKind, template: TemplateLike): FieldMap {
   if (kind === 'global' && template.dataType === 'flat') {
     return { last_modified_by: CORE_FIELDS.last_modified_by };
   }
-  if (kind === 'collection' && template.options?.seo === true) {
+  if (hasSeo(kind, template)) {
     return { ...CORE_FIELDS, ...SEO_FIELDS };
   }
   return CORE_FIELDS;

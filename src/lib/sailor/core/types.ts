@@ -544,5 +544,13 @@ export type GlobalDefinition = {
     defaultSort?: { field: string; direction: 'asc' | 'desc' }; // default sort order
     searchable?: boolean; // Include in frontend search() utility
     revisions?: boolean | { keep: number }; // Revisions per item: off unless set; true keeps 50
+    /**
+     * Repeatable only. Where the items live on the site, e.g. `'/products/'`:
+     * the base path, the parents' slugs, then the item's slug. Gives the items
+     * a `.url`, a preview link, sitemap entries and redirects when they move.
+     * Without it a global's items have no URL.
+     */
+    basePath?: string;
+    seo?: boolean; // Repeatable only. Adds the SEO fields, as for collections
   };
 };

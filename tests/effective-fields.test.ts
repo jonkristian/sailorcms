@@ -22,11 +22,14 @@ describe('effectiveFields', () => {
     expect(fields.slug).toMatchObject({ type: 'string', required: false, label: 'Path' });
   });
 
-  it('adds SEO fields only to collections with options.seo', () => {
+  it('adds SEO fields to collections and repeatable globals with options.seo', () => {
     expect(effectiveFields('collection', { options: { seo: true } })).toHaveProperty('og_image');
     expect(effectiveFields('collection', {})).not.toHaveProperty('meta_title');
     expect(
       effectiveFields('global', { dataType: 'repeatable', options: { seo: true } })
+    ).toHaveProperty('meta_title');
+    expect(
+      effectiveFields('global', { dataType: 'relational', options: { seo: true } })
     ).not.toHaveProperty('meta_title');
   });
 

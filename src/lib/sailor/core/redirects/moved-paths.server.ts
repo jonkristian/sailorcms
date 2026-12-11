@@ -1,12 +1,19 @@
 // Redirects for URLs a change moves. When a published item's slug or parent
-// changes, or another item becomes the home page, items get new URLs: every
+// changes (a collection's, or a global's with a `basePath`), or another item
+// becomes the home page, items get new URLs: every
 // item's path is noted before the change and compared after it, and each old
 // public URL is redirected to the new one. A path that is still live after
 // the change is never redirected, and an item that goes live at a path takes
 // it back from any redirect there.
 
 import type { SaveInput, SavedEntity } from '../content/save';
-import { collectionPaths, type ListedPath } from '../content/item-path.server';
+import {
+  basePathOf,
+  itemPaths,
+  urlOwners,
+  type ListedPath,
+  type PathKind
+} from '../content/item-path.server';
 import { definitionOf } from '../content/definitions';
 import { buildLocalePath, getContentSettings } from '../settings/i18n';
 import { log } from '../utils/logger';
@@ -15,19 +22,25 @@ import { clearRedirectFrom, redirectMovedPath } from './redirects.server';
 /** Fields whose change can move an item's URL or make it public. */
 const URL_FIELDS = ['slug', 'parent_id', 'status'];
 
-/** A collection's items in one language (null when not localized). */
+/** A collection's or global's items in one language (null when not localized). */
 export interface PathScope {
+  kind: PathKind;
   slug: string;
   locale: string | null;
 }
 
-/** Every language a collection's URLs exist in. */
-export function scopesOf(collectionSlug: string): PathScope[] {
+/** Every language the items' URLs exist in. */
+export function scopesOf(kind: PathKind, slug: string): PathScope[] {
   const { locales = [] } = getContentSettings();
-  const localized = definitionOf('collection', collectionSlug)?.localized === true;
+  const localized = definitionOf(kind, slug)?.localized === true;
   return localized && locales.length
-    ? locales.map((locale) => ({ slug: collectionSlug, locale }))
-    : [{ slug: collectionSlug, locale: null }];
+    ? locales.map((locale) => ({ kind, slug, locale }))
+    : [{ kind, slug, locale: null }];
+}
+
+/** Every scope with URLs. */
+export function allScopes(): PathScope[] {
+  return urlOwners().flatMap(({ kind, slug }) => scopesOf(kind, slug));
 }
 
 /**
@@ -39,13 +52,15 @@ export async function watchPaths(
   userId: string | null
 ): Promise<() => Promise<void>> {
   const unique = [
-    ...new Map(scopes.map((scope) => [`${scope.slug}\u0000${scope.locale ?? ''}`, scope])).values()
+    ...new Map(
+      scopes.map((scope) => [`${scope.kind}\u0000${scope.slug}\u0000${scope.locale ?? ''}`, scope])
+    ).values()
   ];
   try {
     const before = await Promise.all(
       unique.map(async (scope) => ({
         ...scope,
-        paths: await collectionPaths(scope.slug, scope.locale)
+        paths: await itemPaths(scope.kind, scope.slug, scope.locale)
       }))
     );
     return () => redirectMoved(before, userId);
@@ -60,9 +75,9 @@ async function redirectMoved(
   userId: string | null
 ) {
   try {
-    for (const { slug, locale, paths: before } of scopes) {
+    for (const { kind, slug, locale, paths: before } of scopes) {
       const url = (path: string) => (locale ? buildLocalePath(path, locale) : path);
-      const after = await collectionPaths(slug, locale);
+      const after = await itemPaths(kind, slug, locale);
       const live = new Set(
         [...after.values()].filter((now) => now.published).map((now) => url(now.path))
       );
@@ -88,11 +103,12 @@ export async function watchMovedPaths(
 ): Promise<((saved: SavedEntity[]) => Promise<void>) | void> {
   const scopes: PathScope[] = [];
   for (const input of inputs) {
-    if (input.kind !== 'collection' || input.hooks === false) continue;
+    const kind = input.kind;
+    if (kind === 'block' || input.hooks === false || !basePathOf(kind, input.slug)) continue;
     if (input.id && !URL_FIELDS.some((field) => field in input.data)) continue;
-    const localized = definitionOf('collection', input.slug)?.localized === true;
+    const localized = definitionOf(kind, input.slug)?.localized === true;
     const locale = localized ? input.locale || getContentSettings().defaultLocale || null : null;
-    scopes.push({ slug: input.slug, locale });
+    scopes.push({ kind, slug: input.slug, locale });
   }
   if (scopes.length === 0) return;
   const after = await watchPaths(scopes, inputs[0]?.user?.id ?? null);

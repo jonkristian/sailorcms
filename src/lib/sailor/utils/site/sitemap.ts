@@ -10,12 +10,12 @@
 
 import { and } from 'drizzle-orm';
 import { hydrate, listSource, translationsOf } from '../../core/content/rows.server';
-import { getCollectionType } from '../../core/utils/db.server';
+import { getCollectionType, getGlobalType } from '../../core/utils/db.server';
 import { assertAccess } from '../data/access';
 import type { AccessRule } from '../../core/types';
 import { getContentSettings, buildLocaleHref, buildLocalePath } from '../../core/settings/i18n';
 import { getHomeSlug } from '../data/home';
-import { collectionPaths } from '../../core/content/item-path.server';
+import { basePathOf, itemPaths, type PathKind } from '../../core/content/item-path.server';
 
 export type ChangeFreq = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
 
@@ -68,6 +68,12 @@ export interface SitemapCollectionEntry {
   limit?: number;
 }
 
+/** A repeatable global with a `basePath`, listed at its items' URLs. */
+export type SitemapGlobalEntry = Pick<
+  SitemapCollectionEntry,
+  'slug' | 'changefreq' | 'priority' | 'limit'
+>;
+
 export interface SitemapExtraUrl {
   /** Path portion only (e.g. `'/about'`, `'/'`). The helper prepends `origin`. */
   path: string;
@@ -89,6 +95,9 @@ export interface GenerateLocalizedSitemapOptions {
    *  + `status: 'published'`; localized collections emit one `<url>` per
    *  available translation, non-localized emit one `<url>` per item. */
   collections?: SitemapCollectionEntry[];
+  /** Repeatable globals with a `basePath` (product categories and the like),
+   *  listed at their items' URLs. Globals without one are skipped. */
+  globals?: SitemapGlobalEntry[];
   /** Static URLs that aren't backed by a collection (homepage, contact, etc.).
    *  Set `localized: true` on entries that should fan out to every locale. */
   extraUrls?: SitemapExtraUrl[];
@@ -140,12 +149,27 @@ export interface GenerateLocalizedSitemapOptions {
 export async function generateLocalizedSitemap(
   options: GenerateLocalizedSitemapOptions
 ): Promise<string> {
-  const { origin, collections = [], extraUrls = [], strictTranslations = false } = options;
+  const {
+    origin,
+    collections = [],
+    globals = [],
+    extraUrls = [],
+    strictTranslations = false
+  } = options;
   const { locales = [], defaultLocale, urlAliases = {}, urlStrategy } = getContentSettings();
   const hasI18n = Boolean(defaultLocale && locales.length > 0);
   const homeConfig = await getHomeSlug();
 
   const entries: SitemapUrlEntry[] = [];
+  const ctx = {
+    origin,
+    locales,
+    defaultLocale,
+    urlAliases,
+    urlStrategy,
+    hasI18n,
+    strictTranslations
+  };
 
   for (const collection of collections) {
     // Per-call `homeSlug` wins if the key is present (any value — including
@@ -162,20 +186,16 @@ export async function generateLocalizedSitemap(
     const resolvedCollection: SitemapCollectionEntry = hasExplicitHomeSlug
       ? collection
       : { ...collection, homeSlug: resolvedHomeSlug };
-    const items = await readCollectionForSitemap(resolvedCollection);
+    const items = await readItemsForSitemap('collection', resolvedCollection);
     for (const item of items) {
-      entries.push(
-        ...itemToUrlEntries(item, resolvedCollection, {
-          origin,
-          locales,
-          defaultLocale,
-          urlAliases,
-          urlStrategy,
-          hasI18n,
-          strictTranslations
-        })
-      );
+      entries.push(...itemToUrlEntries(item, resolvedCollection, ctx));
     }
+  }
+
+  for (const global of globals) {
+    if (!basePathOf('global', global.slug)) continue;
+    const items = await readItemsForSitemap('global', global);
+    for (const item of items) entries.push(...itemToUrlEntries(item, global, ctx));
   }
 
   for (const extra of extraUrls) {
@@ -263,11 +283,15 @@ interface CollectionItemForSitemap {
   }>;
 }
 
-async function readCollectionForSitemap(
+async function readItemsForSitemap(
+  kind: PathKind,
   collection: SitemapCollectionEntry
 ): Promise<CollectionItemForSitemap[]> {
-  // The sitemap is public: collections that need a signed-in user stay out
-  const type = await getCollectionType(collection.slug);
+  // The sitemap is public: content that needs a signed-in user stays out
+  const type =
+    kind === 'collection'
+      ? await getCollectionType(collection.slug)
+      : await getGlobalType(collection.slug);
   try {
     assertAccess((type?.options as { access?: AccessRule })?.access, null, collection.slug);
   } catch {
@@ -277,24 +301,20 @@ async function readCollectionForSitemap(
   // Every live item in every status, including ones translated only into a
   // non-default language. A translated item is listed when any translation
   // is published (decided per translation); plain items when they are.
-  const source = listSource('collection', collection.slug, { missing: 'any', status: 'all' });
+  const source = listSource(kind, collection.slug, { missing: 'any', status: 'all' });
   if (!source) return [];
   const listed = await source
     .from({ id: source.main.id, ownerId: source.ownerId, isFallback: source.isFallback })
     .where(and(...source.where))
     .limit(collection.limit ?? 50000);
-  const items = (await hydrate(
-    'collection',
-    collection.slug,
-    listed
-  )) as CollectionItemForSitemap[];
+  const items = (await hydrate(kind, collection.slug, listed)) as CollectionItemForSitemap[];
 
   if (collection.routePattern === undefined) {
     const locales = source.localized ? (getContentSettings().locales ?? []) : [null];
     const paths = new Map(
       await Promise.all(
         locales.map(
-          async (locale) => [locale, await collectionPaths(collection.slug, locale)] as const
+          async (locale) => [locale, await itemPaths(kind, collection.slug, locale)] as const
         )
       )
     );
@@ -305,7 +325,7 @@ async function readCollectionForSitemap(
 
   if (source.localized) {
     const translations = await translationsOf(
-      'collection',
+      kind,
       collection.slug,
       listed.map((row: { id: string }) => row.id)
     );

@@ -506,6 +506,8 @@ For each collection the helper reads all `status: 'published'` items via `getCol
 
 > As your translation set stabilizes (you're past the mid-rollout phase and don't want placeholder URLs in Search Console), set `strictTranslations: true`. Same word, same intent as `fallback: 'strict'` on the data loaders — "only emit what's real."
 
+**Globals.** Repeatable globals with a `basePath` (product categories and the like) are listed with `globals: [{ slug: 'product_categories' }]`, at their items' URLs. They take `changefreq`, `priority` and `limit` like collections.
+
 `extraUrls` is for static localized pages that aren't backed by a collection (a hand-written contact form, etc.) — pass `localized: true` to fan out to every configured locale.
 
 ### robots.txt — `generateRobotsTxt`

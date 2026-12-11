@@ -7,8 +7,7 @@
 import { error, redirect, isHttpError, isRedirect } from '@sveltejs/kit';
 import { SystemSettingsService } from 'sailorcms/core/services/settings.server';
 import { loadCollectionItem } from 'sailorcms/core/data/loaders/collection-item.server';
-import { itemPath } from 'sailorcms/core/content/item-path.server';
-import { buildLocalePath } from 'sailorcms/core/settings/i18n';
+import { previewHref } from 'sailorcms/core/content/item-path.server';
 import type { PageServerLoad } from './$types';
 import { m } from '$sailor/i18n';
 
@@ -83,25 +82,11 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     }
   });
 
-  // Add preview link if not a new item and has slug (left side)
-  if (!loaded.isNewItem && loaded.page.slug) {
-    // Prefer canonical_url override when set; otherwise the item's own path
-    let previewUrl: string;
-    const canonical =
-      typeof loaded.page.canonical_url === 'string' ? loaded.page.canonical_url.trim() : '';
-    if (canonical) {
-      previewUrl = canonical;
-    } else {
-      const locale = (loaded.page.locale as string | null) ?? null;
-      const path = (await itemPath(slug, String(loaded.page.id), locale)) ?? '/';
-      previewUrl = locale ? buildLocalePath(path, locale) : path;
-    }
+  const preview = await previewHref('collection', slug, loaded.page, loaded.isNewItem);
+  if (preview) {
     headerActions.push({
       type: 'preview-link',
-      props: {
-        href: previewUrl,
-        title: m.payload_title_preview()
-      }
+      props: { href: preview, title: m.payload_title_preview() }
     });
   }
 

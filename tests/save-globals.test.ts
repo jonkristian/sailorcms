@@ -250,6 +250,25 @@ describe('repeatable globals', () => {
     expect(saved.map((s) => s.created)).toEqual([true, false]);
   });
 
+  it('saves the SEO fields of a global with options.seo, the image included', async () => {
+    await ok(
+      global('topics', {
+        id: 't1',
+        data: {
+          title: 'News',
+          status: 'published',
+          meta_title: 'All the news',
+          noindex: 'true',
+          og_image: [{ id: 'file-1' }]
+        }
+      })
+    );
+    const [row] = await db.select().from(schema.global_topics);
+    expect(row).toMatchObject({ meta_title: 'All the news', noindex: true });
+    const image = await db.select().from(schema.global_topics_og_image);
+    expect(image).toMatchObject([{ parent_id: 't1', file_id: 'file-1' }]);
+  });
+
   it('gives a taken slug a suffix', async () => {
     await ok(
       global('topics', { id: 't1', data: { title: 'A', slug: 'same', status: 'published' } })

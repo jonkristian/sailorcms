@@ -4,6 +4,7 @@
   import { untrack } from 'svelte';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Puzzle from '@lucide/svelte/icons/puzzle';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { refreshAll } from '$app/navigation';
   import { m } from '$sailor/i18n';
   import { Button } from 'sailorcms/components/ui/button/index.js';
@@ -15,6 +16,10 @@
   import EditorEyebrow from 'sailorcms/components/sailor/editor/EditorEyebrow.svelte';
   import PropertySheet from 'sailorcms/components/sailor/editor/PropertySheet.svelte';
   import ItemHistory from 'sailorcms/components/sailor/editor/ItemHistory.svelte';
+  import BlockCard from 'sailorcms/components/sailor/editor/BlockCard.svelte';
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
+  import SEOFields, { refreshSeoFromContent } from 'sailorcms/components/sailor/SEOFields.svelte';
+  import { SEO_FIELDS } from 'sailorcms/core/types';
   import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import { toast } from 'sailorcms/core/ui/toast';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
@@ -58,6 +63,11 @@
     Object.entries(global.fields as Record<string, Field>).filter(([, field]) => !field.hidden)
   );
 
+  // With `seo`, the SEO fields get their own card, as in the collection editor
+  const seo = $derived(global.options?.seo === true);
+  const laidOut = $derived(seo ? fields.filter(([key]) => !(key in SEO_FIELDS)) : fields);
+  let showSeo = $state(false);
+
   // Publishing: with draft and published to choose from, the header's buttons and status
   // menu handle the status, so it leaves the settings
   const statuses = $derived<string[]>(
@@ -66,7 +76,7 @@
   const publishing = $derived(statuses.includes('draft') && statuses.includes('published'));
 
   const at = (position: string) =>
-    fields.filter(([key, field]) => {
+    laidOut.filter(([key, field]) => {
       if (publishing && key === 'status') return false;
       const where = field.position ?? (field.type === 'array' ? 'main' : 'sidebar');
       return where === position;
@@ -202,6 +212,9 @@
         {entityType}
         titleValue={values.title}
       />
+      {#if seo}
+        <SEOFields formData={values} {entityType} titleValue={values.title} onChange={setField} />
+      {/if}
       <div class="border-t pt-3"><ItemHistory {item} inline /></div>
     </section>
   {:else if columnFields.length}
@@ -218,6 +231,30 @@
       title={m.global_no_main_fields_title()}
       text={m.global_no_main_fields_text()}
     />
+  {/if}
+  {#if seo && !power && editing}
+    <BlockCard
+      id="seo"
+      title={m.seo_heading()}
+      summary={values.meta_title || values.title}
+      open={showSeo}
+      onToggle={() => (showSeo = !showSeo)}
+    >
+      {#snippet actions()}
+        <IconAction
+          icon={RefreshCw}
+          label={m.seo_refresh()}
+          onclick={() => refreshSeoFromContent(values, values.title, setField)}
+        />
+      {/snippet}
+      <SEOFields
+        formData={values}
+        {entityType}
+        titleValue={values.title}
+        onChange={setField}
+        refresh={false}
+      />
+    </BlockCard>
   {/if}
   {#if !power && !sidebarFields.length}<ItemHistory {item} inline />{/if}
 </EditorLayout>

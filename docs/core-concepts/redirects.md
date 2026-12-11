@@ -29,7 +29,7 @@ Redirects never chain: a redirect to an address that redirects on goes straight 
 
 ## An item's URL
 
-An item's URL is its collection's `basePath` (default `/<collection>/`), the slugs of its parents, then its own slug, with the language prefix your `urlStrategy` gives. The home page is at `/`, whatever its slug. The same URL is an item's `.url`, its sitemap entry and the admin's preview link, so set `basePath` to match your routes.
+An item's URL is its collection's `basePath` (default `/<collection>/`), the slugs of its parents, then its own slug, with the language prefix your `urlStrategy` gives. The home page is at `/`, whatever its slug. A repeatable global's items have URLs the same way when it sets a `basePath`, and get the same redirects and suggestions. The same URL is an item's `.url`, its sitemap entry and the admin's preview link, so set `basePath` to match your routes.
 
 Your routes decide what a URL shows. If a route can show an item at more than one address, redirect to its `.url`, as the demo's `[...path]` route does:
 

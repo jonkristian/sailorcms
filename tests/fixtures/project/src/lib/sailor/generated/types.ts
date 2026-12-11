@@ -81,6 +81,13 @@ export interface TopicGlobal {
   sort?: number;
   parent_id?: TopicGlobal;
   last_modified_by?: string;
+  meta_title?: string;
+  meta_description?: string;
+  og_title?: string;
+  og_description?: string;
+  og_image?: FileValue | null;
+  canonical_url?: string;
+  noindex?: boolean;
   description?: string;
   image?: FileValue | null;
   articles?: Article[];

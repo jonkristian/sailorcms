@@ -80,11 +80,16 @@ export class ContentEntityGenerator {
   }
 
   /**
-   * SEO file fields (og_image) a collection with `options.seo` stores in its
-   * own file table, unless the template declares the field itself.
+   * SEO file fields (og_image) a collection or repeatable global with
+   * `options.seo` stores in its own file table, unless the template declares
+   * the field itself.
    */
   seoFileFields(definition, coreFields) {
-    if (this.kind !== 'collection' || !definition.options?.seo) return [];
+    const seo =
+      definition.options?.seo &&
+      (this.kind === 'collection' ||
+        (this.kind === 'global' && definition.dataType === 'repeatable'));
+    if (!seo) return [];
     const templateFields = definition.fields || {};
     return Object.entries(coreFields.SEO_FIELDS || {}).filter(
       ([fieldName, fieldDef]) => fieldDef.type === 'file' && !(fieldName in templateFields)

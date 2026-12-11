@@ -467,7 +467,9 @@ export const fieldConfigurations = {
       "dataType": "repeatable",
       "options": {
         "sortable": true,
-        "nestable": true
+        "nestable": true,
+        "basePath": "/topics/",
+        "seo": true
       },
       "fields": {
         "title": {
@@ -543,6 +545,66 @@ export const fieldConfigurations = {
           "required": false,
           "core": true,
           "hidden": true
+        },
+        "meta_title": {
+          "type": "string",
+          "label": "Meta Title",
+          "description": "Custom title for search engines. If empty, the page title will be used.",
+          "placeholder": "Custom title for search engines",
+          "position": "sidebar",
+          "order": 100
+        },
+        "meta_description": {
+          "type": "textarea",
+          "label": "Meta Description",
+          "description": "Description shown in search results. Recommended: 150-160 characters.",
+          "placeholder": "Brief description for search engines and social media",
+          "position": "sidebar",
+          "order": 101
+        },
+        "og_title": {
+          "type": "string",
+          "label": "Social Media Title",
+          "description": "Title for social media sharing. If empty, meta title or page title will be used.",
+          "placeholder": "Title for social media sharing",
+          "position": "sidebar",
+          "order": 102
+        },
+        "og_description": {
+          "type": "textarea",
+          "label": "Social Media Description",
+          "description": "Description for social media sharing. If empty, meta description will be used.",
+          "placeholder": "Description for social media sharing",
+          "position": "sidebar",
+          "order": 103
+        },
+        "og_image": {
+          "type": "file",
+          "label": "Social Media Image",
+          "description": "Image for social media sharing. Recommended: 1200x630px.",
+          "file": {
+            "accept": "image/*",
+            "multiple": false,
+            "fileType": "image"
+          },
+          "position": "sidebar",
+          "order": 104
+        },
+        "canonical_url": {
+          "type": "string",
+          "label": "Canonical URL",
+          "description": "Override the canonical URL for this page. Leave empty to use default.",
+          "placeholder": "https://example.com/canonical-path",
+          "position": "sidebar",
+          "order": 105
+        },
+        "noindex": {
+          "type": "boolean",
+          "label": "Hide from Search Engines",
+          "description": "Prevent search engines from indexing this page.",
+          "default": false,
+          "position": "sidebar",
+          "order": 106
         },
         "description": {
           "type": "text",

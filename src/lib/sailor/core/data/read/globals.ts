@@ -7,7 +7,8 @@ import * as schema from '$sailor/generated/schema';
 import { fieldConfigurations } from '$sailor/generated/fields';
 import type { FlatGlobalSlug, GlobalMap, GlobalTypes } from '$sailor/generated/types';
 import type { EditRef } from 'sailorcms/core/edit/edit-ref';
-import type { Pagination } from 'sailorcms/core/types';
+import type { BreadcrumbItem, Pagination } from 'sailorcms/core/types';
+import { basePathOf, itemPathChain, itemPaths } from 'sailorcms/core/content/item-path.server';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { generateUUID } from 'sailorcms/core/utils/common';
 import { globalDefinitions } from '$sailor/templates/globals';
@@ -154,6 +155,10 @@ export type GlobalEntry<S extends keyof GlobalMap> = GlobalMap[S] & {
   /** Set when another language's row stands in for the one asked for. */
   isFallback?: boolean;
   requestedLocale?: string;
+  /** With a `basePath`: the entry's URL, without a language prefix. */
+  url?: string;
+  /** With a `basePath`, on a single entry: its parents, root first. */
+  breadcrumbs?: BreadcrumbItem[];
   /** For an editor in edit mode: what `edit()` reads. */
   _edit?: EditRef;
 };
@@ -482,13 +487,25 @@ async function handleSingleGlobalItem<T extends GlobalTypes = GlobalTypes>(
     return null;
   }
 
-  return await enrichGlobalItem<T>(resolved.row, globalSlug, globalType, {
+  const item = await enrichGlobalItem<T>(resolved.row, globalSlug, globalType, {
     withRelations: options.withRelations,
     withTags: options.withTags,
     loadFullFileObjects: options.loadFullFileObjects,
     includeTranslations: options.includeTranslations,
     status
   });
+  const chain = item ? await itemPathChain('global', globalSlug, resolved.itemId, locale) : null;
+  if (!chain) return item;
+  return {
+    ...item,
+    url: chain.path,
+    breadcrumbs: chain.parents.map((parent) => ({
+      label: parent.title ?? '',
+      url: parent.path,
+      isActive: false,
+      isCurrent: false
+    }))
+  } as T;
 }
 
 /**
@@ -629,15 +646,23 @@ async function handleGlobalList<T extends GlobalTypes = GlobalTypes>(
   const total = Number(countResult[0]?.count ?? 0);
   const items = await hydrate('global', globalSlug, listed, source.locale);
 
+  const paths = basePathOf('global', globalSlug)
+    ? await itemPaths('global', globalSlug, source.locale)
+    : null;
   const enrichedItems = await Promise.all(
-    items.map((item: Record<string, any>) =>
-      enrichGlobalItem<T>(item, globalSlug, globalType, {
-        withRelations: options.withRelations,
-        withTags: options.withTags,
-        loadFullFileObjects: options.loadFullFileObjects,
-        includeTranslations: options.includeTranslations,
-        status
-      })
+    items.map((item: Record<string, any>, i: number) =>
+      enrichGlobalItem<T>(
+        paths ? { ...item, url: paths.get(listed[i].id)?.path } : item,
+        globalSlug,
+        globalType,
+        {
+          withRelations: options.withRelations,
+          withTags: options.withTags,
+          loadFullFileObjects: options.loadFullFileObjects,
+          includeTranslations: options.includeTranslations,
+          status
+        }
+      )
     )
   );
 

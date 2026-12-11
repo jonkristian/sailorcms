@@ -5,6 +5,8 @@
 
 import { error, redirect, isHttpError, isRedirect } from '@sveltejs/kit';
 import { loadGlobalItem } from 'sailorcms/core/data/loaders/global-item.server';
+import { previewHref } from 'sailorcms/core/content/item-path.server';
+import { m } from '$sailor/i18n';
 
 export const load = async ({ params, locals, url }: any) => {
   if (!locals.user?.id) {
@@ -40,7 +42,17 @@ export const load = async ({ params, locals, url }: any) => {
     throw redirect(307, target.pathname + target.search);
   }
 
+  const preview = await previewHref(
+    'global',
+    slug,
+    { ...loaded.item, locale: loaded.localized ? loaded.currentLocale : null },
+    loaded.isNewItem
+  );
+
   return {
+    headerActions: preview
+      ? [{ type: 'preview-link', props: { href: preview, title: m.payload_title_preview() } }]
+      : [],
     page: loaded.item,
     item: loaded.item,
     isNewItem: loaded.isNewItem,

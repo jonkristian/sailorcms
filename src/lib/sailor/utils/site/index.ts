@@ -5,6 +5,7 @@ export {
   generateLocalizedSitemap,
   type GenerateLocalizedSitemapOptions,
   type SitemapCollectionEntry,
+  type SitemapGlobalEntry,
   type SitemapExtraUrl,
   type ChangeFreq
 } from './sitemap';

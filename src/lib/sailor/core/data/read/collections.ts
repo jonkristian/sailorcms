@@ -983,8 +983,8 @@ async function generateItemUrlAndBreadcrumbs(
   item: CollectionItem,
   includeBreadcrumbs: boolean = false
 ): Promise<{ url: string; breadcrumbs?: BreadcrumbItem[] }> {
-  const chain = await itemPathChain(collectionSlug, item.id, (item as any).locale);
-  const url = chain?.path ?? basePathOf(collectionSlug) + (item.slug ?? '');
+  const chain = await itemPathChain('collection', collectionSlug, item.id, (item as any).locale);
+  const url = chain?.path ?? basePathOf('collection', collectionSlug) + (item.slug ?? '');
   if (!includeBreadcrumbs) return { url };
   return {
     url,
