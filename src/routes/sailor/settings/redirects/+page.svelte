@@ -10,7 +10,6 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import ExternalLink from '@lucide/svelte/icons/external-link';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
@@ -241,13 +240,11 @@
   <title>{m.redirects_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Header
+<SettingsPage
   showAddButton={data.canEdit}
   addLabel={m.redirects_new()}
   addButtonAction={() => openDialog({})}
-/>
-
-<SettingsPage>
+>
   <div class="flex flex-col gap-4">
     <BulkActionsBar
       selectedCount={selection.selectedCount}

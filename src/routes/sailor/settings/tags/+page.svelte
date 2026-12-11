@@ -4,7 +4,6 @@
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
-  import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { toast } from 'sailorcms/core/ui/toast';
   import { refreshAll } from '$app/navigation';
@@ -67,11 +66,10 @@
   <title>{m.settings_taggables_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<SettingsPage>
-  <SettingsSection
-    title={m.settings_taggables_all_heading()}
-    meta={m.settings_taggables_stats({ inUse: data.stats.inUse, unused: data.stats.unused })}
-  >
+<SettingsPage
+  info={m.settings_taggables_stats({ inUse: data.stats.inUse, unused: data.stats.unused })}
+>
+  <div class="flex flex-col gap-4">
     <BulkActionsBar selectedCount={0} totalCount={0}>
       <SearchField
         bind:value={tableFilters.searchQuery}
@@ -117,7 +115,7 @@
         />
       {/snippet}
     </DataTable>
-  </SettingsSection>
+  </div>
 </SettingsPage>
 
 {#snippet pagination()}

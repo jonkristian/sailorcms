@@ -300,7 +300,6 @@
   "settings_taggables_description": "Administrer tagger og se hvor de brukes i innholdet.",
   "settings_taggables_col_usage": "Bruk",
   "settings_taggables_stats": "{inUse} i bruk, {unused} ubrukt",
-  "settings_taggables_all_heading": "Alle tagger",
   "settings_taggables_usage_summary": "Brukt {count} {times} på tvers av {typeCount} {types}",
   "settings_taggables_not_used": "Ikke i bruk",
   "settings_taggables_no_tags": "Ingen tagger funnet. Tagger vil vises her etter hvert som du oppretter dem.",

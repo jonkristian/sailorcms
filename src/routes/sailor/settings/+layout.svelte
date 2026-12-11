@@ -12,15 +12,9 @@
   import Mail from '@lucide/svelte/icons/mail';
   import HardDrive from '@lucide/svelte/icons/hard-drive';
   import Database from '@lucide/svelte/icons/database';
-  import Menu from '@lucide/svelte/icons/menu';
   import { m } from '$sailor/i18n';
-  import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
-  import HeaderSectionScope from 'sailorcms/components/sailor/HeaderSectionScope.svelte';
-  import EditorLayout from 'sailorcms/components/sailor/editor/EditorLayout.svelte';
   import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
-  import { HeaderSection } from 'sailorcms/components/sailor/header-context.svelte';
+  import { setSettingsShell } from 'sailorcms/components/sailor/settings/settings-context';
 
   const { data, children } = $props();
 
@@ -116,18 +110,21 @@
     }
   ]);
 
-  // Phones: the menu opens as a sheet, and closes on a pick
-  let mobileNavOpen = $state(false);
   const power = $derived(isPower());
-
-  // Laid out like the editor: the menu on the left, the page with its own side panel
-  // (`SettingsPage`). The page's title and description come from the menu, its actions from
-  // its `Header`, all in the header under Settings.
-  const section = new HeaderSection();
-  const { actions: pageActions, ...pageHeader } = $derived(section.header?.() ?? {});
   const current = $derived(
     groups.flatMap((group) => group.items).find((item) => item.href === page.url.pathname)
   );
+
+  // Each page draws its own header and menu column (`SettingsPage`) from this
+  setSettingsShell({
+    get title() {
+      return current?.label ?? m.settings_page_title();
+    },
+    get description() {
+      return current?.description;
+    },
+    nav
+  });
 </script>
 
 {#snippet nav(onPick?: () => void)}
@@ -150,40 +147,4 @@
   </nav>
 {/snippet}
 
-<Header
-  {...pageHeader}
-  title={current?.label ?? m.settings_page_title()}
-  description={current?.description}
-  contained={false}
-  compact={power}
->
-  {#snippet eyebrow()}
-    <a href="/sailor/settings" class="text-muted-foreground hover:text-foreground text-hint"
-      >{m.settings_page_title()}</a
-    >
-  {/snippet}
-  {#snippet actions()}
-    {@render pageActions?.()}
-    <Sheet.Root bind:open={mobileNavOpen}>
-      <Sheet.Trigger>
-        {#snippet child({ props })}
-          <Button {...props} variant="outline" size="lg" class="xl:hidden">
-            <Menu />{m.settings_nav_open_menu()}
-          </Button>
-        {/snippet}
-      </Sheet.Trigger>
-      <Sheet.Content side="right" class="w-72 p-0">
-        <Sheet.Header class="border-b px-4 py-3">
-          <Sheet.Title>{m.settings_nav_open_menu()}</Sheet.Title>
-        </Sheet.Header>
-        <div class="overflow-y-auto p-3">{@render nav(() => (mobileNavOpen = false))}</div>
-      </Sheet.Content>
-    </Sheet.Root>
-  {/snippet}
-</Header>
-
-{#snippet menu()}{@render nav()}{/snippet}
-
-<EditorLayout fill aside={menu}>
-  <HeaderSectionScope {section}>{@render children()}</HeaderSectionScope>
-</EditorLayout>
+{@render children()}

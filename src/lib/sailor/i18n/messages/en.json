@@ -300,7 +300,6 @@
   "settings_taggables_description": "Manage tags and view where they are being used across your content.",
   "settings_taggables_col_usage": "Usage",
   "settings_taggables_stats": "{inUse} in use, {unused} unused",
-  "settings_taggables_all_heading": "All Tags",
   "settings_taggables_usage_summary": "Used {count} {times} across {typeCount} {types}",
   "settings_taggables_not_used": "Not used",
   "settings_taggables_no_tags": "No tags found. Tags will appear here as you create them.",

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, type Component, type Snippet } from 'svelte';
+  import type { Component, Snippet } from 'svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import Plus from '@lucide/svelte/icons/plus';
@@ -11,7 +11,6 @@
   import WaveHeader from './harbour/WaveHeader.svelte';
   import Breadcrumbs from './Breadcrumbs.svelte';
   import HeaderActions from './HeaderActions.svelte';
-  import { getHeaderSection } from './header-context.svelte';
   import Kbd from './Kbd.svelte';
   import { inDialog, isTyping } from './editor/editor-layout.svelte';
 
@@ -71,32 +70,9 @@
 
   const AddIcon = $derived(addIcon);
 
-  // In a section whose layout draws the header (settings), hand this page's part up to it
-  const section = getHeaderSection();
-  if (section) {
-    onDestroy(
-      section.claim(() => ({
-        itemCount,
-        showCountBadge,
-        showAddButton,
-        addButtonAction,
-        addLabel,
-        addIcon,
-        addKey,
-        showExpandCollapseButton,
-        expandCollapseAction,
-        expanded,
-        submitting,
-        meta,
-        actions,
-        primary
-      }))
-    );
-  }
-
   // N (or the given key) adds, like the button
   function handleKeys(e: KeyboardEvent) {
-    if (section || !showAddButton || submitting || !addButtonAction) return;
+    if (!showAddButton || submitting || !addButtonAction) return;
     if (
       e.key.toLowerCase() !== addKey.toLowerCase() ||
       e.ctrlKey ||
@@ -178,14 +154,12 @@
 
 <svelte:window onkeydown={handleKeys} />
 
-{#if !section}
-  <!-- The negative margin lets the header span the full main area from inside a page container -->
-  <WaveHeader
-    saveState={submitting ? 'saving' : 'idle'}
-    {compact}
-    class={compact ? 'mx-[calc(50%-50cqw)] mb-4' : 'mx-[calc(50%-50cqw)] mb-6'}
-    inner={contained ? 'container mx-auto px-6' : 'px-6'}
-  >
-    {@render content()}
-  </WaveHeader>
-{/if}
+<!-- The negative margin lets the header span the full main area from inside a page container -->
+<WaveHeader
+  saveState={submitting ? 'saving' : 'idle'}
+  {compact}
+  class={compact ? 'mx-[calc(50%-50cqw)] mb-4' : 'mx-[calc(50%-50cqw)] mb-6'}
+  inner={contained ? 'container mx-auto px-6' : 'px-6'}
+>
+  {@render content()}
+</WaveHeader>
