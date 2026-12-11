@@ -5,11 +5,14 @@
   import WakeLoader from './harbour/WakeLoader.svelte';
   import Kbd from './Kbd.svelte';
   import { keyLabel } from 'sailorcms/core/ui/keys';
+  import FloatingBar from './FloatingBar.svelte';
+  import { barButton } from './floating-bar';
 
   /**
    * The save buttons for an editor, with Ctrl+S (Cmd+S). Given a `status`, it offers the
    * publishing pair: Save draft and Publish, or Unpublish and Update once published.
-   * Without one, it's a single Save.
+   * Without one, it's a single Save. While there are changes and the buttons have scrolled
+   * out of view, the same buttons float at the bottom of the window.
    */
   let {
     onSave,
@@ -61,6 +64,17 @@
     onSave(action.next);
   }
 
+  // Whether the buttons in the header are on screen; if not, changes bring up the bar
+  let inView = $state(true);
+  function watch(node: HTMLElement) {
+    const observer = new IntersectionObserver(([entry]) => (inView = entry.isIntersecting));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }
+  const unsavedLabel = $derived(
+    unsaved === 1 ? m.save_unsaved_one() : m.save_unsaved_many({ count: unsaved })
+  );
+
   // Ctrl+S saves without changing the status
   function shortcut(e: KeyboardEvent) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 's') return;
@@ -72,14 +86,14 @@
 
 <svelte:window onkeydown={shortcut} />
 
-<div class="flex items-center gap-2">
+<div class="flex items-center gap-2" {@attach watch}>
   {#if unsaved > 0}
     <span
       class="text-muted-foreground text-hint flex items-center gap-2 pr-1 whitespace-nowrap"
       aria-live="polite"
     >
       <span class="bg-primary size-2 rounded-full" aria-hidden="true"></span>
-      {unsaved === 1 ? m.save_unsaved_one() : m.save_unsaved_many({ count: unsaved })}
+      {unsavedLabel}
     </span>
   {/if}
   {#each buttons as action (action.label)}
@@ -110,3 +124,22 @@
     </Button>
   {/each}
 </div>
+
+{#if !inView && (unsaved > 0 || submitting)}
+  <FloatingBar label={unsavedLabel} role="status">
+    <span class="pr-3 text-sm font-semibold whitespace-nowrap">{unsavedLabel}</span>
+    {#each buttons as action (action.label)}
+      <button
+        type="button"
+        class={barButton(action.primary ? 'primary' : 'plain')}
+        disabled={submitting}
+        onclick={() => run(action)}
+      >
+        {#if submitting && pressed?.label === action.label}
+          <WakeLoader label={action.label} />
+        {/if}
+        {action.label}
+      </button>
+    {/each}
+  </FloatingBar>
+{/if}
