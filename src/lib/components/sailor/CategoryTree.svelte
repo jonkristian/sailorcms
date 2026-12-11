@@ -78,7 +78,7 @@
 
       <!-- Category content -->
       {#if expandedState[category]}
-        <div class="border-muted/50 ml-5 border-l">
+        <div class="border-muted/50 ml-4 border-l">
           <div class="pl-2">
             {#if highlightedSections[category]}
               <div class="hljs-wrapper">

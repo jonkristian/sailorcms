@@ -40,7 +40,7 @@
     {@const image = file.mime_type?.startsWith('image/')}
     {@const current = file.id === currentId}
     {@const selected = selectedItems.includes(file.id)}
-    <li class="group relative flex flex-col gap-1.5">
+    <li class="group relative flex flex-col gap-2">
       <button
         type="button"
         onclick={() => onOpen(file)}
@@ -56,7 +56,7 @@
         <FileTile {file} class="rounded-none" label={false}>
           {#if image && !file.alt?.trim()}
             <span
-              class="bg-background text-warning absolute bottom-1.5 left-1.5 rounded px-1.5 text-[11px] font-semibold"
+              class="bg-background text-warning absolute bottom-1.5 left-1.5 rounded px-2 text-[11px] font-semibold"
             >
               {m.media_no_alt()}
             </span>

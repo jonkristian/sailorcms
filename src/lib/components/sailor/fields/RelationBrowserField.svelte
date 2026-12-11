@@ -302,7 +302,7 @@
                count to carry. Kept for screen readers, where the distinction
                is otherwise only implied by layout. `px-3` lines it up with the
                items — the group adds `p-1` and each item `px-2`. -->
-          <div class="text-muted-foreground px-3 py-1.5 text-xs font-medium @md:sr-only">
+          <div class="text-muted-foreground px-3 py-2 text-xs font-medium @md:sr-only">
             {m.relation_browser_available()}
           </div>
           <Command.Group>
@@ -372,7 +372,7 @@
         class="border-border order-first min-w-0 border-b @md:relative @md:order-none @md:border-b-0 @md:border-l"
       >
         <div
-          class="text-muted-foreground flex items-center px-3 py-1.5 text-xs font-medium @md:h-9 @md:py-0 @md:pt-1"
+          class="text-muted-foreground flex items-center px-3 py-2 text-xs font-medium @md:h-9 @md:py-0 @md:pt-1"
         >
           {m.relation_browser_selected({ count: selection.items.length })}
         </div>
@@ -396,7 +396,7 @@
               dragHandleAttributes: Record<string, any>;
             })}
               <div
-                class="text-foreground flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm transition-colors duration-500 {justAdded ===
+                class="text-foreground flex items-center gap-2 rounded-sm px-2 py-2 text-sm transition-colors duration-500 {justAdded ===
                 item.id
                   ? 'bg-primary/15'
                   : ''}"

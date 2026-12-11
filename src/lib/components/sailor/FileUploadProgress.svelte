@@ -47,7 +47,7 @@
         <IconAction icon={X} label={m.common_close()} onclick={() => tracker.close()} />
       </span>
     </div>
-    <ul class="flex max-h-48 flex-col gap-1.5 overflow-y-auto text-sm">
+    <ul class="flex max-h-48 flex-col gap-2 overflow-y-auto text-sm">
       {#each tracker.entries as entry (entry.name)}
         <li class="flex flex-col">
           <span class="flex items-center gap-2">

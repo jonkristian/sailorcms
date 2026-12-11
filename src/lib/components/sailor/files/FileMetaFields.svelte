@@ -34,7 +34,7 @@
 
 <div class="flex flex-col gap-4">
   {#if image}
-    <div class="flex flex-col gap-1.5">
+    <div class="flex flex-col gap-2">
       <Label for="{uid}-alt">{m.media_edit_alt_text()}</Label>
       <Textarea
         id="{uid}-alt"
@@ -57,7 +57,7 @@
     </div>
   {/if}
 
-  <div class="flex flex-col gap-1.5">
+  <div class="flex flex-col gap-2">
     <Label for="{uid}-title">{m.media_edit_title_label()}</Label>
     <Input
       id="{uid}-title"
@@ -67,7 +67,7 @@
     />
   </div>
 
-  <div class="flex flex-col gap-1.5">
+  <div class="flex flex-col gap-2">
     <Label for="{uid}-description">{m.media_edit_description_label()}</Label>
     <Textarea
       id="{uid}-description"
@@ -78,7 +78,7 @@
     />
   </div>
 
-  <div class="flex flex-col gap-1.5">
+  <div class="flex flex-col gap-2">
     <Label>{m.media_edit_tags_label()}</Label>
     <TagsInput
       value={tags}

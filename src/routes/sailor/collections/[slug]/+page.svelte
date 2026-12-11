@@ -433,7 +433,7 @@
           <a
             href={view.href}
             aria-current={view.current ? 'page' : undefined}
-            class="text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground -mb-px flex items-center gap-1.5 border-b-2 border-transparent px-3 pb-2.5 text-sm font-semibold"
+            class="text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground -mb-px flex items-center gap-2 border-b-2 border-transparent px-3 pb-3 text-sm font-semibold"
           >
             {view.label}
             <CountPill count={view.count} tone={view.alert && view.count ? 'warning' : 'muted'} />
@@ -572,7 +572,7 @@
                 {@const done = item.locales?.includes(code)}
                 <span
                   class={[
-                    'rounded px-1.5 py-0.5',
+                    'rounded px-2 py-0.5',
                     done ? 'bg-muted' : 'border-warning text-warning border border-dashed'
                   ]}
                   title={done

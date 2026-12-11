@@ -18,7 +18,7 @@
 
 <label
   class={[
-    'border-input bg-background focus-within:ring-ring/50 flex h-9 items-center gap-2 rounded-md border px-2.5 focus-within:ring-3',
+    'border-input bg-background focus-within:ring-ring/50 flex h-9 items-center gap-2 rounded-md border px-3 focus-within:ring-3',
     className
   ]}
 >

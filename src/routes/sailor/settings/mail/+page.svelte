@@ -212,13 +212,13 @@
       {/if}
       <p class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-3 gap-y-1">
         {#if envSet.length}
-          <span class="flex items-center gap-1.5">
+          <span class="flex items-center gap-2">
             <CircleCheck class="text-success size-3.5" />
             {m.settings_mail_env_set({ list: envSet.map((key) => envLabels[key]).join(', ') })}
           </span>
         {/if}
         {#if envMissing.length}
-          <span class="text-destructive flex items-center gap-1.5">
+          <span class="text-destructive flex items-center gap-2">
             <CircleAlert class="size-3.5" />
             {m.settings_mail_env_missing({
               list: envMissing.map((key) => envLabels[key]).join(', ')
@@ -285,7 +285,7 @@
           {#if column.key === 'status'}
             <span
               class={[
-                'flex items-center gap-1.5 text-sm',
+                'flex items-center gap-2 text-sm',
                 item.status !== 'sent' && 'text-destructive'
               ]}
             >

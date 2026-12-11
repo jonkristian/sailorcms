@@ -30,7 +30,7 @@
         this={alert.href ? 'a' : 'div'}
         href={alert.href}
         class={[
-          'bg-sidebar-accent text-sidebar-foreground border-sidebar-destructive flex items-start gap-2.5 rounded-md border-l-2 px-2.5 py-2 text-xs leading-snug',
+          'bg-sidebar-accent text-sidebar-foreground border-sidebar-destructive flex items-start gap-2 rounded-md border-l-2 px-3 py-2 text-xs leading-snug',
           alert.href && 'hover:bg-sidebar-accent/70 transition-colors'
         ]}
       >

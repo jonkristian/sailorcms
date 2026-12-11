@@ -337,7 +337,7 @@
   destructive
   onConfirm={confirmRoleChange}
 >
-  <ul class="text-muted-foreground flex list-disc flex-col gap-1 pl-5">
+  <ul class="text-muted-foreground flex list-disc flex-col gap-1 pl-4">
     <li>{m.users_role_warning_li1()}</li>
     <li>{m.users_role_warning_li2()}</li>
     <li>{m.users_role_warning_li3()}</li>

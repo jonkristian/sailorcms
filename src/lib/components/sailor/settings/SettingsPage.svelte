@@ -9,8 +9,8 @@
   let { side, children }: { side?: Snippet; children: Snippet } = $props();
 </script>
 
-<div class="flex flex-1 flex-col gap-6 md:flex-row xl:gap-10">
-  <div class="flex max-w-6xl min-w-0 flex-1 flex-col gap-8 pt-4 pb-10">{@render children()}</div>
+<div class="flex flex-1 flex-col gap-6 md:flex-row xl:gap-8">
+  <div class="flex max-w-6xl min-w-0 flex-1 flex-col gap-8 pt-4 pb-12">{@render children()}</div>
   {#if side}
     <SidePanel>{@render side()}</SidePanel>
   {/if}

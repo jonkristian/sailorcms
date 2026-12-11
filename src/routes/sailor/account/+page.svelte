@@ -242,7 +242,7 @@
     </SettingRow>
     <SettingRow id="email" label={m.account_field_email()} hint={m.account_field_email_help()}>
       <Input id="email" type="email" value={data.user?.email || ''} disabled />
-      <p class="text-muted-foreground text-hint flex items-center gap-1.5">
+      <p class="text-muted-foreground text-hint flex items-center gap-2">
         {#if data.user?.email_verified}
           <CircleCheck class="text-success size-3.5" />{m.account_overview_email_verified()}
         {:else}
@@ -366,7 +366,7 @@
       {/each}
 
       {#if data.connectableProviders.length > 0 || data.unconfiguredProviders.length > 0}
-        <div class="flex flex-col items-start gap-3 px-5 py-4">
+        <div class="flex flex-col items-start gap-3 p-4">
           {#if data.connectableProviders.length > 0}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>

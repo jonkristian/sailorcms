@@ -77,7 +77,7 @@
 
 <Dialog.Root bind:open>
   <Dialog.Content>
-    <form class="flex flex-col gap-5" onsubmit={save}>
+    <form class="flex flex-col gap-6" onsubmit={save}>
       <Dialog.Header>
         <Dialog.Title>{draft.id ? m.redirects_edit() : m.redirects_new()}</Dialog.Title>
         <Dialog.Description>{m.redirects_dialog_description()}</Dialog.Description>

@@ -155,7 +155,7 @@
   <div
     class={[
       // Tree rows are denser: many short titles, nothing to open in place
-      'group/row hover:bg-muted/40 flex min-w-0 items-center gap-2 pr-1.5 pl-4',
+      'group/row hover:bg-muted/40 flex min-w-0 items-center gap-2 pr-2 pl-4',
       tree ? 'min-h-9 py-0.5' : 'min-h-11.5 py-1',
       rowAction && 'cursor-pointer'
     ]}
@@ -317,7 +317,7 @@
 
   {#if children && open}
     <div
-      class="flex flex-col gap-4 border-t px-4 pt-4 pb-5"
+      class="flex flex-col gap-4 border-t px-4 pt-4 pb-4"
       in:slide={{ duration: 300, easing: quintOut }}
       out:slide={{ duration: 200, easing: quintIn }}
     >

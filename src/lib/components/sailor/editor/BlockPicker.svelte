@@ -133,7 +133,7 @@
         />
       </label>
       {#if categories.length > 1}
-        <div class="flex flex-wrap gap-1.5">
+        <div class="flex flex-wrap gap-2">
           {#each [null, ...categories] as c (c)}
             <button
               type="button"
@@ -204,7 +204,7 @@
             {/each}
           </div>
         {:else}
-          <div class="flex flex-col items-center gap-2 px-6 py-10 text-center">
+          <div class="flex flex-col items-center gap-2 px-6 py-12 text-center">
             <p class="font-semibold">{m.editor_picker_empty({ query: query.trim() })}</p>
             <p class="text-muted-foreground text-hint">{m.editor_picker_empty_hint()}</p>
           </div>
@@ -243,7 +243,7 @@
     </div>
 
     <div
-      class="text-muted-foreground text-hint hidden items-center gap-3 border-t px-4 py-2.5 sm:flex"
+      class="text-muted-foreground text-hint hidden items-center gap-3 border-t px-4 py-3 sm:flex"
     >
       <span><Kbd keys="↑" /> <Kbd keys="↓" /> {m.editor_picker_key_choose()}</span>
       <span><Kbd keys="↵" /> {m.editor_picker_key_add()}</span>

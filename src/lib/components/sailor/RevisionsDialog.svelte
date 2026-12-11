@@ -196,7 +196,7 @@
             {:else if current}
               {#if current.locale}
                 <span
-                  class="bg-muted text-foreground/80 mr-1 inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] uppercase"
+                  class="bg-muted text-foreground/80 mr-1 inline-flex items-center rounded px-2 py-0.5 font-mono text-[10px] uppercase"
                   data-locale={current.locale}
                   aria-label={`Locale: ${current.locale}`}>{current.locale}</span
                 >

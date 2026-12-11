@@ -117,7 +117,7 @@
   {#each tokens.current ?? [] as token (token.id)}
     <SettingRow label={token.name} hint={`${token.prefix}… · ${usage(token)}`}>
       <div class="flex items-start gap-3">
-        <div class="flex min-w-0 flex-1 flex-wrap gap-1.5">
+        <div class="flex min-w-0 flex-1 flex-wrap gap-2">
           {#each token.scopes as scope (scope)}
             <Badge variant="secondary">{SCOPE_LABELS[scope]()}</Badge>
           {/each}
@@ -135,7 +135,7 @@
   {:else}
     <EmptyState inline text={m.account_tokens_empty()} class="p-4" />
   {/each}
-  <div class="px-5 py-4">
+  <div class="p-4">
     <Button variant="outline" onclick={openCreate}><Plus />{m.account_tokens_new()}</Button>
   </div>
 </SettingsCard>

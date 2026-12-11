@@ -42,7 +42,7 @@
 
   const segment = (on: boolean, icon: boolean) => [
     'flex items-center justify-center rounded-md transition-colors',
-    icon ? 'size-8' : ['flex-1', size === 'sm' ? 'px-2 py-0.5' : 'px-3 py-1.5'],
+    icon ? 'size-8' : ['flex-1', size === 'sm' ? 'px-2 py-0.5' : 'h-8 px-3'],
     on ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
   ];
 
@@ -77,13 +77,7 @@
     {/each}
   </nav>
 {:else}
-  <div
-    role="radiogroup"
-    aria-label={label}
-    tabindex="-1"
-    class={groupClass}
-    onkeydown={step}
-  >
+  <div role="radiogroup" aria-label={label} tabindex="-1" class={groupClass} onkeydown={step}>
     {#each options as option (option.value)}
       {@const on = option.value === value}
       <button

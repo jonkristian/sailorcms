@@ -20,7 +20,7 @@
 <div
   class={[
     'grid gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] @md:items-start @md:gap-8',
-    plain ? 'py-3' : ['px-5', isPower() ? 'py-3' : 'py-5']
+    plain ? 'py-3' : ['px-4', isPower() ? 'py-3' : 'py-4']
   ]}
 >
   <div class="flex flex-col gap-0.5">

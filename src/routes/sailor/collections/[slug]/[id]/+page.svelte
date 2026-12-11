@@ -1063,11 +1063,11 @@
           nestable={true}
           {canAcceptChild}
           indentNested={false}
-          listClass="relative grid gap-5"
+          listClass="relative grid gap-6"
           nestedGroups={blockGroupsEnabled}
           {isGroupNode}
           {groupOuterClass}
-          groupInnerClass="grid gap-5 border-l-2 border-muted-foreground/40 pl-4 empty:hidden"
+          groupInnerClass="grid gap-6 border-l-2 border-muted-foreground/40 pl-4 empty:hidden"
         >
           {#snippet children({
             node,

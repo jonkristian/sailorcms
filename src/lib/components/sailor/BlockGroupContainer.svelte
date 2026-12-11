@@ -38,7 +38,7 @@
 </script>
 
 <div class={['flex items-center gap-2 pl-1', isDragging && 'opacity-60']} {...dragAttributes}>
-  <span class="text-muted-foreground text-hint flex items-center gap-1.5 font-semibold">
+  <span class="text-muted-foreground text-hint flex items-center gap-2 font-semibold">
     {m.block_group_label()}
     <CountPill count={childCount} title={m.block_group_child_count({ count: childCount })} />
   </span>
@@ -55,7 +55,7 @@
           <div class="flex flex-col gap-3">
             <p class="text-sm font-medium">{m.block_group_settings_title()}</p>
             {#each fieldEntries as [key, field] (key)}
-              <div class="flex flex-col gap-1.5">
+              <div class="flex flex-col gap-2">
                 <span class="text-muted-foreground text-xs">{field.label || key}</span>
                 <FieldRenderer
                   field={{ ...field, showLabel: false }}

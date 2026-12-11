@@ -67,7 +67,7 @@
     // Class for the rows container. Left out, the rows share one card: a line
     // above each top-level row, children indented under a tinted parent. A
     // consumer laying rows out as separate boxes passes its own (the blocks
-    // editor uses `grid gap-5`).
+    // editor uses `grid gap-6`).
     listClass?: string;
     // Nested rendering: when true, a root node that is a group (isGroupNode) or
     // has children is rendered as an outer wrapper (groupOuterClass) holding its

@@ -219,7 +219,7 @@
                             : m.file_picker_select_file()}
                         />
                       </Table.Cell>
-                      <Table.Cell class="py-1.5">
+                      <Table.Cell class="py-2">
                         <div
                           class={[
                             'size-10 overflow-hidden rounded-md border',

@@ -144,7 +144,7 @@
     {#if onRestore}
       <button
         type="button"
-        class="absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-black/85"
+        class="absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-black/85"
         title={m.file_controls_restore_title()}
         onclick={(e) => {
           stop(e);
@@ -156,7 +156,7 @@
       </button>
     {:else}
       <span
-        class="absolute right-1.5 bottom-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white"
+        class="absolute right-1.5 bottom-1.5 rounded bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white"
         title={m.file_controls_in_recovery_title()}
       >
         {m.file_controls_in_recovery()}
@@ -169,7 +169,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <label
       class={[
-        'absolute top-1.5 left-1.5 flex cursor-pointer items-center rounded-md bg-black/70 p-1.5 transition-opacity',
+        'absolute top-1.5 left-1.5 flex cursor-pointer items-center rounded-md bg-black/70 p-2 transition-opacity',
         showControls ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
       ]}
       onclick={(e) => {

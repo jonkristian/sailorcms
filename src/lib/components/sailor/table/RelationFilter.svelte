@@ -112,7 +112,7 @@
           <Button
             {...props}
             variant="outline"
-            class="bg-input-bg hover:bg-input-bg h-9 justify-between gap-2 pr-2 pl-2.5 font-normal"
+            class="bg-input-bg hover:bg-input-bg h-9 justify-between gap-2 pr-2 pl-3 font-normal"
           >
             <span class="truncate">
               {activeLabel ?? m.collections_filter_relation_trigger()}

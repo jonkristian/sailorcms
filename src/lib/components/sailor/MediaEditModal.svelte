@@ -165,7 +165,7 @@
         <div class="text-muted-foreground flex items-center gap-1 text-xs">
           <span>{getFileTypeLabel(file.mime_type)}, {formatFileSize(file.size)}</span>
           {#if file.edits}
-            <span class="bg-muted rounded px-1.5 py-0.5">{m.image_editor_edited()}</span>
+            <span class="bg-muted rounded px-2 py-0.5">{m.image_editor_edited()}</span>
           {/if}
           <IconAction icon={Copy} label={m.media_edit_copy_filename_title()} onclick={copyName} />
           <IconAction

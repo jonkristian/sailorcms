@@ -338,7 +338,7 @@
           label={m.media_empty_title()}
           hint={m.media_drop_hint()}
           onclick={pickFiles}
-          class="py-16"
+          class="py-12"
         />
       {:else if !files.length}
         <EmptyState title={m.media_empty_no_files()}>

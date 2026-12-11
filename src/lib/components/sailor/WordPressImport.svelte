@@ -352,7 +352,7 @@
 {/snippet}
 
 {#snippet statusSelect(key: StatusKey, label: string)}
-  <div class="flex flex-col gap-1.5">
+  <div class="flex flex-col gap-2">
     <Label for="status-{key}" class="text-muted-foreground text-hint font-normal">{label}</Label>
     <Select.Root
       type="single"
@@ -696,7 +696,7 @@
 
   {#if importResult}
     <SettingsCard title={m.wp_results_title()}>
-      <div class="grid grid-cols-2 gap-4 p-5 md:grid-cols-4">
+      <div class="grid grid-cols-2 gap-4 p-4 md:grid-cols-4">
         {#each resultStats as stat (stat.label)}
           <div class="flex flex-col gap-0.5">
             <span class={['text-2xl font-bold tabular-nums', stat.tone]}>{stat.count}</span>

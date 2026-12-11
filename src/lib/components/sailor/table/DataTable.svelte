@@ -86,7 +86,7 @@
     fold: foldProp
   }: Props = $props();
 
-  const cellY = $derived(dense ? 'py-1.5' : 'py-3');
+  const cellY = $derived(dense ? 'py-2' : 'py-3');
   // The first column's left padding, unless the checkbox column comes first
   const firstPad = $derived(selectable ? '' : 'pl-4');
 
@@ -692,6 +692,6 @@
     </TableBody>
   </Table>
   {#if footer}
-    <div class="border-t px-4 py-2.5">{@render footer()}</div>
+    <div class="border-t px-4 py-3">{@render footer()}</div>
   {/if}
 </Card>

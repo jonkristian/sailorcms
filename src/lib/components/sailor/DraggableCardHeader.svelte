@@ -10,7 +10,7 @@
 
 {#if labels.length}
   <div
-    class="text-muted-foreground flex min-h-9 items-center justify-end pr-1.5 pl-4 text-xs"
+    class="text-muted-foreground flex min-h-9 items-center justify-end pr-2 pl-4 text-xs"
     aria-hidden="true"
   >
     {#each labels as label (label)}

@@ -10,7 +10,7 @@
     saveState = 'idle',
     compact = false,
     class: className = '',
-    inner = 'px-6 md:px-10',
+    inner = 'px-6 md:px-8',
     children
   }: {
     saveState?: 'idle' | 'saving' | 'saved';
@@ -54,7 +54,7 @@
       />
     </svg>
   </div>
-  <div class={['relative', inner, compact ? 'pt-3 pb-5' : 'pt-5 pb-8']}>
+  <div class={['relative', inner, compact ? 'pt-3 pb-6' : 'pt-6 pb-8']}>
     {@render children()}
   </div>
 </header>

@@ -369,7 +369,7 @@
               {/if}
             </div>
           {:else if column.key === 'to'}
-            <div class={['flex min-w-0 items-center gap-1.5', { 'opacity-60': !redirect.active }]}>
+            <div class={['flex min-w-0 items-center gap-2', { 'opacity-60': !redirect.active }]}>
               <span class="text-hint font-mono break-all whitespace-normal">{redirect.to}</span>
               {#if isExternal(redirect.to)}
                 <ExternalLink class="text-muted-foreground size-3.5 shrink-0" />

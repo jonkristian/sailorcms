@@ -75,7 +75,7 @@
 <div class="flex items-center gap-2">
   {#if unsaved > 0}
     <span
-      class="text-muted-foreground text-hint flex items-center gap-1.5 pr-1 whitespace-nowrap"
+      class="text-muted-foreground text-hint flex items-center gap-2 pr-1 whitespace-nowrap"
       aria-live="polite"
     >
       <span class="bg-primary size-2 rounded-full" aria-hidden="true"></span>

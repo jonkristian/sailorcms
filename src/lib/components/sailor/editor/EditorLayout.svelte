@@ -30,7 +30,7 @@
 </script>
 
 <!-- Fills the rest of the window, so the side panel's line runs to the bottom -->
-<div data-editor-layout class="flex flex-1 flex-col gap-6 px-6 md:flex-row xl:gap-10">
+<div data-editor-layout class="flex flex-1 flex-col gap-6 px-6 md:flex-row xl:gap-8">
   {#if aside}
     <!-- One width whatever it holds, so switching doesn't move the page -->
     <aside class="hidden w-64 shrink-0 xl:block">
@@ -47,7 +47,7 @@
   {:else}
     <div class={['flex min-w-0 flex-1', (aside || settings) && 'justify-center']}>
       <div
-        class={['flex w-full min-w-0 flex-col gap-5 pt-4 pb-10', wide ? 'max-w-6xl' : 'max-w-3xl']}
+        class={['flex w-full min-w-0 flex-col gap-6 pt-4 pb-12', wide ? 'max-w-6xl' : 'max-w-3xl']}
       >
         {@render children()}
       </div>

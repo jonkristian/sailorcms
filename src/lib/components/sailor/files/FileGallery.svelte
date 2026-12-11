@@ -110,9 +110,9 @@
     {/if}
   {:else if !allImages}
     <!-- Documents and mixed lists, by name -->
-    <ul class="flex flex-col gap-1.5">
+    <ul class="flex flex-col gap-2">
       {#each picked as { id, file } (id)}
-        <li class="flex items-center gap-3 rounded-md border p-1.5">
+        <li class="flex items-center gap-3 rounded-md border p-2">
           <div class="size-10 shrink-0">
             <FileTile {file} width={80} label={false} onRestore={() => restore(id)} />
           </div>

@@ -69,8 +69,8 @@
   class={[
     'bg-card flex scroll-mt-28 flex-col',
     dense
-      ? ['rounded-lg px-3', open ? 'gap-3 py-3' : 'py-1.5']
-      : ['rounded-xl', open ? 'gap-4 p-5' : 'px-4 py-3'],
+      ? ['rounded-lg px-3', open ? 'gap-3 py-3' : 'py-2']
+      : ['rounded-xl', open ? 'gap-4 p-4' : 'px-4 py-3'],
     active
       ? 'ring-primary ring-2'
       : dense && open

@@ -240,7 +240,7 @@
 <SettingsPage>
   <p class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
     {#each stats as stat (stat.label)}
-      <span class="flex items-center gap-1.5">
+      <span class="flex items-center gap-2">
         <stat.icon class={['size-4', stat.color]} />
         <span class="font-semibold tabular-nums">{stat.count}</span>
         <span class="text-muted-foreground">{stat.label}</span>

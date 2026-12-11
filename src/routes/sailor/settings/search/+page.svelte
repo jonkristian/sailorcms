@@ -78,7 +78,7 @@
 </svelte:head>
 
 {#snippet dot(on: boolean, label: string)}
-  <span class="flex items-center gap-1.5 text-sm">
+  <span class="flex items-center gap-2 text-sm">
     <span class={['size-2 shrink-0 rounded-full', on ? 'bg-success' : 'bg-muted-foreground/40']}
     ></span>
     {label}
