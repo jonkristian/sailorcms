@@ -43,6 +43,14 @@ Opt any collection or repeatable global into per-locale translations with `local
 
 Mark parts of your templates with `edit()` and editors can change text, rich text and images right on the site, with undo and revisions.
 
+### Connecting Claude
+
+Turn on the MCP server and give Claude, or another assistant, an access token: it reads and edits content as you, within your role and the token's scopes.
+
+### Redirects
+
+Old addresses are sent on to where the content lives now, and addresses that lead nowhere are listed with suggested targets under Settings → Redirects.
+
 ---
 
 ## Next Steps
@@ -51,3 +59,5 @@ Mark parts of your templates with `edit()` and editors can change text, rich tex
 - [Explore Field Types]({{ site.baseurl }}{% link core-concepts/field-types.md %})
 - [Translate Content]({{ site.baseurl }}{% link core-concepts/content-translation.md %})
 - [Edit on the Page]({{ site.baseurl }}{% link core-concepts/on-page-editing.md %})
+- [Connect Claude]({{ site.baseurl }}{% link core-concepts/connecting-claude.md %})
+- [Set up Redirects]({{ site.baseurl }}{% link core-concepts/redirects.md %})

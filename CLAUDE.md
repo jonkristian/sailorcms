@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Sailor CMS is a template-driven headless CMS that installs into other SvelteKit projects (`npm install github:jonkristian/sailorcms` → `npx sailor core:init`). This repo is both the library source _and_ a working dev instance of it — the `src/lib/sailor/` tree is what gets copied/imported into consumer projects.
 
-Status: 0.8.x, experimental/beta. Uses experimental SvelteKit remote functions and Svelte 5 async components.
+Status: 2.4.x, experimental/beta. Uses experimental SvelteKit remote functions and Svelte 5 async components.
 
 ## Commands
 

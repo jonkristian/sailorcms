@@ -20,6 +20,7 @@ All notable changes to SailorCMS are documented here.
 - Storage names the S3 service it talks to (Cloudflare R2, DigitalOcean Spaces and others) and shows the endpoint.
 - Image cache figures read as one line each; Prune and Clear sit together.
 - Headings that repeated the page title are gone (Roles, Tags, Storage).
+- Docs and README link the Connecting Claude and Redirects pages and list on-page editing, MCP and redirects among the features.
 
 ### Fixed
 

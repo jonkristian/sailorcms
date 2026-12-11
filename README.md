@@ -14,6 +14,9 @@ A **smooth Sailin'** template-driven CMS that installs into your existing Svelte
 - **Auto-Generated Schema** - Database tables and migrations created from your templates
 - **Modern Admin UI** - Responsive interface built with shadcn-svelte, in English and Norwegian
 - **Revision History** - Opt-in per-collection snapshots with inline diff and one-click restore
+- **On-Page Editing** - Editors change text and images right on the site
+- **AI Assistants** - Built-in MCP server lets Claude read and edit content with scoped access tokens
+- **Redirects** - Moved content keeps its old URLs working, and broken links come with suggested targets
 - **File Management** - Image editing with focal points, S3/cloud storage, and usage tracking
 - **Full TypeScript** - Type safety with generated types
 
@@ -92,6 +95,9 @@ Key sections:
 - **[Templates](https://jonkristian.github.io/sailorcms/core-concepts/templates)** - Creating collections, blocks, and globals
 - **[Field Types](https://jonkristian.github.io/sailorcms/core-concepts/field-types)** - Complete field reference
 - **[Content Translation](https://jonkristian.github.io/sailorcms/core-concepts/content-translation)** - Localized content and routing
+- **[On-Page Editing](https://jonkristian.github.io/sailorcms/core-concepts/on-page-editing)** - Editing on the site itself
+- **[Connecting Claude](https://jonkristian.github.io/sailorcms/core-concepts/connecting-claude)** - MCP server and access tokens
+- **[Redirects](https://jonkristian.github.io/sailorcms/core-concepts/redirects)** - Redirects and broken links
 - **[Environment Variables](https://jonkristian.github.io/sailorcms/environment-variables)** - Declaring env vars in `src/env.ts`
 - **[Utilities](https://jonkristian.github.io/sailorcms/reference/utilities)** - Frontend helpers and API reference
 - **[ACL](https://jonkristian.github.io/sailorcms/rbac/acl)** - User roles and permissions
