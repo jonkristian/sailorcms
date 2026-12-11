@@ -7,7 +7,6 @@ import { eq, and } from 'drizzle-orm';
 import { TagService } from 'sailorcms/core/services/tag.server';
 import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { StorageProviderFactory } from 'sailorcms/core/services/storage-provider.server';
-import { type FileType } from 'sailorcms/core/files/file.server';
 import { repairFileURLs } from 'sailorcms/scripts/repair-file-urls';
 import { checkUpload, hashFile, storeUpload } from 'sailorcms/core/files/store.server';
 import { ImageEditService } from 'sailorcms/core/services/image-edit.server';
@@ -118,7 +117,7 @@ export const uploadFiles = command(
     }
 
     try {
-      const uploadResults: FileType[] = [];
+      const uploadResults: Awaited<ReturnType<typeof storeUpload>>[] = [];
       const errors: Array<{ filename: string; error: string }> = [];
 
       for (const fileData of files) {

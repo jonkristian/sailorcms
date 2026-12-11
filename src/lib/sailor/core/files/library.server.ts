@@ -148,5 +148,5 @@ export async function restoreFiles(ids: string[]): Promise<string[]> {
     .set({ deleted_at: null, deleted_by: null, updated_at: new Date() })
     .where(and(inArray(filesTable.id, ids), isNotNull(filesTable.deleted_at)))
     .returning({ id: filesTable.id });
-  return restored.map((row) => row.id);
+  return restored.map((row: { id: string }) => row.id);
 }

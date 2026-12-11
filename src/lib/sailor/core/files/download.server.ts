@@ -63,7 +63,7 @@ function fileName(url: URL, disposition: string | null): string {
 }
 
 /** Read a response body, refusing it once it passes `maxBytes`. */
-async function readCapped(response: Response, maxBytes: number): Promise<Uint8Array> {
+async function readCapped(response: Response, maxBytes: number): Promise<Uint8Array<ArrayBuffer>> {
   const declared = Number(response.headers.get('content-length'));
   if (declared > maxBytes) throw new Error(`The file is larger than ${maxBytes} bytes`);
   const chunks: Uint8Array[] = [];

@@ -76,7 +76,7 @@
     try {
       const result = await importFiles({ dryRun: false });
       if (result.success) {
-        toast.success(result.message);
+        toast.success(result.message ?? '');
         importScanResult = null;
         await refreshAll();
       } else {

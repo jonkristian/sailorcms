@@ -3,7 +3,7 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { admin, captcha } from 'better-auth/plugins';
-import { createAccessControl } from 'better-auth/plugins/access';
+import { createAccessControl, type Role, type Statements } from 'better-auth/plugins/access';
 import { defaultStatements } from 'better-auth/plugins/admin/access';
 import { statementOf } from './permissions';
 import { roleSettings } from './security.server';
@@ -22,14 +22,14 @@ import { m } from '$sailor/i18n';
 
 // Better Auth's access control, built from the project's roles.
 function createAccessControlConfig() {
-  const ac = createAccessControl({
+  const ac = createAccessControl<Statements>({
     ...defaultStatements,
     ...statementOf(roleSettings)
-  } as never);
-  const roles = Object.fromEntries(
+  });
+  const roles: Record<string, Role> = Object.fromEntries(
     Object.entries(roleSettings.definitions).map(([name, role]) => [
       name,
-      ac.newRole(role.permissions as never)
+      ac.newRole(role.permissions as Statements)
     ])
   );
   return {
