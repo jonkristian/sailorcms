@@ -954,7 +954,6 @@
 
 <OverlayLoader>
   <Header
-    compact={power}
     title={data.page?.title ||
       `${data.isNewItem ? m.common_create() : ''} ${data.collectionType.name.singular}`.trim()}
     contained={false}

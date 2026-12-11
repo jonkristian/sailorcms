@@ -12,7 +12,7 @@
   import Breadcrumbs from './Breadcrumbs.svelte';
   import HeaderActions from './HeaderActions.svelte';
   import Kbd from './Kbd.svelte';
-  import { inDialog, isTyping } from './editor/editor-layout.svelte';
+  import { inDialog, isPower, isTyping } from './editor/editor-layout.svelte';
 
   /**
    * The page header for every admin screen: the way back, title, count and description,
@@ -33,7 +33,7 @@
     expanded = false,
     submitting = false,
     contained = true,
-    compact = false,
+    compact,
     eyebrow,
     meta,
     actions,
@@ -56,7 +56,7 @@
     submitting?: boolean;
     /** Match a page wrapped in `container mx-auto px-6`; false for full-width pages. */
     contained?: boolean;
-    /** One slim row: the title, then the eyebrow beside it. For power editing. */
+    /** One slim row: the title, then the eyebrow beside it. Follows power editing unless set. */
     compact?: boolean;
     /** Replaces the breadcrumb line above the title. */
     eyebrow?: Snippet;
@@ -69,6 +69,7 @@
   } = $props();
 
   const AddIcon = $derived(addIcon);
+  const slim = $derived(compact ?? isPower());
 
   // N (or the given key) adds, like the button
   function handleKeys(e: KeyboardEvent) {
@@ -92,19 +93,19 @@
 </script>
 
 {#snippet content()}
-  <div class={['flex flex-wrap gap-x-6 gap-y-3', compact ? 'items-center' : 'items-end']}>
+  <div class={['flex flex-wrap gap-x-6 gap-y-3', slim ? 'items-center' : 'items-end']}>
     <div
       class={[
         'flex min-w-0 flex-1',
-        compact ? 'flex-row flex-wrap items-center gap-x-4 gap-y-1' : 'flex-col gap-1'
+        slim ? 'flex-row flex-wrap items-center gap-x-4 gap-y-1' : 'flex-col gap-1'
       ]}
     >
-      <div class={compact ? 'order-2' : undefined}>
+      <div class={slim ? 'order-2' : undefined}>
         {#if eyebrow}{@render eyebrow()}{:else}<Breadcrumbs parentsOnly />{/if}
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <h1
-          class={compact
+          class={slim
             ? 'text-lg font-bold'
             : 'text-[28px] leading-tight font-extrabold tracking-tight'}
         >
@@ -157,8 +158,8 @@
 <!-- The negative margin lets the header span the full main area from inside a page container -->
 <WaveHeader
   saveState={submitting ? 'saving' : 'idle'}
-  {compact}
-  class={compact ? 'mx-[calc(50%-50cqw)] mb-4' : 'mx-[calc(50%-50cqw)] mb-6'}
+  compact={slim}
+  class={slim ? 'mx-[calc(50%-50cqw)] mb-4' : 'mx-[calc(50%-50cqw)] mb-6'}
   inner={contained ? 'container mx-auto px-6' : 'px-6'}
 >
   {@render content()}

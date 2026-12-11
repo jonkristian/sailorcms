@@ -405,7 +405,6 @@
       description={data.collectionType.description}
       showAddButton={true}
       addButtonAction={handleAddNew}
-      compact={dense}
       showExpandCollapseButton={tree && fold.any}
       expanded={fold.allOpen}
       expandCollapseAction={(open) => fold.setAll(open)}
@@ -528,7 +527,6 @@
       <DataTable
         {items}
         {columns}
-        {dense}
         sortable={data.collectionType.options?.sortable &&
           tableFilters.sortBy === 'sort' &&
           !(nestable && flat)}

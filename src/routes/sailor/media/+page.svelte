@@ -249,7 +249,6 @@
   <Header
     title={m.media_page_title()}
     contained={false}
-    compact={dense}
     showAddButton
     addLabel={m.media_upload()}
     addIcon={Upload}

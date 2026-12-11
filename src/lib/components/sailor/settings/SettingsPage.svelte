@@ -7,7 +7,6 @@
   import Header from '../Header.svelte';
   import EditorLayout from '../editor/EditorLayout.svelte';
   import SidePanel from '../editor/SidePanel.svelte';
-  import { isPower } from '../editor/editor-layout.svelte';
   import { getSettingsShell } from './settings-context';
 
   type HeaderProps = ComponentProps<typeof Header>;
@@ -35,7 +34,6 @@
   } = $props();
 
   const shell = getSettingsShell();
-  const power = $derived(isPower());
   let menuOpen = $state(false);
 </script>
 
@@ -48,7 +46,6 @@
   title={shell.title}
   description={shell.description}
   contained={false}
-  compact={power}
   meta={info ? infoLine : undefined}
 >
   {#snippet eyebrow()}

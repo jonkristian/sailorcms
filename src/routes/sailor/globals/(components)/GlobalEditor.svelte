@@ -163,7 +163,7 @@
   {/each}
 {/snippet}
 
-<Header {title} {description} contained={false} compact={power} {submitting}>
+<Header {title} {description} contained={false} {submitting}>
   {#snippet eyebrow()}
     <EditorEyebrow
       {back}

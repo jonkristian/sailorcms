@@ -54,7 +54,7 @@
       />
     </svg>
   </div>
-  <div class={['relative', inner, compact ? 'pt-3 pb-6' : 'pt-6 pb-8']}>
+  <div class={['relative', inner, compact ? 'py-4' : 'pt-6 pb-8']}>
     {@render children()}
   </div>
 </header>
