@@ -4,6 +4,7 @@ import { db } from 'sailorcms/core/db/index.server';
 import { sql, ne, eq, and, asc, desc, count, inArray, type SQL } from 'drizzle-orm';
 import { hydrate, listSource, resolveItem } from 'sailorcms/core/content/rows.server';
 import { loadChildren } from 'sailorcms/core/content/children.server';
+import { basePathOf, itemPathChain } from 'sailorcms/core/content/item-path.server';
 import {
   loadBlocksForCollection,
   loadGroupedBlocksForCollection,
@@ -974,75 +975,26 @@ async function getPopulatedAuthor(
 }
 
 /**
- * Generate hierarchical URL and breadcrumbs for an item based on its parent structure
+ * An item's URL (see `itemPathChain`) and, when asked, the breadcrumbs of
+ * its parents.
  */
 async function generateItemUrlAndBreadcrumbs(
   collectionSlug: string,
   item: CollectionItem,
   includeBreadcrumbs: boolean = false
 ): Promise<{ url: string; breadcrumbs?: BreadcrumbItem[] }> {
-  try {
-    // Get collection definition from database to check for basePath
-    const collectionDef = await getCollectionType(collectionSlug);
-    const basePath = collectionDef?.options?.basePath || '';
-
-    // If no parent, return slug with basePath
-    if (!item.parent_id) {
-      return {
-        url: `${basePath}${item.slug}`,
-        breadcrumbs: includeBreadcrumbs ? [] : undefined
-      };
-    }
-
-    // The live parent, in the item's language (falling back like the item did)
-    const resolvedParent = await resolveItem(
-      'collection',
-      collectionSlug,
-      { id: String(item.parent_id) },
-      { locale: (item as any).locale, missing: 'fallback', status: 'all' }
-    );
-    if (!resolvedParent) {
-      return {
-        url: `${basePath}${item.slug}`,
-        breadcrumbs: includeBreadcrumbs ? [] : undefined
-      };
-    }
-
-    const parent = resolvedParent.row as unknown as CollectionItem;
-
-    // Recursively get parent data
-    const parentData = await generateItemUrlAndBreadcrumbs(
-      collectionSlug,
-      parent,
-      includeBreadcrumbs
-    );
-
-    const url = `${parentData.url}/${item.slug}`;
-    let breadcrumbs: BreadcrumbItem[] | undefined;
-
-    if (includeBreadcrumbs) {
-      breadcrumbs = [
-        ...(parentData.breadcrumbs || []),
-        {
-          label: parent.title,
-          url: parentData.url,
-          isActive: false,
-          isCurrent: false
-        }
-      ];
-    }
-
-    return { url, breadcrumbs };
-  } catch (err) {
-    console.error(`Failed to generate URL/breadcrumbs for item '${item.id}':`, err);
-    // Get collection definition from database for basePath even in error case
-    const collectionDef = await getCollectionType(collectionSlug);
-    const basePath = collectionDef?.options?.basePath || '';
-    return {
-      url: `${basePath}${item.slug}`,
-      breadcrumbs: includeBreadcrumbs ? [] : undefined
-    };
-  }
+  const chain = await itemPathChain(collectionSlug, item.id, (item as any).locale);
+  const url = chain?.path ?? basePathOf(collectionSlug) + (item.slug ?? '');
+  if (!includeBreadcrumbs) return { url };
+  return {
+    url,
+    breadcrumbs: (chain?.parents ?? []).map((parent) => ({
+      label: parent.title ?? '',
+      url: parent.path,
+      isActive: false,
+      isCurrent: false
+    }))
+  };
 }
 
 /**

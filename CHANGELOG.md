@@ -12,6 +12,8 @@ All notable changes to SailorCMS are documented here.
 - The settings table only holds values changed in the admin, and env values win over them. Rows copied from the template or env are removed on startup.
 - The generated `File` type matches the columns: `alt`, `title`, `description`, `author` and `hash` are `string | null`.
 - `utils/data/loaders/*` moved to `core/data/loaders/`, and the `_loadCollectionUnchecked` / `_loadGlobalUnchecked` exports are gone. Public imports from `sailorcms/utils/data` are unchanged.
+- An item's `.url` is `/` for the home page, and `/<collection>/<slug>` when the collection has no `basePath` (it was the bare slug).
+- The sitemap lists items at their `.url`, parents included, unless you pass `routePattern`, which is now optional.
 
 ### Added
 
@@ -25,6 +27,7 @@ All notable changes to SailorCMS are documented here.
 - The admin upload, file replace, the `uploadFile` helper and the WordPress importer share one upload path; the helper gains the JPEG XL and HEIC checks and image prewarming.
 - The WordPress importer's downloads have a size limit and a timeout.
 - Site search, admin search and MCP share one search query.
+- An item's `.url`, its breadcrumbs, the sitemap and the admin's preview link share one path builder; the preview link now includes parents and the language prefix.
 - The admin and MCP share one trash module for deleting and restoring items and files.
 
 ### Removed

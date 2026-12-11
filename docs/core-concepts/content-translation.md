@@ -488,10 +488,7 @@ import { generateLocalizedSitemap } from 'sailorcms/utils/site';
 export const GET = async ({ url }) => {
   const xml = await generateLocalizedSitemap({
     origin: url.origin,
-    collections: [
-      { slug: 'pages', routePattern: '/' },
-      { slug: 'posts', routePattern: '/blog' }
-    ]
+    collections: [{ slug: 'pages' }, { slug: 'posts' }]
   });
   return new Response(xml, {
     headers: { 'Content-Type': 'application/xml; charset=utf-8' }
@@ -500,6 +497,8 @@ export const GET = async ({ url }) => {
 ```
 
 For each collection the helper reads all `status: 'published'` items via `getCollections(..., { includeTranslations: true })` and emits one `<url>` per available translation (Google's pattern: every language version carries the full `xhtml:link` alternate set including `x-default`). Non-localized collections collapse to one plain `<url>` per item. Per-collection `limit` (default 50,000) caps reads; for sites exceeding that, split into multiple sitemaps via your own sitemap index. Safe to call when i18n isn't configured — falls back to a single-locale sitemap.
+
+**URLs.** Each item is listed at its own URL, the same as its `.url`: the collection's `basePath`, the slugs of its parents, then its slug, with the language prefix your `urlStrategy` gives. If your routes put a collection somewhere else, pass `routePattern` (`'/blog'` for `/blog/[slug]`), and its items are listed at that section and their slug, without parents.
 
 **Home page item.** When `content.home` is declared in `templates/settings.ts`, the matching item auto-emits at the locale root (`/`, `/no`) with full hreflang alternates — no `homeSlug` argument needed. Pass `homeSlug` per-collection only to override (e.g. point the sitemap at a different home item than the route, or opt out by setting `homeSlug: undefined`). Drop any matching `extraUrls: [{ path: '/' }]` entry — the home is now part of the collection enumeration. If you leave both, same-`<loc>` entries are deduped automatically (the localized version with full alternates wins).
 

@@ -15,6 +15,7 @@ import { assertAccess } from '../data/access';
 import type { AccessRule } from '../../core/types';
 import { getContentSettings, buildLocaleHref, buildLocalePath } from '../../core/settings/i18n';
 import { getHomeSlug } from '../data/home';
+import { collectionPaths } from '../../core/content/item-path.server';
 
 export type ChangeFreq = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
 
@@ -22,12 +23,13 @@ export interface SitemapCollectionEntry {
   /** Collection slug as declared in `templates/collections/`. */
   slug: string;
   /**
-   * Where the items live in the public URL space — `'/blog'` for
-   * `/blog/[slug]` routes, `'/'` for top-level `/[slug]` pages. Feeds into
-   * `buildLocaleHref({ section, ... })` so the right locale prefix gets
-   * applied per `urlStrategy`.
+   * Leave out to use each item's own URL, the same as its `.url`: the
+   * collection's `basePath`, its parents' slugs and its slug, with the home
+   * page at `/`. Set it only when your routes put items somewhere else:
+   * `'/blog'` for `/blog/[slug]`, `'/'` for top-level `/[slug]`, without
+   * parents.
    */
-  routePattern: string;
+  routePattern?: string;
   /**
    * Slug of the item that represents the locale home (`/` and `/<urlLang>`).
    * Items matching this slug emit URLs at the locale root instead of
@@ -118,8 +120,8 @@ export interface GenerateLocalizedSitemapOptions {
  *   const xml = await generateLocalizedSitemap({
  *     origin: url.origin,
  *     collections: [
- *       { slug: 'pages', routePattern: '/' },
- *       { slug: 'posts', routePattern: '/blog' }
+ *       { slug: 'pages' },
+ *       { slug: 'posts' }
  *     ],
  *     extraUrls: [{ path: '/', localized: true, changefreq: 'weekly' }]
  *   });
@@ -248,6 +250,8 @@ interface SitemapUrlEntry {
 }
 
 interface CollectionItemForSitemap {
+  /** The item's path in a language (null when not localized), when the sitemap uses item paths. */
+  pathIn?: (locale: string | null) => string | undefined;
   slug?: string | null;
   status?: string | null;
   updated_at?: Date | string | null;
@@ -285,6 +289,20 @@ async function readCollectionForSitemap(
     listed
   )) as CollectionItemForSitemap[];
 
+  if (collection.routePattern === undefined) {
+    const locales = source.localized ? (getContentSettings().locales ?? []) : [null];
+    const paths = new Map(
+      await Promise.all(
+        locales.map(
+          async (locale) => [locale, await collectionPaths(collection.slug, locale)] as const
+        )
+      )
+    );
+    items.forEach((item, i) => {
+      item.pathIn = (locale) => paths.get(locale)?.get(listed[i].id);
+    });
+  }
+
   if (source.localized) {
     const translations = await translationsOf(
       'collection',
@@ -319,23 +337,50 @@ function itemToUrlEntries(
   }
 ): SitemapUrlEntry[] {
   const lastmod = formatLastmod(item.updated_at);
-  const section =
-    collection.routePattern === '/' ? undefined : trimSlashes(collection.routePattern);
+  const routePattern = collection.routePattern ?? '/';
+  const section = routePattern === '/' ? undefined : trimSlashes(routePattern);
   // The home item gets locale-root URLs (/, /no) instead of /<section>/<slug>.
   // Match by either the main row slug (non-localized) or any translation
   // carrying homeSlug — homeSlug is an opt-in convention, so a loose match
   // is fine; consumers don't set it unless they mean it.
-  const isHomeItem =
-    !!collection.homeSlug &&
-    (item.slug === collection.homeSlug ||
-      !!item.translations?.some((t) => t.slug === collection.homeSlug));
+  const isHomeItem = item.pathIn
+    ? item.pathIn(ctx.hasI18n && item.translations?.length ? (ctx.defaultLocale ?? null) : null) ===
+      '/'
+    : !!collection.homeSlug &&
+      (item.slug === collection.homeSlug ||
+        !!item.translations?.some((t) => t.slug === collection.homeSlug));
+
+  // A translation's URL: its item path with the language prefix, or with
+  // `routePattern`, the section and slug.
+  const hrefFor = (t: { locale: string; slug: string | null }): string => {
+    const path = item.pathIn?.(t.locale);
+    if (path) {
+      return buildLocalePath(path, t.locale, {
+        strategy: ctx.urlStrategy,
+        defaultLocale: ctx.defaultLocale as string,
+        urlAliases: ctx.urlAliases
+      });
+    }
+    return buildLocaleHref({
+      locale: t.locale,
+      // Home items coerce translation → null so any slug ('home', 'index')
+      // the row carries is ignored and the helper returns the locale root.
+      translation: isHomeItem ? null : t,
+      section: isHomeItem ? undefined : section,
+      strategy: ctx.urlStrategy,
+      defaultLocale: ctx.defaultLocale as string,
+      urlAliases: ctx.urlAliases
+    });
+  };
 
   // Non-localized item OR site without i18n: one URL, no alternates. Skip
   // items without a slug (no public URL exists), unless this is the home
   // item (URL is `/` regardless of slug).
   if (!ctx.hasI18n || !item.translations || item.translations.length === 0) {
     if (!item.slug && !isHomeItem) return [];
-    const path = isHomeItem ? '/' : section ? `/${section}/${item.slug}` : `/${item.slug}`;
+    const path =
+      item.pathIn?.(null) ??
+      (isHomeItem ? '/' : section ? `/${section}/${item.slug}` : `/${item.slug}`);
     return [
       {
         loc: `${ctx.origin}${path}`,
@@ -360,80 +405,32 @@ function itemToUrlEntries(
   );
   if (published.length === 0) return [];
 
-  const alternates = buildAlternates({
-    locales: ctx.locales,
-    defaultLocale: ctx.defaultLocale as string,
-    urlAliases: ctx.urlAliases,
-    urlStrategy: ctx.urlStrategy,
-    origin: ctx.origin,
-    section: isHomeItem ? undefined : section,
-    translations: published,
-    forceHome: isHomeItem
-  });
+  const alternates = buildAlternates(
+    published,
+    ctx.defaultLocale as string,
+    (t) => `${ctx.origin}${hrefFor(t)}`
+  );
 
-  return published.map((t) => {
-    const path = buildLocaleHref({
-      locale: t.locale,
-      // Home items coerce translation → null so any slug ('home', 'index')
-      // the row carries is ignored and the helper returns the locale root.
-      translation: isHomeItem ? null : t,
-      section: isHomeItem ? undefined : section,
-      strategy: ctx.urlStrategy,
-      defaultLocale: ctx.defaultLocale as string,
-      urlAliases: ctx.urlAliases
-    });
-    return {
-      loc: `${ctx.origin}${path}`,
-      // Per-translation freshness — the nb-NO URL's lastmod is when the
-      // nb-NO row was last touched, not the parent's. Falls back to the
-      // parent item's lastmod if the translation doesn't carry one (older
-      // includeTranslations payload, defensive shape).
-      lastmod: formatLastmod(t.updated_at) ?? lastmod,
-      changefreq: collection.changefreq,
-      priority: collection.priority,
-      alternates
-    };
-  });
+  return published.map((t) => ({
+    loc: `${ctx.origin}${hrefFor(t)}`,
+    // Per-translation freshness — the nb-NO URL's lastmod is when the
+    // nb-NO row was last touched, not the parent's. Falls back to the
+    // parent item's lastmod if the translation doesn't carry one.
+    lastmod: formatLastmod(t.updated_at) ?? lastmod,
+    changefreq: collection.changefreq,
+    priority: collection.priority,
+    alternates
+  }));
 }
 
-function buildAlternates(args: {
-  locales: string[];
-  defaultLocale: string;
-  urlAliases: Record<string, string>;
-  urlStrategy: 'default-at-root' | 'symmetric';
-  origin: string;
-  section: string | undefined;
-  translations: Array<{
-    locale: string;
-    slug: string | null;
-    status: string | null;
-    updated_at?: Date | string | null;
-  }>;
-  /** Coerce translation→null for every entry so all alternates resolve to
-   *  the locale root — used for sitemap rows representing the home item.
-   *  Set by `itemToUrlEntries` when `collection.homeSlug` matches. */
-  forceHome?: boolean;
-}): Array<{ hreflang: string; href: string }> {
-  const byLocale = new Map(args.translations.map((t) => [t.locale, t]));
-  const hrefFor = (t: { locale: string; slug: string | null }): string => {
-    const path = buildLocaleHref({
-      locale: t.locale,
-      translation: args.forceHome ? null : t,
-      section: args.forceHome ? undefined : args.section,
-      strategy: args.urlStrategy,
-      defaultLocale: args.defaultLocale,
-      urlAliases: args.urlAliases
-    });
-    return `${args.origin}${path}`;
-  };
-  const alternates: Array<{ hreflang: string; href: string }> = [];
-  for (const t of args.translations) {
-    alternates.push({ hreflang: t.locale, href: hrefFor(t) });
-  }
-  const def = byLocale.get(args.defaultLocale);
-  if (def) {
-    alternates.push({ hreflang: 'x-default', href: hrefFor(def) });
-  }
+function buildAlternates<T extends { locale: string; slug: string | null }>(
+  translations: T[],
+  defaultLocale: string,
+  hrefFor: (t: T) => string
+): Array<{ hreflang: string; href: string }> {
+  const alternates = translations.map((t) => ({ hreflang: t.locale, href: hrefFor(t) }));
+  const def = translations.find((t) => t.locale === defaultLocale);
+  if (def) alternates.push({ hreflang: 'x-default', href: hrefFor(def) });
   return alternates;
 }
 
