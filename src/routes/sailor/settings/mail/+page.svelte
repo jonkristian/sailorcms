@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
@@ -16,7 +17,6 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
   import Copy from '@lucide/svelte/icons/copy';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
@@ -174,9 +174,7 @@
   <title>{m.settings_mail_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Header title={m.settings_nav_mail_label()} description={m.settings_mail_page_description()} />
-
-<div class="flex flex-col gap-8">
+<SettingsPage>
   {#if failed}
     <div class="bg-destructive/10 flex items-start gap-3 rounded-xl p-4">
       <MailX class="text-destructive mt-0.5 size-5 shrink-0" />
@@ -340,7 +338,7 @@
       </DataTable>
     {/if}
   </SettingsSection>
-</div>
+</SettingsPage>
 
 <SaveBar {dirty} {saving} onSave={save} onDiscard={() => (form = { ...saved })} />
 

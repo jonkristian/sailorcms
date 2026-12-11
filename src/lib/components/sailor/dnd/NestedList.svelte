@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Card from '../Card.svelte';
   import DropMarker from './DropMarker.svelte';
   import { FoldState } from '../fold-state.svelte';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -794,7 +795,7 @@
 
 <!-- A row's checkbox ticks the row (a group's heading, its group; Shift, a range); what
      to do with the selection, select all included, floats at the bottom -->
-<div class={joined ? 'bg-card ring-border rounded-lg ring-1' : 'flex flex-col gap-2'}>
+<Card plain={!joined} class={!joined && 'flex flex-col gap-2'}>
   {#if header && joined && treeNodes.length > 0}
     <div class="border-b">{@render header()}</div>
   {/if}
@@ -962,7 +963,7 @@
       {/each}
     {/if}
   </div>
-</div>
+</Card>
 
 <!-- Delete Confirmation Dialog -->
 <DeleteDialog

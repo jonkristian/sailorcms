@@ -1,5 +1,5 @@
 <script lang="ts">
-  import * as Card from 'sailorcms/components/ui/card/index.js';
+  import Card from '../Card.svelte';
   import * as Tabs from 'sailorcms/components/ui/tabs/index.js';
   import { m } from '$sailor/i18n';
   import { timeAgo } from 'sailorcms/utils/ui/datetime';
@@ -24,27 +24,30 @@
       </Tabs.List>
     </Tabs.Root>
   {/snippet}
-  <Card.Root class="gap-0 px-5 py-1">
+  <Card class="text-sm">
     {#if shown.length}
-      <ol>
+      <ol class="divide-border divide-y">
         {#each shown as item (item.href + item.id + item.updatedAt.getTime())}
           {@const isMe = !!meId && item.user.id === meId}
-          <li class="border-border flex items-center gap-3 border-b py-3 last:border-b-0">
+          <li class="flex items-center gap-3 px-4 py-3">
             <UserAvatar name={item.user.name} image={item.user.image} highlight={isMe} />
             <p class="min-w-0 flex-1">
               <span class="font-semibold">
                 {isMe ? m.dashboard_logbook_you() : item.user.name || m.dashboard_logbook_someone()}
               </span>
               {item.created ? m.dashboard_logbook_created() : m.dashboard_logbook_edited()}
-              <a href={item.href} class="text-primary font-semibold hover:underline">{item.title}</a>
+              <a href={item.href} class="text-primary font-semibold hover:underline">{item.title}</a
+              >
               <span class="text-muted-foreground text-sm">{item.typeLabel}</span>
             </p>
-            <span class="text-muted-foreground shrink-0 text-sm">{timeAgo(item.updatedAt, getUserLocale())}</span>
+            <span class="text-muted-foreground shrink-0 text-sm"
+              >{timeAgo(item.updatedAt, getUserLocale())}</span
+            >
           </li>
         {/each}
       </ol>
     {:else}
-      <p class="text-muted-foreground py-3 text-sm">{m.dashboard_logbook_empty()}</p>
+      <p class="text-muted-foreground p-4 text-sm">{m.dashboard_logbook_empty()}</p>
     {/if}
-  </Card.Root>
+  </Card>
 </DashboardSection>

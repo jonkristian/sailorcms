@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Card from 'sailorcms/components/sailor/Card.svelte';
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -15,11 +17,13 @@
   <title>{m.help_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto flex flex-col gap-8 px-6 pb-10">
-  <Header title={m.help_page_title()} description={m.help_page_description()} />
+<Page narrow>
+  {#snippet header()}
+    <Header title={m.help_page_title()} description={m.help_page_description()} />
+  {/snippet}
 
   <SettingsSection title={m.help_quickstart_title()} description={m.help_quickstart_description()}>
-    <div class="bg-card ring-border flex flex-col gap-6 rounded-xl p-6 ring-1">
+    <Card class="flex flex-col gap-6 p-6">
       <div class="grid gap-6 md:grid-cols-2">
         <div class="flex flex-col gap-1">
           <h3 class="text-sm font-semibold">{m.help_step1_title()}</h3>
@@ -46,7 +50,7 @@
       >
         <Rocket />{m.help_get_started()}<ExternalLink />
       </Button>
-    </div>
+    </Card>
   </SettingsSection>
 
   <SettingsSection title={m.help_docs_title()} description={m.help_docs_description()}>
@@ -69,4 +73,4 @@
       </Button>
     </div>
   </SettingsSection>
-</div>
+</Page>

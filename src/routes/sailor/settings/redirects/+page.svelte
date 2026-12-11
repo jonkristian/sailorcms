@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import { page } from '$app/state';
   import { goto, refreshAll } from '$app/navigation';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -240,196 +241,198 @@
 </svelte:head>
 
 <Header
-  title={m.redirects_title()}
-  description={m.redirects_description()}
   showAddButton={data.canEdit}
   addLabel={m.redirects_new()}
   addButtonAction={() => openDialog({})}
 />
 
-<div class="flex flex-col gap-4">
-  <div class="flex flex-wrap items-center gap-3">
-    <div class="w-full sm:w-auto sm:min-w-72">
-      <SegmentedControl label={m.redirects_title()} options={tabs} value={data.tab} />
-    </div>
-    <SearchField
-      bind:value={tableFilters.searchQuery}
-      oninput={tableFilters.handleSearchInput}
-      placeholder={m.filter_placeholder()}
-      class="w-full sm:w-auto sm:max-w-72 sm:min-w-40 sm:flex-1"
-    />
-    {#if broken}
-      <div class="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
-        <div class="w-full sm:w-auto">
-          <SegmentedControl
-            label={m.redirects_show_label()}
-            options={shows}
-            value={data.ignored ? 'ignored' : 'open'}
-          />
-        </div>
-        <Select.Root
-          type="single"
-          value={data.suggestion ?? 'all'}
-          onValueChange={(value) => goto(hrefWith({ suggestion: value === 'all' ? null : value }))}
-        >
-          <Select.Trigger class="w-full sm:w-44">
-            {suggestionLabel(data.suggestion ?? 'all')}
-          </Select.Trigger>
-          <Select.Content>
-            {#each suggestionFilters as value (value)}
-              <Select.Item {value}>{suggestionLabel(value)}</Select.Item>
-            {/each}
-          </Select.Content>
-        </Select.Root>
-        {#if data.canEdit}
-          <Button
-            variant="outline"
-            size="icon-lg"
-            onclick={refresh}
-            disabled={refreshing}
-            title={m.redirects_refresh_suggestions()}
-            aria-label={m.redirects_refresh_suggestions()}
-          >
-            <RefreshCw class={refreshing ? 'animate-spin' : ''} />
-          </Button>
-        {/if}
+<SettingsPage>
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="w-full sm:w-auto sm:min-w-72">
+        <SegmentedControl label={m.redirects_title()} options={tabs} value={data.tab} />
       </div>
-    {/if}
-  </div>
-
-  <BulkActionsBar
-    selectedCount={selection.selectedCount}
-    totalCount={selection.totalCount}
-    onClear={selection.clearSelection}
-    {labels}
-    actions={bulkActions}
-  />
-
-  <DataTable
-    {items}
-    {columns}
-    selectable={data.canEdit}
-    selectedItems={selection.selectedItems}
-    onSelect={selection.handleSelect}
-    onSelectAll={selection.handleSelectAll}
-    onRowClick={data.canEdit
-      ? (item) => (broken ? redirectLink(item) : editRedirect(item))
-      : undefined}
-    footer={pagination}
-  >
-    {#snippet cellRenderer(item: any, column: { key: string })}
+      <SearchField
+        bind:value={tableFilters.searchQuery}
+        oninput={tableFilters.handleSearchInput}
+        placeholder={m.filter_placeholder()}
+        class="w-full sm:w-auto sm:max-w-72 sm:min-w-40 sm:flex-1"
+      />
       {#if broken}
-        {@const link = item as BrokenLink}
-        {#if column.key === 'path'}
-          <div class="flex min-w-0 flex-col gap-0.5">
-            <span class="font-mono text-[13px] break-all whitespace-normal">{link.path}</span>
-            {#if link.referrer}
-              <span class="text-muted-foreground text-xs break-all whitespace-normal">
-                {m.redirects_from_referrer({ referrer: link.referrer })}
-              </span>
-            {/if}
+        <div class="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
+          <div class="w-full sm:w-auto">
+            <SegmentedControl
+              label={m.redirects_show_label()}
+              options={shows}
+              value={data.ignored ? 'ignored' : 'open'}
+            />
           </div>
-        {:else if column.key === 'hits'}
-          {@render hits(link.hits, link.lastSeenAt)}
-        {:else if column.key === 'suggestion'}
-          {#if link.suggestion}
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <div class="flex min-w-0 items-center gap-2">
-                <span class="truncate text-sm">{link.suggestion.title ?? link.suggestion.to}</span>
-                <Badge
-                  variant={link.suggestion.confidence === 'fuzzy' ? 'outline' : 'secondary'}
-                  class="shrink-0"
-                >
-                  {CONFIDENCE[link.suggestion.confidence]()}
-                </Badge>
-              </div>
-              <span class="text-muted-foreground font-mono text-xs break-all whitespace-normal">
-                {link.suggestion.to}
-              </span>
-            </div>
-          {:else}
-            <span class="text-muted-foreground">–</span>
+          <Select.Root
+            type="single"
+            value={data.suggestion ?? 'all'}
+            onValueChange={(value) =>
+              goto(hrefWith({ suggestion: value === 'all' ? null : value }))}
+          >
+            <Select.Trigger class="w-full sm:w-44">
+              {suggestionLabel(data.suggestion ?? 'all')}
+            </Select.Trigger>
+            <Select.Content>
+              {#each suggestionFilters as value (value)}
+                <Select.Item {value}>{suggestionLabel(value)}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+          {#if data.canEdit}
+            <Button
+              variant="outline"
+              size="icon-lg"
+              onclick={refresh}
+              disabled={refreshing}
+              title={m.redirects_refresh_suggestions()}
+              aria-label={m.redirects_refresh_suggestions()}
+            >
+              <RefreshCw class={refreshing ? 'animate-spin' : ''} />
+            </Button>
           {/if}
-        {/if}
-      {:else}
-        {@const redirect = item as Redirect}
-        {#if column.key === 'from'}
-          <div class={['flex min-w-0 items-center gap-2', { 'opacity-60': !redirect.active }]}>
-            <span class="font-mono text-[13px] break-all whitespace-normal">{redirect.from}</span>
-            {#if !redirect.active}
-              <Badge variant="outline">{m.redirects_off()}</Badge>
-            {/if}
-            {#if redirect.source !== 'manual'}
-              <Badge variant="secondary">
-                {redirect.source === 'auto'
-                  ? m.redirects_source_auto()
-                  : m.redirects_source_import()}
-              </Badge>
-            {/if}
-          </div>
-        {:else if column.key === 'to'}
-          <div class={['flex min-w-0 items-center gap-1.5', { 'opacity-60': !redirect.active }]}>
-            <span class="font-mono text-[13px] break-all whitespace-normal">{redirect.to}</span>
-            {#if isExternal(redirect.to)}
-              <ExternalLink class="text-muted-foreground size-3.5 shrink-0" />
-            {/if}
-          </div>
-        {:else if column.key === 'status'}
-          <span class="font-mono text-[13px]">{redirect.status}</span>
-        {:else if column.key === 'hits'}
-          {@render hits(redirect.hits, redirect.lastHitAt)}
-        {/if}
+        </div>
       {/if}
-    {/snippet}
-    {#snippet rowActions(item: any)}
-      {#if data.canEdit}
+    </div>
+
+    <BulkActionsBar
+      selectedCount={selection.selectedCount}
+      totalCount={selection.totalCount}
+      onClear={selection.clearSelection}
+      {labels}
+      actions={bulkActions}
+    />
+
+    <DataTable
+      {items}
+      {columns}
+      selectable={data.canEdit}
+      selectedItems={selection.selectedItems}
+      onSelect={selection.handleSelect}
+      onSelectAll={selection.handleSelectAll}
+      onRowClick={data.canEdit
+        ? (item) => (broken ? redirectLink(item) : editRedirect(item))
+        : undefined}
+      footer={pagination}
+    >
+      {#snippet cellRenderer(item: any, column: { key: string })}
         {#if broken}
-          <IconAction
-            icon={ArrowRight}
-            label={m.redirects_action_redirect()}
-            onclick={() => redirectLink(item)}
-          />
-          {#if item.ignored}
+          {@const link = item as BrokenLink}
+          {#if column.key === 'path'}
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <span class="font-mono text-[13px] break-all whitespace-normal">{link.path}</span>
+              {#if link.referrer}
+                <span class="text-muted-foreground text-xs break-all whitespace-normal">
+                  {m.redirects_from_referrer({ referrer: link.referrer })}
+                </span>
+              {/if}
+            </div>
+          {:else if column.key === 'hits'}
+            {@render hits(link.hits, link.lastSeenAt)}
+          {:else if column.key === 'suggestion'}
+            {#if link.suggestion}
+              <div class="flex min-w-0 flex-col gap-0.5">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="truncate text-sm">{link.suggestion.title ?? link.suggestion.to}</span
+                  >
+                  <Badge
+                    variant={link.suggestion.confidence === 'fuzzy' ? 'outline' : 'secondary'}
+                    class="shrink-0"
+                  >
+                    {CONFIDENCE[link.suggestion.confidence]()}
+                  </Badge>
+                </div>
+                <span class="text-muted-foreground font-mono text-xs break-all whitespace-normal">
+                  {link.suggestion.to}
+                </span>
+              </div>
+            {:else}
+              <span class="text-muted-foreground">–</span>
+            {/if}
+          {/if}
+        {:else}
+          {@const redirect = item as Redirect}
+          {#if column.key === 'from'}
+            <div class={['flex min-w-0 items-center gap-2', { 'opacity-60': !redirect.active }]}>
+              <span class="font-mono text-[13px] break-all whitespace-normal">{redirect.from}</span>
+              {#if !redirect.active}
+                <Badge variant="outline">{m.redirects_off()}</Badge>
+              {/if}
+              {#if redirect.source !== 'manual'}
+                <Badge variant="secondary">
+                  {redirect.source === 'auto'
+                    ? m.redirects_source_auto()
+                    : m.redirects_source_import()}
+                </Badge>
+              {/if}
+            </div>
+          {:else if column.key === 'to'}
+            <div class={['flex min-w-0 items-center gap-1.5', { 'opacity-60': !redirect.active }]}>
+              <span class="font-mono text-[13px] break-all whitespace-normal">{redirect.to}</span>
+              {#if isExternal(redirect.to)}
+                <ExternalLink class="text-muted-foreground size-3.5 shrink-0" />
+              {/if}
+            </div>
+          {:else if column.key === 'status'}
+            <span class="font-mono text-[13px]">{redirect.status}</span>
+          {:else if column.key === 'hits'}
+            {@render hits(redirect.hits, redirect.lastHitAt)}
+          {/if}
+        {/if}
+      {/snippet}
+      {#snippet rowActions(item: any)}
+        {#if data.canEdit}
+          {#if broken}
             <IconAction
-              icon={Eye}
-              label={m.redirects_action_unignore()}
-              onclick={() => setIgnored([item.id], false)}
+              icon={ArrowRight}
+              label={m.redirects_action_redirect()}
+              onclick={() => redirectLink(item)}
+            />
+            {#if item.ignored}
+              <IconAction
+                icon={Eye}
+                label={m.redirects_action_unignore()}
+                onclick={() => setIgnored([item.id], false)}
+              />
+            {:else}
+              <IconAction
+                icon={EyeOff}
+                label={m.redirects_action_ignore()}
+                onclick={() => setIgnored([item.id], true)}
+              />
+            {/if}
+            <IconAction
+              icon={Trash2}
+              label={m.common_delete()}
+              onclick={() => dropBrokenLinks([item.id])}
             />
           {:else}
             <IconAction
-              icon={EyeOff}
-              label={m.redirects_action_ignore()}
-              onclick={() => setIgnored([item.id], true)}
+              icon={Pencil}
+              label={m.table_action_edit()}
+              onclick={() => editRedirect(item)}
             />
+            <IconAction icon={Trash2} label={m.common_delete()} onclick={() => askDelete([item])} />
           {/if}
-          <IconAction
-            icon={Trash2}
-            label={m.common_delete()}
-            onclick={() => dropBrokenLinks([item.id])}
-          />
-        {:else}
-          <IconAction
-            icon={Pencil}
-            label={m.table_action_edit()}
-            onclick={() => editRedirect(item)}
-          />
-          <IconAction icon={Trash2} label={m.common_delete()} onclick={() => askDelete([item])} />
         {/if}
-      {/if}
-    {/snippet}
-    {#snippet empty()}
-      <p class="text-muted-foreground text-sm">
-        {#if data.search}
-          {m.table_no_results()}
-        {:else if broken}
-          {data.ignored ? m.redirects_empty_ignored() : m.redirects_empty_broken()}
-        {:else}
-          {m.redirects_empty()}
-        {/if}
-      </p>
-    {/snippet}
-  </DataTable>
-</div>
+      {/snippet}
+      {#snippet empty()}
+        <p class="text-muted-foreground text-sm">
+          {#if data.search}
+            {m.table_no_results()}
+          {:else if broken}
+            {data.ignored ? m.redirects_empty_ignored() : m.redirects_empty_broken()}
+          {:else}
+            {m.redirects_empty()}
+          {/if}
+        </p>
+      {/snippet}
+    </DataTable>
+  </div>
+</SettingsPage>
 
 {#snippet hits(count: number, last: Date | null)}
   <div class="flex flex-col items-end">

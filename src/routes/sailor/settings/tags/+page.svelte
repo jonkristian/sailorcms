@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
@@ -11,7 +12,6 @@
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
   import { deleteTag } from 'sailorcms/remote/tags.remote.js';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import { m } from '$sailor/i18n';
   import { pluralize } from 'sailorcms/utils/ui/text';
 
@@ -65,9 +65,7 @@
   <title>{m.settings_taggables_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Header title={m.settings_nav_tags_label()} description={m.settings_taggables_description()} />
-
-<div class="flex flex-col gap-8">
+<SettingsPage>
   <SettingsSection
     title={m.settings_taggables_all_heading()}
     meta={m.settings_taggables_stats({ inUse: data.stats.inUse, unused: data.stats.unused })}
@@ -115,7 +113,7 @@
       {/snippet}
     </DataTable>
   </SettingsSection>
-</div>
+</SettingsPage>
 
 {#snippet pagination()}
   {#if data.pagination}

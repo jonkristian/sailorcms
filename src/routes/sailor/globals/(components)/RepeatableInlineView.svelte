@@ -1,5 +1,6 @@
 <script lang="ts">
   import { deleteItems } from './delete-items';
+  import GlobalEmpty from './GlobalEmpty.svelte';
   import FieldRenderer from 'sailorcms/components/sailor/fields/FieldRenderer.svelte';
   import { toast, requirePermission } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
@@ -259,66 +260,70 @@
   }
 </script>
 
-<div class="relative pt-2">
-  <NestedList
-    data={localItems}
-    showSelection={canDelete}
-    onDataChange={handleDataChange}
-    onRemove={canDelete ? handleRemoveItem : undefined}
-    onBulkDelete={canDelete ? handleBulkDelete : undefined}
-  >
-    {#snippet children({
-      node,
-      handleDelete,
-      dragHandleAttributes,
-      showSelection = false,
-      isSelected = false,
-      onSelectNode
-    }: {
-      node: FlatItem;
-      handleDelete: (id: string) => void;
-      dragHandleAttributes: Record<string, any>;
-      showSelection?: boolean;
-      isSelected?: boolean;
-      onSelectNode?: (checked: boolean) => void;
-    })}
-      {@const item = node}
-      {@const actualIndex = localItems.findIndex((i) => i.id === item.id)}
+{#if localItems.length === 0}
+  <GlobalEmpty {global} {canCreate} onAdd={addItem} />
+{:else}
+  <div class="relative pt-2">
+    <NestedList
+      data={localItems}
+      showSelection={canDelete}
+      onDataChange={handleDataChange}
+      onRemove={canDelete ? handleRemoveItem : undefined}
+      onBulkDelete={canDelete ? handleBulkDelete : undefined}
+    >
+      {#snippet children({
+        node,
+        handleDelete,
+        dragHandleAttributes,
+        showSelection = false,
+        isSelected = false,
+        onSelectNode
+      }: {
+        node: FlatItem;
+        handleDelete: (id: string) => void;
+        dragHandleAttributes: Record<string, any>;
+        showSelection?: boolean;
+        isSelected?: boolean;
+        onSelectNode?: (checked: boolean) => void;
+      })}
+        {@const item = node}
+        {@const actualIndex = localItems.findIndex((i) => i.id === item.id)}
 
-      <DraggableCard
-        title={getDisplayTitle(item, global)}
-        badges={relationBadges(item, global.fields)}
-        open={fold.isOpen(item.id)}
-        onToggle={() => fold.toggle(item.id)}
-        onRemove={canDelete ? () => handleDelete(item.id) : undefined}
-        showRemove={canDelete}
-        dragAttributes={dragHandleAttributes}
-        {showSelection}
-        {isSelected}
-        {onSelectNode}
-        tags={localItems[actualIndex]?.tags || []}
-        featured={item.featured || false}
-        status={statusToggleEnabled ? localItems[actualIndex]?.status : undefined}
-        {statusOptions}
-        onStatusToggle={statusToggleEnabled && canUpdate
-          ? (next) => handleStatusToggle(item.id, next)
-          : undefined}
-      >
-        {#snippet children()}
-          {#each formFields as { key, field } (key)}
-            <FieldRenderer
-              {field}
-              value={localItems[actualIndex]?.[key]}
-              fieldKey={key}
-              titleValue={getTitleValue(localItems[actualIndex], key)}
-              currentItemId={item.id}
-              entityType="global_{global.slug}"
-              readonly={!canUpdate}
-              onChange={(value) => handleFieldChange(item.id, key, value)}
-            />
-          {/each}
-        {/snippet}
-      </DraggableCard>
-    {/snippet}
-  </NestedList>
-</div>
+        <DraggableCard
+          title={getDisplayTitle(item, global)}
+          badges={relationBadges(item, global.fields)}
+          open={fold.isOpen(item.id)}
+          onToggle={() => fold.toggle(item.id)}
+          onRemove={canDelete ? () => handleDelete(item.id) : undefined}
+          showRemove={canDelete}
+          dragAttributes={dragHandleAttributes}
+          {showSelection}
+          {isSelected}
+          {onSelectNode}
+          tags={localItems[actualIndex]?.tags || []}
+          featured={item.featured || false}
+          status={statusToggleEnabled ? localItems[actualIndex]?.status : undefined}
+          {statusOptions}
+          onStatusToggle={statusToggleEnabled && canUpdate
+            ? (next) => handleStatusToggle(item.id, next)
+            : undefined}
+        >
+          {#snippet children()}
+            {#each formFields as { key, field } (key)}
+              <FieldRenderer
+                {field}
+                value={localItems[actualIndex]?.[key]}
+                fieldKey={key}
+                titleValue={getTitleValue(localItems[actualIndex], key)}
+                currentItemId={item.id}
+                entityType="global_{global.slug}"
+                readonly={!canUpdate}
+                onChange={(value) => handleFieldChange(item.id, key, value)}
+              />
+            {/each}
+          {/snippet}
+        </DraggableCard>
+      {/snippet}
+    </NestedList>
+  </div>
+{/if}

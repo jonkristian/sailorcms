@@ -1,8 +1,8 @@
 <script lang="ts">
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { formatJson } from 'sailorcms/core/ui/syntax-highlighting';
@@ -237,9 +237,7 @@
   {/if}
 {/snippet}
 
-<Header title={m.settings_nav_database_label()} description={m.settings_db_description()} />
-
-<div class="flex flex-col gap-8">
+<SettingsPage>
   <p class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
     {#each stats as stat (stat.label)}
       <span class="flex items-center gap-1.5">
@@ -276,7 +274,7 @@
       </DataTable>
     </SettingsSection>
   {/if}
-</div>
+</SettingsPage>
 
 <Dialog.Root
   open={selected !== null}

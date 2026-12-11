@@ -321,13 +321,6 @@
   const stepIndex = $derived(isMediaLibraryImport && currentStep === 4 ? 3 : currentStep);
 </script>
 
-{#snippet intro(title: string, text?: string)}
-  <div class="flex flex-col gap-0.5">
-    <h3 class="font-bold">{title}</h3>
-    {#if text}<p class="text-muted-foreground text-[13px]">{text}</p>{/if}
-  </div>
-{/snippet}
-
 {#snippet fieldSelect(key: MappingKey, types: string[])}
   <Select.Root
     type="single"
@@ -434,7 +427,7 @@
 
   <!-- Step 1: connect -->
   {#if currentStep === 1}
-    <section class="flex flex-col gap-3">
+    <SettingsSection>
       <SettingsCard>
         <SettingRow id="base-url" label={m.wp_field_site_url()} hint={m.wp_field_site_url_help()}>
           <Input
@@ -484,7 +477,7 @@
         !isApiConfigValid || loadingPreview,
         loadingPreview
       )}
-    </section>
+    </SettingsSection>
   {/if}
 
   <!-- Step 2: what to import -->
@@ -545,17 +538,19 @@
 
   <!-- Step 3: field mapping, skipped for the media library -->
   {#if currentStep === 3 && !isMediaLibraryImport}
-    <section class="flex flex-col gap-3">
+    {@const mapping = !loadingFields && availableFields.length > 0}
+    <SettingsSection
+      title={mapping
+        ? m.wp_field_mapping_for({ label: selectedPostTypeData?.label || selectedPostType })
+        : undefined}
+      description={mapping ? m.wp_field_mapping_description({ type: selectedPostType }) : undefined}
+    >
       {#if loadingFields}
         <p class="text-muted-foreground flex items-center gap-2 text-sm">
           <WakeLoader label={m.wp_loading_fields()} />
           {m.wp_loading_fields()}
         </p>
       {:else if availableFields.length > 0}
-        {@render intro(
-          m.wp_field_mapping_for({ label: selectedPostTypeData?.label || selectedPostType }),
-          m.wp_field_mapping_description({ type: selectedPostType })
-        )}
         <SettingsCard>
           <SettingRow id="map-content" label={m.wp_field_content()}>
             {@render fieldSelect('content', ['wysiwyg', 'textarea', 'text'])}
@@ -613,13 +608,12 @@
         m.wp_button_continue_summary(),
         availableFields.length === 0
       )}
-    </section>
+    </SettingsSection>
   {/if}
 
   <!-- Step 4: summary and import -->
   {#if currentStep === 4}
-    <section class="flex flex-col gap-3">
-      {@render intro(m.wp_ready_title())}
+    <SettingsSection title={m.wp_ready_title()}>
       <SettingsCard>
         <SettingRow label={m.wp_summary_heading()}>
           {#if isMediaLibraryImport}
@@ -688,7 +682,7 @@
         importing,
         importing
       )}
-    </section>
+    </SettingsSection>
   {/if}
 
   {#if importing}

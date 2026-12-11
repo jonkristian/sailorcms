@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import PrefillNotice from 'sailorcms/components/sailor/PrefillNotice.svelte';
   import type { PageData } from './$types';
@@ -144,7 +145,7 @@
           })}
       />
     {:else}
-      <div class="container mx-auto px-6">
+      <Page>
         <Header
           title={data.global.name.plural}
           description={data.global.description}
@@ -239,7 +240,7 @@
           <!-- Fallback for unknown dataType -->
           <EmptyState text={m.global_unknown_type({ type: String(data.global.dataType) })} />
         {/if}
-      </div>
+      </Page>
     {/if}
   {/key}
 </OverlayLoader>

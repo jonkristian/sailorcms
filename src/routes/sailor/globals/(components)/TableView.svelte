@@ -1,10 +1,9 @@
 <script lang="ts">
+  import GlobalEmpty from './GlobalEmpty.svelte';
   import { deleteItems } from './delete-items';
-  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
   import type { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import { Plus, Pencil, Trash2 } from '@lucide/svelte';
+  import { Pencil, Trash2 } from '@lucide/svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { goto } from '$app/navigation';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
@@ -115,18 +114,7 @@
 
 <div class="flex flex-col gap-6">
   {#if items.length === 0}
-    <EmptyState
-      title={m.globals_table_empty_title({ plural: global.name.plural.toLowerCase() })}
-      text={global.options?.readonly
-        ? m.globals_table_empty_readonly({ plural: global.name.plural })
-        : m.globals_table_empty_text({ singular: global.name.singular.toLowerCase() })}
-    >
-      {#if onAddNew && !global.options?.readonly}
-        <Button onclick={onAddNew}>
-          <Plus />{m.globals_table_add_button({ label: global.name.singular })}
-        </Button>
-      {/if}
-    </EmptyState>
+    <GlobalEmpty {global} onAdd={onAddNew} />
   {:else}
     <!-- Table Controls with BulkActionsBar -->
     <BulkActionsBar

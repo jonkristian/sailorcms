@@ -1,4 +1,5 @@
-# 🌊 Sailor CMS
+<p align="center"><img src="src/lib/sailor/assets/emblem-tile.svg" alt="" width="72" height="72"></p>
+<h1 align="center">Sailor CMS</h1>
 
 A **smooth Sailin'** template-driven CMS that installs into your existing SvelteKit project. Define your content structure and Sailor generates your database schema and admin interface.
 

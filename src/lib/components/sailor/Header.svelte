@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Component, Snippet } from 'svelte';
+  import { onDestroy, type Component, type Snippet } from 'svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import Plus from '@lucide/svelte/icons/plus';
@@ -11,7 +11,7 @@
   import WaveHeader from './harbour/WaveHeader.svelte';
   import Breadcrumbs from './Breadcrumbs.svelte';
   import HeaderActions from './HeaderActions.svelte';
-  import { isHeaderNested } from './header-context';
+  import { getHeaderSection } from './header-context.svelte';
   import Kbd from './Kbd.svelte';
   import { inDialog, isTyping } from './editor/editor-layout.svelte';
 
@@ -71,12 +71,32 @@
 
   const AddIcon = $derived(addIcon);
 
-  // Inside a section that has its own page header (settings), render as a section heading
-  const nested = isHeaderNested();
+  // In a section whose layout draws the header (settings), hand this page's part up to it
+  const section = getHeaderSection();
+  if (section) {
+    onDestroy(
+      section.claim(() => ({
+        itemCount,
+        showCountBadge,
+        showAddButton,
+        addButtonAction,
+        addLabel,
+        addIcon,
+        addKey,
+        showExpandCollapseButton,
+        expandCollapseAction,
+        expanded,
+        submitting,
+        meta,
+        actions,
+        primary
+      }))
+    );
+  }
 
   // N (or the given key) adds, like the button
   function handleKeys(e: KeyboardEvent) {
-    if (!showAddButton || submitting || !addButtonAction) return;
+    if (section || !showAddButton || submitting || !addButtonAction) return;
     if (
       e.key.toLowerCase() !== addKey.toLowerCase() ||
       e.ctrlKey ||
@@ -104,17 +124,16 @@
       ]}
     >
       <div class={compact ? 'order-2' : undefined}>
-        {#if eyebrow}{@render eyebrow()}{:else if !nested}<Breadcrumbs parentsOnly />{/if}
+        {#if eyebrow}{@render eyebrow()}{:else}<Breadcrumbs parentsOnly />{/if}
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <svelte:element
-          this={nested ? 'h2' : 'h1'}
-          class={nested
-            ? 'text-xl font-bold'
-            : compact
-              ? 'text-lg font-bold'
-              : 'text-[28px] leading-tight font-extrabold tracking-tight'}>{title}</svelte:element
+        <h1
+          class={compact
+            ? 'text-lg font-bold'
+            : 'text-[28px] leading-tight font-extrabold tracking-tight'}
         >
+          {title}
+        </h1>
         {#if showCountBadge}
           <Badge variant="secondary">
             {itemCount}
@@ -136,8 +155,7 @@
           onclick={handleExpandCollapse}
         />
       {/if}
-      <!-- Once per page: a nested header's page header already has them -->
-      {#if !nested}<HeaderActions />{/if}
+      <HeaderActions />
       {@render primary?.()}
       {#if showAddButton}
         <Button
@@ -160,9 +178,7 @@
 
 <svelte:window onkeydown={handleKeys} />
 
-{#if nested}
-  <div class="mb-6">{@render content()}</div>
-{:else}
+{#if !section}
   <!-- The negative margin lets the header span the full main area from inside a page container -->
   <WaveHeader
     saveState={submitting ? 'saving' : 'idle'}

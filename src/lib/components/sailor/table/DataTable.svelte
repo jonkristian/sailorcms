@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Card from '../Card.svelte';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import { FoldState, parentIds } from '../fold-state.svelte';
   import { GripVertical, ChevronUp, ChevronDown, ChevronRight } from '@lucide/svelte';
@@ -444,7 +445,7 @@
   }
 </script>
 
-<div class="bg-card ring-border relative overflow-hidden rounded-xl ring-1">
+<Card class="relative overflow-hidden">
   <!-- Drop indicator overlay -->
   {#if isDragging && dragOverIndex !== -1 && draggedIndex !== dragOverIndex && sortable}
     {#if dropPosition === 'inside'}
@@ -692,4 +693,4 @@
   {#if footer}
     <div class="border-t px-4 py-2.5">{@render footer()}</div>
   {/if}
-</div>
+</Card>

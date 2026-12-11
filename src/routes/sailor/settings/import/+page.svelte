@@ -1,10 +1,10 @@
 <script lang="ts">
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import type { Component } from 'svelte';
   import { refreshAll } from '$app/navigation';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
   import SettingRow from 'sailorcms/components/sailor/settings/SettingRow.svelte';
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
@@ -51,9 +51,7 @@
   <title>{m.import_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Header title={m.settings_nav_import_label()} description={m.import_page_description()} />
-
-<div class="flex flex-col gap-8">
+<SettingsPage>
   <SettingsCard title={m.import_tab_wordpress()}>
     <SettingRow id="import-target" label={m.import_target_label()}>
       <Select.Root type="single" value={target} onValueChange={pickTarget}>
@@ -98,4 +96,4 @@
       <Badge variant="secondary" class="self-start">{m.export_coming_soon()}</Badge>
     </SettingRow>
   </SettingsCard>
-</div>
+</SettingsPage>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Card from 'sailorcms/components/sailor/Card.svelte';
   import EditorLayout from 'sailorcms/components/sailor/editor/EditorLayout.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { untrack } from 'svelte';
@@ -204,7 +205,7 @@
 <EditorLayout wide={power} settings={!power && sidebarFields.length ? settingsPanel : undefined}>
   <PrefillNotice from={item?._localePrefilledFrom} locale={locale.currentLocale ?? null} />
   {#if power}
-    <section class="bg-card ring-border flex flex-col gap-3 rounded-lg p-4 ring-1">
+    <Card element="section" class="flex flex-col gap-3 p-4">
       <PropertySheet
         fields={[...columnFields, ...sidebarFields]}
         {values}
@@ -216,15 +217,13 @@
         <SEOFields formData={values} {entityType} titleValue={values.title} onChange={setField} />
       {/if}
       <div class="border-t pt-3"><ItemHistory {item} inline /></div>
-    </section>
+    </Card>
   {:else if columnFields.length}
-    <div
-      class={editing
-        ? 'flex flex-col gap-6'
-        : 'bg-card ring-border divide-border divide-y rounded-xl px-6 ring-1'}
-    >
-      {@render fieldList(columnFields, 'main')}
-    </div>
+    {#if editing}
+      <div class="flex flex-col gap-6">{@render fieldList(columnFields, 'main')}</div>
+    {:else}
+      <Card divided class="px-6">{@render fieldList(columnFields, 'main')}</Card>
+    {/if}
   {:else}
     <EmptyState
       icon={Puzzle}

@@ -1,7 +1,7 @@
 <script lang="ts">
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import { m } from '$sailor/i18n';
   import type {
@@ -54,9 +54,7 @@
   <title>{m.settings_roles_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Header title={m.settings_nav_roles_label()} description={m.settings_roles_description()} />
-
-<div class="flex flex-col gap-8">
+<SettingsPage>
   <SettingsSection
     title={m.settings_roles_card_title()}
     description={m.settings_roles_card_description()}
@@ -108,4 +106,4 @@
       {/snippet}
     </DataTable>
   </SettingsSection>
-</div>
+</SettingsPage>

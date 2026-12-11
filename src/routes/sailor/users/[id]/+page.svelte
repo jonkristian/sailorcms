@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import { untrack } from 'svelte';
   import { goto, refreshAll } from '$app/navigation';
   import { page } from '$app/state';
@@ -155,163 +156,159 @@
   <title>{data.isCreateMode ? m.users_create_title() : m.users_edit_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto flex flex-col gap-8 px-6 pb-10">
-  <Header
-    title={data.isCreateMode
-      ? m.users_create_title()
-      : saved.name || saved.email || m.users_edit_title()}
-    description={data.isCreateMode
-      ? m.users_create_card_description()
-      : m.users_edit_card_description()}
-    submitting={saving}
-  >
-    {#snippet eyebrow()}
-      <EditorEyebrow back={{ label: m.nav_users(), href: '/sailor/users' }} />
-    {/snippet}
-    {#snippet meta()}
-      {#if data.targetUser}
-        {@const user = data.targetUser}
-        <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <span class="flex items-center gap-2">
-            <UserAvatar name={user.name || user.email} highlight={isMe} class="size-6" />
-            <Badge variant="secondary" class={getRoleColor(user.role || '')}>
-              {user.role || m.users_summary_role_not_set()}
-            </Badge>
-          </span>
-          <span>{m.users_summary_member_since()} {since(user.created_at)}</span>
-          <span>{m.users_summary_last_updated()} {since(user.updated_at)}</span>
-          <button
-            type="button"
-            class="hover:text-foreground flex items-center gap-1.5"
-            title={user.id}
-            onclick={() => copyUserId(user.id)}
-          >
-            {m.users_summary_user_id()}
-            <code class="text-xs">{shortenUserId(user.id)}</code>
-            <Copy class="size-3.5" />
-          </button>
-        </div>
-      {/if}
-    {/snippet}
-    {#snippet primary()}
-      {#if data.isCreateMode}
-        <Button
-          type="submit"
-          form="user-form"
-          size="lg"
-          class="px-4 font-semibold"
-          disabled={saving}
-        >
-          {#if saving}<WakeLoader label={m.common_creating()} />{:else}<UserPlus />{/if}
-          {m.users_create_button()}
-        </Button>
-      {/if}
-    {/snippet}
-  </Header>
-
-  <div class="flex w-full max-w-4xl flex-col gap-8">
-    <form id="user-form" class="flex flex-col gap-8" onsubmit={submit}>
-      <SettingsCard description={data.isCreateMode ? m.users_help_account_setup_text() : undefined}>
-        <SettingRow id="name" label={m.users_field_name()}>
-          <Input
-            id="name"
-            bind:value={values.name}
-            placeholder={m.users_field_name_placeholder()}
-            autocomplete="off"
-            required
-          />
-        </SettingRow>
-        <SettingRow id="email" label={m.users_field_email()}>
-          <Input
-            id="email"
-            type="email"
-            bind:value={values.email}
-            placeholder={m.users_field_email_placeholder()}
-            autocomplete="off"
-            required
-          />
-        </SettingRow>
-        <SettingRow id="role" label={m.users_field_role()} hint={selectedRole?.description}>
-          <Select.Root
-            type="single"
-            value={values.role}
-            onValueChange={(value) => (values.role = value || 'user')}
-          >
-            <Select.Trigger id="role" class="w-full">
-              {selectedRole?.label ?? m.users_select_role()}
-            </Select.Trigger>
-            <Select.Content>
-              {#each roleOptions as option (option.value)}
-                <Select.Item value={option.value}>
-                  <div class="flex flex-col">
-                    <span class="font-medium">{option.label}</span>
-                    <span class="text-muted-foreground text-xs">{option.description}</span>
-                  </div>
-                </Select.Item>
-              {/each}
-            </Select.Content>
-          </Select.Root>
-        </SettingRow>
-      </SettingsCard>
-
-      <SettingsCard>
-        <SettingRow
-          id="password"
-          label={data.isCreateMode ? m.users_field_password() : m.users_field_new_password()}
-          hint={data.isCreateMode
-            ? m.users_field_password_create_help()
-            : m.users_field_password_edit_help()}
-        >
-          <Input
-            id="password"
-            type="password"
-            bind:value={password}
-            placeholder={data.isCreateMode
-              ? m.users_field_password_create_placeholder()
-              : m.users_field_password_edit_placeholder()}
-            autocomplete="new-password"
-            required={data.isCreateMode}
-          />
-        </SettingRow>
-        <SettingRow
-          id="confirmPassword"
-          label={data.isCreateMode
-            ? m.users_field_confirm_password()
-            : m.users_field_confirm_new_password()}
-        >
-          <Input
-            id="confirmPassword"
-            type="password"
-            bind:value={confirmPassword}
-            placeholder={data.isCreateMode
-              ? m.users_field_confirm_password_create_placeholder()
-              : m.users_field_confirm_password_edit_placeholder()}
-            autocomplete="new-password"
-            required={data.isCreateMode || password !== ''}
-            aria-invalid={mismatch}
-          />
-          {#if mismatch}
-            <p class="text-destructive text-[13px]">{m.toast_passwords_no_match()}</p>
-          {/if}
-        </SettingRow>
-      </SettingsCard>
-    </form>
-
-    {#if data.targetUser && !isMe}
-      <SettingsCard title={m.users_danger_zone()} danger>
-        <SettingRow label={m.users_delete_button()} hint={m.users_danger_description()}>
+<Page narrow>
+  {#snippet header()}
+    <Header
+      title={data.isCreateMode
+        ? m.users_create_title()
+        : saved.name || saved.email || m.users_edit_title()}
+      description={data.isCreateMode
+        ? m.users_create_card_description()
+        : m.users_edit_card_description()}
+      submitting={saving}
+    >
+      {#snippet eyebrow()}
+        <EditorEyebrow back={{ label: m.nav_users(), href: '/sailor/users' }} />
+      {/snippet}
+      {#snippet meta()}
+        {#if data.targetUser}
+          {@const user = data.targetUser}
+          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <span class="flex items-center gap-2">
+              <UserAvatar name={user.name || user.email} highlight={isMe} class="size-6" />
+              <Badge variant="secondary" class={getRoleColor(user.role || '')}>
+                {user.role || m.users_summary_role_not_set()}
+              </Badge>
+            </span>
+            <span>{m.users_summary_member_since()} {since(user.created_at)}</span>
+            <span>{m.users_summary_last_updated()} {since(user.updated_at)}</span>
+            <button
+              type="button"
+              class="hover:text-foreground flex items-center gap-1.5"
+              title={user.id}
+              onclick={() => copyUserId(user.id)}
+            >
+              {m.users_summary_user_id()}
+              <code class="text-xs">{shortenUserId(user.id)}</code>
+              <Copy class="size-3.5" />
+            </button>
+          </div>
+        {/if}
+      {/snippet}
+      {#snippet primary()}
+        {#if data.isCreateMode}
           <Button
-            variant="destructive"
-            class="self-start"
-            onclick={() => (deleteDialogOpen = true)}
+            type="submit"
+            form="user-form"
+            size="lg"
+            class="px-4 font-semibold"
+            disabled={saving}
           >
-            <Trash2 />{m.users_delete_button()}
+            {#if saving}<WakeLoader label={m.common_creating()} />{:else}<UserPlus />{/if}
+            {m.users_create_button()}
           </Button>
-        </SettingRow>
-      </SettingsCard>
-    {/if}
-  </div>
-</div>
+        {/if}
+      {/snippet}
+    </Header>
+  {/snippet}
+
+  <form id="user-form" class="flex flex-col gap-8" onsubmit={submit}>
+    <SettingsCard description={data.isCreateMode ? m.users_help_account_setup_text() : undefined}>
+      <SettingRow id="name" label={m.users_field_name()}>
+        <Input
+          id="name"
+          bind:value={values.name}
+          placeholder={m.users_field_name_placeholder()}
+          autocomplete="off"
+          required
+        />
+      </SettingRow>
+      <SettingRow id="email" label={m.users_field_email()}>
+        <Input
+          id="email"
+          type="email"
+          bind:value={values.email}
+          placeholder={m.users_field_email_placeholder()}
+          autocomplete="off"
+          required
+        />
+      </SettingRow>
+      <SettingRow id="role" label={m.users_field_role()} hint={selectedRole?.description}>
+        <Select.Root
+          type="single"
+          value={values.role}
+          onValueChange={(value) => (values.role = value || 'user')}
+        >
+          <Select.Trigger id="role" class="w-full">
+            {selectedRole?.label ?? m.users_select_role()}
+          </Select.Trigger>
+          <Select.Content>
+            {#each roleOptions as option (option.value)}
+              <Select.Item value={option.value}>
+                <div class="flex flex-col">
+                  <span class="font-medium">{option.label}</span>
+                  <span class="text-muted-foreground text-xs">{option.description}</span>
+                </div>
+              </Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      </SettingRow>
+    </SettingsCard>
+
+    <SettingsCard>
+      <SettingRow
+        id="password"
+        label={data.isCreateMode ? m.users_field_password() : m.users_field_new_password()}
+        hint={data.isCreateMode
+          ? m.users_field_password_create_help()
+          : m.users_field_password_edit_help()}
+      >
+        <Input
+          id="password"
+          type="password"
+          bind:value={password}
+          placeholder={data.isCreateMode
+            ? m.users_field_password_create_placeholder()
+            : m.users_field_password_edit_placeholder()}
+          autocomplete="new-password"
+          required={data.isCreateMode}
+        />
+      </SettingRow>
+      <SettingRow
+        id="confirmPassword"
+        label={data.isCreateMode
+          ? m.users_field_confirm_password()
+          : m.users_field_confirm_new_password()}
+      >
+        <Input
+          id="confirmPassword"
+          type="password"
+          bind:value={confirmPassword}
+          placeholder={data.isCreateMode
+            ? m.users_field_confirm_password_create_placeholder()
+            : m.users_field_confirm_password_edit_placeholder()}
+          autocomplete="new-password"
+          required={data.isCreateMode || password !== ''}
+          aria-invalid={mismatch}
+        />
+        {#if mismatch}
+          <p class="text-destructive text-[13px]">{m.toast_passwords_no_match()}</p>
+        {/if}
+      </SettingRow>
+    </SettingsCard>
+  </form>
+
+  {#if data.targetUser && !isMe}
+    <SettingsCard title={m.users_danger_zone()} danger>
+      <SettingRow label={m.users_delete_button()} hint={m.users_danger_description()}>
+        <Button variant="destructive" class="self-start" onclick={() => (deleteDialogOpen = true)}>
+          <Trash2 />{m.users_delete_button()}
+        </Button>
+      </SettingRow>
+    </SettingsCard>
+  {/if}
+</Page>
 
 <SaveBar {dirty} {saving} onSave={() => save()} onDiscard={discard} />
 

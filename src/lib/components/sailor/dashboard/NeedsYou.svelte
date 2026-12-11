@@ -15,7 +15,7 @@
 </script>
 
 <script lang="ts">
-  import * as Card from 'sailorcms/components/ui/card/index.js';
+  import Card from '../Card.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { m } from '$sailor/i18n';
@@ -28,11 +28,11 @@
   title={m.dashboard_needs_title()}
   hint={needs.length ? m.dashboard_needs_hint({ count: needs.length }) : undefined}
 >
-  <Card.Root class="gap-0 py-0">
+  <Card class="text-sm">
     {#if needs.length}
       <ul class="divide-border divide-y">
         {#each needs as need, i (need.key)}
-          <li class="flex items-center gap-4 px-5 py-4">
+          <li class="flex items-center gap-4 p-4">
             <span
               class={[
                 'flex size-9 shrink-0 items-center justify-center rounded-lg',
@@ -56,9 +56,9 @@
         {/each}
       </ul>
     {:else}
-      <p class="text-muted-foreground flex items-center gap-2 px-5 py-4">
+      <p class="text-muted-foreground flex items-center gap-2 p-4">
         <CircleCheck class="text-success size-4" />{m.dashboard_needs_empty()}
       </p>
     {/if}
-  </Card.Root>
+  </Card>
 </DashboardSection>

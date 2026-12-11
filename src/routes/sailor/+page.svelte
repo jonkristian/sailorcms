@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -110,7 +111,7 @@
   <title>{m.dashboard_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto px-6">
+<Page>
   <Header title={greeting}>
     {#snippet eyebrow()}
       <p class="text-muted-foreground text-sm first-letter:uppercase">
@@ -165,4 +166,4 @@
       {#if canViewFiles}<RecentMedia files={dash.files.recent as any} />{/if}
     </aside>
   </div>
-</div>
+</Page>

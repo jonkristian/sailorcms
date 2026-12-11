@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -55,7 +56,7 @@
   <title>{m.users_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto flex flex-col gap-4 px-6 pb-10">
+<Page>
   <Header
     title={m.users_page_title()}
     description={m.users_page_description()}
@@ -142,7 +143,7 @@
       {/if}
     {/snippet}
   </DataTable>
-</div>
+</Page>
 
 <!-- Deleting a user hands their content to someone else, so it has its own dialog -->
 <UserBulkDeleteDialog

@@ -1,7 +1,5 @@
 <script lang="ts">
-  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Plus } from '@lucide/svelte';
+  import GlobalEmpty from './GlobalEmpty.svelte';
   import { toast } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
   import { refreshAll } from '$app/navigation';
@@ -193,18 +191,7 @@
 
 <div class="flex flex-col gap-4">
   {#if items.length === 0}
-    <EmptyState
-      title={m.globals_table_empty_title({ plural: global.name.plural.toLowerCase() })}
-      text={canCreate
-        ? m.globals_table_empty_text({ singular: global.name.singular.toLowerCase() })
-        : m.globals_no_create_permission()}
-    >
-      {#if canCreate}
-        <Button onclick={handleAddNew}>
-          <Plus />{m.globals_table_add_button({ label: global.name.singular })}
-        </Button>
-      {/if}
-    </EmptyState>
+    <GlobalEmpty {global} {canCreate} onAdd={handleAddNew} />
   {:else}
     <NestedList
       {fold}

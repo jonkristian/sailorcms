@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
   import Globe from '@lucide/svelte/icons/globe';
@@ -220,231 +221,227 @@
   </div>
 {/snippet}
 
-<div class="container mx-auto flex flex-col gap-8 px-6 pb-10">
-  <Header title={m.account_page_title()} description={m.account_page_description()} />
+<Page narrow>
+  {#snippet header()}
+    <Header title={m.account_page_title()} description={m.account_page_description()} />
+  {/snippet}
 
-  <div class="flex max-w-4xl flex-col gap-8">
-    <SettingsCard
-      title={m.account_profile_card_title()}
-      description={m.account_profile_card_description()}
+  <SettingsCard
+    title={m.account_profile_card_title()}
+    description={m.account_profile_card_description()}
+  >
+    <SettingRow id="name" label={m.account_field_name()}>
+      <Input
+        id="name"
+        bind:value={values.name}
+        placeholder={m.account_field_name_placeholder()}
+        required
+      />
+    </SettingRow>
+    <SettingRow id="email" label={m.account_field_email()} hint={m.account_field_email_help()}>
+      <Input id="email" type="email" value={data.user?.email || ''} disabled />
+      <p class="text-muted-foreground flex items-center gap-1.5 text-[13px]">
+        {#if data.user?.email_verified}
+          <CircleCheck class="text-success size-3.5" />{m.account_overview_email_verified()}
+        {:else}
+          <CircleAlert class="size-3.5" />{m.account_overview_email_unverified()}
+        {/if}
+      </p>
+    </SettingRow>
+    <SettingRow
+      id="language"
+      label={m.account_field_language()}
+      hint={m.account_field_language_help()}
     >
-      <SettingRow id="name" label={m.account_field_name()}>
+      <Select.Root
+        type="single"
+        value={values.language}
+        onValueChange={(v) => (values.language = v ?? values.language)}
+      >
+        <Select.Trigger id="language" class="w-full">
+          {LANGUAGE_OPTIONS.find((o) => o.value === values.language)?.label ?? values.language}
+        </Select.Trigger>
+        <Select.Content>
+          {#each LANGUAGE_OPTIONS as opt (opt.value)}
+            <Select.Item value={opt.value}>{opt.label}</Select.Item>
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </SettingRow>
+    <SettingRow
+      id="date_format"
+      label={m.account_field_date_format()}
+      hint={m.account_field_date_format_help()}
+    >
+      <Select.Root
+        type="single"
+        value={values.date_format}
+        onValueChange={(v) => (values.date_format = v ?? values.date_format)}
+      >
+        <Select.Trigger id="date_format" class="w-full">
+          {DATE_FORMAT_OPTIONS.find((o) => o.value === values.date_format)?.label ??
+            values.date_format}
+        </Select.Trigger>
+        <Select.Content>
+          {#each DATE_FORMAT_OPTIONS as opt (opt.value)}
+            <Select.Item value={opt.value}>{opt.label}</Select.Item>
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </SettingRow>
+  </SettingsCard>
+
+  {#if data.hasCredentialAccount}
+    <SettingsCard title={m.account_change_password()}>
+      <SettingRow id="currentPassword" label={m.account_field_current_password()}>
         <Input
-          id="name"
-          bind:value={values.name}
-          placeholder={m.account_field_name_placeholder()}
-          required
+          id="currentPassword"
+          type="password"
+          bind:value={passwords.current}
+          placeholder={m.account_field_current_password_placeholder()}
+          autocomplete="current-password"
         />
       </SettingRow>
-      <SettingRow id="email" label={m.account_field_email()} hint={m.account_field_email_help()}>
-        <Input id="email" type="email" value={data.user?.email || ''} disabled />
-        <p class="text-muted-foreground flex items-center gap-1.5 text-[13px]">
-          {#if data.user?.email_verified}
-            <CircleCheck class="text-success size-3.5" />{m.account_overview_email_verified()}
-          {:else}
-            <CircleAlert class="size-3.5" />{m.account_overview_email_unverified()}
-          {/if}
-        </p>
-      </SettingRow>
-      <SettingRow
-        id="language"
-        label={m.account_field_language()}
-        hint={m.account_field_language_help()}
-      >
-        <Select.Root
-          type="single"
-          value={values.language}
-          onValueChange={(v) => (values.language = v ?? values.language)}
-        >
-          <Select.Trigger id="language" class="w-full">
-            {LANGUAGE_OPTIONS.find((o) => o.value === values.language)?.label ?? values.language}
-          </Select.Trigger>
-          <Select.Content>
-            {#each LANGUAGE_OPTIONS as opt (opt.value)}
-              <Select.Item value={opt.value}>{opt.label}</Select.Item>
-            {/each}
-          </Select.Content>
-        </Select.Root>
-      </SettingRow>
-      <SettingRow
-        id="date_format"
-        label={m.account_field_date_format()}
-        hint={m.account_field_date_format_help()}
-      >
-        <Select.Root
-          type="single"
-          value={values.date_format}
-          onValueChange={(v) => (values.date_format = v ?? values.date_format)}
-        >
-          <Select.Trigger id="date_format" class="w-full">
-            {DATE_FORMAT_OPTIONS.find((o) => o.value === values.date_format)?.label ??
-              values.date_format}
-          </Select.Trigger>
-          <Select.Content>
-            {#each DATE_FORMAT_OPTIONS as opt (opt.value)}
-              <Select.Item value={opt.value}>{opt.label}</Select.Item>
-            {/each}
-          </Select.Content>
-        </Select.Root>
-      </SettingRow>
-    </SettingsCard>
-
-    {#if data.hasCredentialAccount}
-      <SettingsCard title={m.account_change_password()}>
-        <SettingRow id="currentPassword" label={m.account_field_current_password()}>
-          <Input
-            id="currentPassword"
-            type="password"
-            bind:value={passwords.current}
-            placeholder={m.account_field_current_password_placeholder()}
-            autocomplete="current-password"
-          />
-        </SettingRow>
-        <SettingRow id="newPassword" label={m.account_field_new_password()}>
-          <Input
-            id="newPassword"
-            type="password"
-            bind:value={passwords.next}
-            placeholder={m.account_field_new_password_placeholder()}
-            autocomplete="new-password"
-          />
-          {#if passwords.next}
-            <PasswordStrength password={passwords.next} />
-          {/if}
-        </SettingRow>
-        <SettingRow id="confirmPassword" label={m.account_field_confirm_password()}>
-          <Input
-            id="confirmPassword"
-            type="password"
-            bind:value={passwords.confirm}
-            placeholder={m.account_field_confirm_password_placeholder()}
-            autocomplete="new-password"
-            aria-invalid={passwordsMismatch || undefined}
-          />
-          {#if passwordsMismatch}
-            <p class="text-destructive text-[13px]">{m.account_passwords_no_match()}</p>
-          {/if}
-          <Button
-            variant="outline"
-            class="self-start"
-            onclick={changePassword}
-            disabled={!canChangePassword || changingPassword}
-          >
-            {#if changingPassword}<WakeLoader label={m.common_saving()} />{:else}<Key />{/if}
-            {m.account_change_password()}
-          </Button>
-        </SettingRow>
-      </SettingsCard>
-    {/if}
-
-    {#if showConnected}
-      <SettingsCard
-        title={m.account_connected_accounts_title()}
-        description={m.account_connected_accounts_description()}
-      >
-        {#each data.oauthAccounts as account (account.id)}
-          <SettingRow
-            label={getProviderName(account.provider_id)}
-            hint={account.providerEmail ?? connectedLabel(account.created_at)}
-          >
-            <div class="flex items-center gap-3">
-              <div class="min-w-0 flex-1">{@render purposeBadges(account.purposes)}</div>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={account.providerEmail ?? getProviderName(account.provider_id)}
-                onclick={() => (selectedAccount = account)}
-              >
-                <ChevronRight />
-              </Button>
-            </div>
-          </SettingRow>
-        {/each}
-
-        {#if data.connectableProviders.length > 0 || data.unconfiguredProviders.length > 0}
-          <div class="flex flex-col items-start gap-3 px-5 py-4">
-            {#if data.connectableProviders.length > 0}
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger>
-                  {#snippet child({ props })}
-                    <Button {...props} variant="outline">
-                      <Plus />{m.account_connect_dropdown_trigger()}<ChevronDown
-                        class="opacity-60"
-                      />
-                    </Button>
-                  {/snippet}
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Content align="start">
-                  {#each data.connectableProviders as cp (cp.providerId)}
-                    {@const ProviderIcon = getProviderIcon(cp.providerId)}
-                    <DropdownMenu.Item onSelect={() => (pendingConnect = cp)}>
-                      <ProviderIcon />
-                      {m.account_mail_connect_cta({ provider: getProviderName(cp.providerId) })}
-                    </DropdownMenu.Item>
-                  {/each}
-                </DropdownMenu.Content>
-              </DropdownMenu.Root>
-            {:else}
-              <p class="text-muted-foreground text-[13px]">
-                {m.account_connect_unconfigured_hint({
-                  providers: data.unconfiguredProviders.map(getProviderName).join(', ')
-                })}
-              </p>
-            {/if}
-          </div>
+      <SettingRow id="newPassword" label={m.account_field_new_password()}>
+        <Input
+          id="newPassword"
+          type="password"
+          bind:value={passwords.next}
+          placeholder={m.account_field_new_password_placeholder()}
+          autocomplete="new-password"
+        />
+        {#if passwords.next}
+          <PasswordStrength password={passwords.next} />
         {/if}
-      </SettingsCard>
-    {/if}
-
-    {#if data.mcpUrl}
-      <AccessTokens mcpUrl={data.mcpUrl} />
-    {/if}
-
-    <SettingsCard title={m.account_overview_title()} description={m.account_overview_description()}>
-      <SettingRow label={m.account_user_id()}>
-        <div class="flex items-center gap-1">
-          <code class="bg-muted rounded px-2 py-1 text-xs"
-            >{shortenUserId(data.user?.id || '')}</code
-          >
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={m.account_user_id()}
-            onclick={() => copyUserId(data.user?.id || '')}
-          >
-            <Copy />
-          </Button>
-        </div>
       </SettingRow>
-      <SettingRow label={m.users_field_role()}>
-        <Badge class={['self-start', getRoleColor(data.user?.role || '')]}>
-          {data.user?.role || m.account_role_not_set()}
-        </Badge>
-      </SettingRow>
-      {#if !data.hasCredentialAccount}
-        <SettingRow label={m.account_oauth_title()}>
-          <p class="text-sm">
-            {m.account_oauth_description({
-              providers: data.oauthAccounts
-                .map((account: { provider_id: string }) => getProviderName(account.provider_id))
-                .join(', ')
-            })}
-          </p>
-        </SettingRow>
-      {/if}
-      <SettingRow label={m.account_member_since()}>
-        <p class="text-sm">
-          {data.user?.created_at ? formatDate(data.user.created_at, getUserLocale()) : 'N/A'}
-        </p>
-      </SettingRow>
-      <SettingRow label={m.common_updated()}>
-        <p class="text-sm">
-          {data.user?.updated_at ? formatDate(data.user.updated_at, getUserLocale()) : 'N/A'}
-        </p>
+      <SettingRow id="confirmPassword" label={m.account_field_confirm_password()}>
+        <Input
+          id="confirmPassword"
+          type="password"
+          bind:value={passwords.confirm}
+          placeholder={m.account_field_confirm_password_placeholder()}
+          autocomplete="new-password"
+          aria-invalid={passwordsMismatch || undefined}
+        />
+        {#if passwordsMismatch}
+          <p class="text-destructive text-[13px]">{m.account_passwords_no_match()}</p>
+        {/if}
+        <Button
+          variant="outline"
+          class="self-start"
+          onclick={changePassword}
+          disabled={!canChangePassword || changingPassword}
+        >
+          {#if changingPassword}<WakeLoader label={m.common_saving()} />{:else}<Key />{/if}
+          {m.account_change_password()}
+        </Button>
       </SettingRow>
     </SettingsCard>
-  </div>
-</div>
+  {/if}
+
+  {#if showConnected}
+    <SettingsCard
+      title={m.account_connected_accounts_title()}
+      description={m.account_connected_accounts_description()}
+    >
+      {#each data.oauthAccounts as account (account.id)}
+        <SettingRow
+          label={getProviderName(account.provider_id)}
+          hint={account.providerEmail ?? connectedLabel(account.created_at)}
+        >
+          <div class="flex items-center gap-3">
+            <div class="min-w-0 flex-1">{@render purposeBadges(account.purposes)}</div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={account.providerEmail ?? getProviderName(account.provider_id)}
+              onclick={() => (selectedAccount = account)}
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+        </SettingRow>
+      {/each}
+
+      {#if data.connectableProviders.length > 0 || data.unconfiguredProviders.length > 0}
+        <div class="flex flex-col items-start gap-3 px-5 py-4">
+          {#if data.connectableProviders.length > 0}
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger>
+                {#snippet child({ props })}
+                  <Button {...props} variant="outline">
+                    <Plus />{m.account_connect_dropdown_trigger()}<ChevronDown class="opacity-60" />
+                  </Button>
+                {/snippet}
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content align="start">
+                {#each data.connectableProviders as cp (cp.providerId)}
+                  {@const ProviderIcon = getProviderIcon(cp.providerId)}
+                  <DropdownMenu.Item onSelect={() => (pendingConnect = cp)}>
+                    <ProviderIcon />
+                    {m.account_mail_connect_cta({ provider: getProviderName(cp.providerId) })}
+                  </DropdownMenu.Item>
+                {/each}
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
+          {:else}
+            <p class="text-muted-foreground text-[13px]">
+              {m.account_connect_unconfigured_hint({
+                providers: data.unconfiguredProviders.map(getProviderName).join(', ')
+              })}
+            </p>
+          {/if}
+        </div>
+      {/if}
+    </SettingsCard>
+  {/if}
+
+  {#if data.mcpUrl}
+    <AccessTokens mcpUrl={data.mcpUrl} />
+  {/if}
+
+  <SettingsCard title={m.account_overview_title()} description={m.account_overview_description()}>
+    <SettingRow label={m.account_user_id()}>
+      <div class="flex items-center gap-1">
+        <code class="bg-muted rounded px-2 py-1 text-xs">{shortenUserId(data.user?.id || '')}</code>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={m.account_user_id()}
+          onclick={() => copyUserId(data.user?.id || '')}
+        >
+          <Copy />
+        </Button>
+      </div>
+    </SettingRow>
+    <SettingRow label={m.users_field_role()}>
+      <Badge class={['self-start', getRoleColor(data.user?.role || '')]}>
+        {data.user?.role || m.account_role_not_set()}
+      </Badge>
+    </SettingRow>
+    {#if !data.hasCredentialAccount}
+      <SettingRow label={m.account_oauth_title()}>
+        <p class="text-sm">
+          {m.account_oauth_description({
+            providers: data.oauthAccounts
+              .map((account: { provider_id: string }) => getProviderName(account.provider_id))
+              .join(', ')
+          })}
+        </p>
+      </SettingRow>
+    {/if}
+    <SettingRow label={m.account_member_since()}>
+      <p class="text-sm">
+        {data.user?.created_at ? formatDate(data.user.created_at, getUserLocale()) : 'N/A'}
+      </p>
+    </SettingRow>
+    <SettingRow label={m.common_updated()}>
+      <p class="text-sm">
+        {data.user?.updated_at ? formatDate(data.user.updated_at, getUserLocale()) : 'N/A'}
+      </p>
+    </SettingRow>
+  </SettingsCard>
+</Page>
 
 <SaveBar {dirty} {saving} onSave={save} onDiscard={() => (values = { ...saved })} />
 

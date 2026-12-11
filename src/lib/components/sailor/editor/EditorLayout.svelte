@@ -1,20 +1,25 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import SidePanel from './SidePanel.svelte';
 
   /**
    * The body of an editor, under its header: an optional panel on the left
    * (wide screens only), the content in one reading column, and the settings
    * in a sticky column on the right, which drops below the content on mobile.
-   * `wide` widens the column for power editing.
+   * The column is centred between panels, and lines up with the header on the
+   * left when there are none. `wide` widens the column for power editing; `fill` hands the
+   * whole width to the content, which lays itself out (settings pages, with their own panel).
    */
   let {
     wide = false,
+    fill = false,
     aside,
     settings,
     settingsHidden = false,
     children
   }: {
     wide?: boolean;
+    fill?: boolean;
     /** E.g. the page route or the items list. */
     aside?: Snippet;
     settings?: Snippet;
@@ -24,7 +29,8 @@
   } = $props();
 </script>
 
-<div class="flex flex-col gap-6 px-6 md:flex-row xl:gap-10">
+<!-- Fills the rest of the window, so the side panel's line runs to the bottom -->
+<div data-editor-layout class="flex flex-1 flex-col gap-6 px-6 md:flex-row xl:gap-10">
   {#if aside}
     <!-- One width whatever it holds, so switching doesn't move the page -->
     <aside class="hidden w-64 shrink-0 xl:block">
@@ -36,22 +42,19 @@
     </aside>
   {/if}
 
-  <div class="flex min-w-0 flex-1 justify-center">
-    <div
-      class={['flex w-full min-w-0 flex-col gap-5 pt-4 pb-10', wide ? 'max-w-6xl' : 'max-w-3xl']}
-    >
-      {@render children()}
+  {#if fill}
+    <div class="flex min-w-0 flex-1 flex-col">{@render children()}</div>
+  {:else}
+    <div class={['flex min-w-0 flex-1', (aside || settings) && 'justify-center']}>
+      <div
+        class={['flex w-full min-w-0 flex-col gap-5 pt-4 pb-10', wide ? 'max-w-6xl' : 'max-w-3xl']}
+      >
+        {@render children()}
+      </div>
     </div>
-  </div>
+  {/if}
 
   {#if settings}
-    <div
-      class={[
-        'bg-background border-t md:sticky md:top-(--header-height) md:h-[calc(100vh-var(--header-height))] md:w-80 md:border-t-0 md:border-l',
-        settingsHidden && 'hidden'
-      ]}
-    >
-      <div class="flex flex-col gap-6 overflow-y-auto p-4 md:h-full">{@render settings()}</div>
-    </div>
+    <SidePanel hidden={settingsHidden}>{@render settings()}</SidePanel>
   {/if}
 </div>

@@ -8,9 +8,9 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import SettingRow from 'sailorcms/components/sailor/settings/SettingRow.svelte';
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { toast } from 'sailorcms/core/ui/toast';
@@ -24,6 +24,30 @@
   const { data }: { data: PageData } = $props();
 
   const config = $derived(data.displayConfig);
+
+  // S3-compatible services, known by their endpoint's host
+  const S3_SERVICES: [RegExp, string][] = [
+    [/\.r2\.cloudflarestorage\.com$/, 'Cloudflare R2'],
+    [/\.digitaloceanspaces\.com$/, 'DigitalOcean Spaces'],
+    [/\.backblazeb2\.com$/, 'Backblaze B2'],
+    [/\.wasabisys\.com$/, 'Wasabi'],
+    [/(^|\.)amazonaws\.com$/, 'Amazon S3']
+  ];
+
+  /** The service behind an S3 endpoint: Amazon S3 without one, else by its host. */
+  function s3Service(endpoint: string | undefined): string {
+    if (!endpoint) return 'Amazon S3';
+    let host = '';
+    try {
+      host = new URL(endpoint).hostname;
+    } catch {
+      return m.settings_storage_provider_s3_compatible();
+    }
+    return (
+      S3_SERVICES.find(([pattern]) => pattern.test(host))?.[1] ??
+      m.settings_storage_provider_s3_compatible()
+    );
+  }
   const stats = $derived(data.imageCacheStats);
 
   // DataTable keys rows by id
@@ -178,9 +202,7 @@
   <code class="text-sm break-all">{text || m.settings_storage_not_set()}</code>
 {/snippet}
 
-<Header title={m.settings_nav_storage_label()} description={m.settings_storage_description()} />
-
-<div class="flex flex-col gap-8">
+<SettingsPage>
   <SettingsCard title={m.settings_storage_current_config_title()}>
     <SettingRow
       label={m.settings_storage_provider_label()}
@@ -188,7 +210,7 @@
     >
       <span class="flex items-center gap-2 text-sm font-medium">
         {#if config.provider === 's3'}
-          <Cloud class="size-4" />{m.settings_storage_provider_s3()}
+          <Cloud class="size-4" />{s3Service(config.s3?.endpoint)}
         {:else}
           <HardDrive class="size-4" />{m.settings_storage_provider_local()}
         {/if}
@@ -198,6 +220,11 @@
       <SettingRow label={m.settings_storage_s3_bucket()}>
         {@render value(config.s3.bucket)}
       </SettingRow>
+      {#if config.s3.endpoint}
+        <SettingRow label={m.settings_storage_endpoint()}>
+          {@render value(config.s3.endpoint)}
+        </SettingRow>
+      {/if}
       <SettingRow label={m.settings_storage_aws_region()}>
         {@render value(config.s3.region)}
       </SettingRow>
@@ -255,145 +282,153 @@
     {/if}
   </SettingsSection>
 
-  <SettingsCard title={m.settings_storage_maintenance_title()}>
-    <SettingRow
-      label={m.settings_storage_import_title()}
-      hint={m.settings_storage_import_description()}
-    >
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" onclick={check} disabled={scanning || importing}>
-          {#if scanning}
-            <WakeLoader label={m.settings_storage_scanning()} />{m.settings_storage_scanning()}
-          {:else}
-            {m.settings_storage_scan_button()}
-          {/if}
-        </Button>
-        {#if importScanResult?.stats?.imported > 0}
-          <Button onclick={doImport} disabled={importing}>
-            {#if importing}<WakeLoader label={m.common_loading()} />{/if}
-            {m.settings_storage_import_count_button({ count: importScanResult.stats.imported })}
-          </Button>
-        {/if}
-      </div>
-      {#if importScanResult}
-        <p class="text-muted-foreground text-sm">
-          {importScanResult.stats.imported === 0
-            ? m.settings_storage_import_none()
-            : m.settings_storage_import_ready({ count: importScanResult.stats.imported })}
-        </p>
-        {#if importScanResult.files?.length > 0}
-          <ul class="bg-muted/50 text-muted-foreground flex flex-col gap-1 rounded-md p-3 text-xs">
-            {#each importScanResult.files.slice(0, 5) as file (file.path)}
-              <li class="truncate font-mono">{file.path}</li>
-            {/each}
-            {#if importScanResult.files.length > 5}
-              <li class="text-muted-foreground/70">
-                {m.settings_storage_import_more_files({ count: importScanResult.files.length - 5 })}
-              </li>
+  {#snippet side()}
+    <SettingsCard title={m.settings_storage_maintenance_title()}>
+      <SettingRow
+        label={m.settings_storage_import_title()}
+        hint={m.settings_storage_import_description()}
+      >
+        <div class="flex flex-wrap gap-2">
+          <Button variant="outline" onclick={check} disabled={scanning || importing}>
+            {#if scanning}
+              <WakeLoader label={m.settings_storage_scanning()} />{m.settings_storage_scanning()}
+            {:else}
+              {m.settings_storage_scan_button()}
             {/if}
-          </ul>
-        {/if}
-      {/if}
-    </SettingRow>
-
-    <SettingRow
-      label={m.settings_storage_repair_title()}
-      hint={m.settings_storage_repair_description()}
-    >
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" onclick={() => repair(true)} disabled={!!repairing}>
-          {#if repairing === 'check'}<WakeLoader label={m.common_loading()} />{/if}
-          {m.settings_storage_repair_check_button()}
-        </Button>
-        {#if repairScanResult?.repaired > 0}
-          <Button onclick={() => repair(false)} disabled={!!repairing}>
-            {#if repairing === 'fix'}<WakeLoader label={m.common_loading()} />{/if}
-            {m.settings_storage_repair_fix_button({ count: repairScanResult.repaired })}
           </Button>
-        {/if}
-      </div>
-      {#if repairScanResult}
-        <p class="text-muted-foreground text-sm">
-          {repairScanResult.repaired === 0
-            ? m.settings_storage_repair_none()
-            : m.settings_storage_repair_summary({
-                count: repairScanResult.repaired,
-                files: pluralize(
-                  repairScanResult.repaired,
-                  m.common_file_singular(),
-                  m.common_file_plural()
-                )
-              })}
-        </p>
-      {/if}
-    </SettingRow>
-  </SettingsCard>
-
-  <SettingsCard title={m.settings_storage_image_cache_title()}>
-    {#if stats}
-      <SettingRow label={m.settings_storage_image_transform_label()}>
-        <span class="text-sm font-medium">
-          {stats.transformProvider === 'local'
-            ? m.settings_storage_image_transform_local()
-            : stats.transformProvider}
-        </span>
-        <!-- Counts are null under an external provider: the local cache is
-             neither written nor read, so a figure would describe nothing. -->
-        {#if stats.count === null || stats.bytes === null}
-          {#if stats.transformProvider !== 'local'}
-            <p class="text-muted-foreground text-[13px]">
-              {m.settings_storage_image_transform_external_note({
-                provider: stats.transformProvider
-              })}
-            </p>
-          {:else if !stats.cacheEnabled}
-            <p class="text-muted-foreground text-[13px]">
-              {m.settings_storage_image_cache_disabled()}
-            </p>
+          {#if importScanResult?.stats?.imported > 0}
+            <Button onclick={doImport} disabled={importing}>
+              {#if importing}<WakeLoader label={m.common_loading()} />{/if}
+              {m.settings_storage_import_count_button({ count: importScanResult.stats.imported })}
+            </Button>
+          {/if}
+        </div>
+        {#if importScanResult}
+          <p class="text-muted-foreground text-sm">
+            {importScanResult.stats.imported === 0
+              ? m.settings_storage_import_none()
+              : m.settings_storage_import_ready({ count: importScanResult.stats.imported })}
+          </p>
+          {#if importScanResult.files?.length > 0}
+            <ul
+              class="bg-muted/50 text-muted-foreground flex flex-col gap-1 rounded-md p-3 text-xs"
+            >
+              {#each importScanResult.files.slice(0, 5) as file (file.path)}
+                <li class="truncate font-mono">{file.path}</li>
+              {/each}
+              {#if importScanResult.files.length > 5}
+                <li class="text-muted-foreground/70">
+                  {m.settings_storage_import_more_files({
+                    count: importScanResult.files.length - 5
+                  })}
+                </li>
+              {/if}
+            </ul>
           {/if}
         {/if}
       </SettingRow>
-      {#if stats.count !== null && stats.bytes !== null}
-        <SettingRow label={m.settings_storage_image_cache_variants_label()}>
-          <span class="text-sm tabular-nums">{stats.count}</span>
-        </SettingRow>
-        <SettingRow label={m.settings_storage_image_cache_size_label()}>
-          <span class="text-sm tabular-nums">
-            {stats.limit > 0
-              ? m.settings_storage_image_cache_size({
-                  size: formatFileSize(stats.bytes),
-                  limit: formatFileSize(stats.limit)
-                })
-              : m.settings_storage_image_cache_size_nolimit({ size: formatFileSize(stats.bytes) })}
-          </span>
-          <Button
-            variant="outline"
-            class="self-start"
-            onclick={enforceCacheSize}
-            disabled={enforcing}
-          >
-            {#if enforcing}
-              <WakeLoader label={m.settings_storage_image_cache_enforce_running()} />
-              {m.settings_storage_image_cache_enforce_running()}
-            {:else}
-              {m.settings_storage_image_cache_enforce_button()}
-            {/if}
+
+      <SettingRow
+        label={m.settings_storage_repair_title()}
+        hint={m.settings_storage_repair_description()}
+      >
+        <div class="flex flex-wrap gap-2">
+          <Button variant="outline" onclick={() => repair(true)} disabled={!!repairing}>
+            {#if repairing === 'check'}<WakeLoader label={m.common_loading()} />{/if}
+            {m.settings_storage_repair_check_button()}
           </Button>
-        </SettingRow>
-      {/if}
-    {/if}
-    <SettingRow
-      label={m.settings_storage_image_cache_button()}
-      hint={m.settings_storage_image_cache_description()}
-    >
-      <Button variant="destructive" class="self-start" onclick={purgeCache} disabled={purging}>
-        {#if purging}
-          <WakeLoader label={m.settings_storage_image_cache_purging()} />
-          {m.settings_storage_image_cache_purging()}
-        {:else}
-          <Trash2 />{m.settings_storage_image_cache_button()}
+          {#if repairScanResult?.repaired > 0}
+            <Button onclick={() => repair(false)} disabled={!!repairing}>
+              {#if repairing === 'fix'}<WakeLoader label={m.common_loading()} />{/if}
+              {m.settings_storage_repair_fix_button({ count: repairScanResult.repaired })}
+            </Button>
+          {/if}
+        </div>
+        {#if repairScanResult}
+          <p class="text-muted-foreground text-sm">
+            {repairScanResult.repaired === 0
+              ? m.settings_storage_repair_none()
+              : m.settings_storage_repair_summary({
+                  count: repairScanResult.repaired,
+                  files: pluralize(
+                    repairScanResult.repaired,
+                    m.common_file_singular(),
+                    m.common_file_plural()
+                  )
+                })}
+          </p>
         {/if}
-      </Button>
-    </SettingRow>
-  </SettingsCard>
-</div>
+      </SettingRow>
+    </SettingsCard>
+
+    <SettingsCard title={m.settings_storage_image_cache_title()}>
+      {#if stats}
+        <SettingRow label={m.settings_storage_image_transform_label()}>
+          <span class="text-sm font-medium">
+            {stats.transformProvider === 'local'
+              ? m.settings_storage_image_transform_local()
+              : stats.transformProvider}
+          </span>
+          <!-- Counts are null under an external provider: the local cache is
+             neither written nor read, so a figure would describe nothing. -->
+          {#if stats.count === null || stats.bytes === null}
+            {#if stats.transformProvider !== 'local'}
+              <p class="text-muted-foreground text-[13px]">
+                {m.settings_storage_image_transform_external_note({
+                  provider: stats.transformProvider
+                })}
+              </p>
+            {:else if !stats.cacheEnabled}
+              <p class="text-muted-foreground text-[13px]">
+                {m.settings_storage_image_cache_disabled()}
+              </p>
+            {/if}
+          {/if}
+        </SettingRow>
+        {#if stats.count !== null && stats.bytes !== null}
+          <SettingRow label={m.settings_storage_image_cache_variants_label()}>
+            <span class="text-sm tabular-nums">{stats.count}</span>
+          </SettingRow>
+          <SettingRow label={m.settings_storage_image_cache_size_label()}>
+            <span class="text-sm tabular-nums">
+              {stats.limit > 0
+                ? m.settings_storage_image_cache_size({
+                    size: formatFileSize(stats.bytes),
+                    limit: formatFileSize(stats.limit)
+                  })
+                : m.settings_storage_image_cache_size_nolimit({
+                    size: formatFileSize(stats.bytes)
+                  })}
+            </span>
+            <Button
+              variant="outline"
+              class="self-start"
+              onclick={enforceCacheSize}
+              disabled={enforcing}
+            >
+              {#if enforcing}
+                <WakeLoader label={m.settings_storage_image_cache_enforce_running()} />
+                {m.settings_storage_image_cache_enforce_running()}
+              {:else}
+                {m.settings_storage_image_cache_enforce_button()}
+              {/if}
+            </Button>
+          </SettingRow>
+        {/if}
+      {/if}
+      <SettingRow
+        label={m.settings_storage_image_cache_button()}
+        hint={m.settings_storage_image_cache_description()}
+      >
+        <Button variant="destructive" class="self-start" onclick={purgeCache} disabled={purging}>
+          {#if purging}
+            <WakeLoader label={m.settings_storage_image_cache_purging()} />
+            {m.settings_storage_image_cache_purging()}
+          {:else}
+            <Trash2 />{m.settings_storage_image_cache_button()}
+          {/if}
+        </Button>
+      </SettingRow>
+    </SettingsCard>
+  {/snippet}
+</SettingsPage>

@@ -1,9 +1,11 @@
 <script lang="ts">
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import Header from 'sailorcms/components/sailor/Header.svelte';
-  import CountPill from 'sailorcms/components/sailor/CountPill.svelte';
+  import LinkList from 'sailorcms/components/sailor/LinkList.svelte';
+  import LinkRow from 'sailorcms/components/sailor/LinkRow.svelte';
+  import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
   import Inbox from '@lucide/svelte/icons/inbox';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { m } from '$sailor/i18n';
   import type { PageData } from './$types';
 
@@ -50,29 +52,17 @@
 
 {#snippet section(title: string, entries: ListEntry[])}
   {#if entries.length}
-    <!-- Sized like the other lists: a section heading as in settings, 14px titles in
-         46px rows, the count as the small pill -->
-    <section class="flex flex-col gap-3">
-      <h2 class="font-bold">{title}</h2>
-      <div class="bg-card ring-border divide-border divide-y rounded-xl ring-1">
+    <SettingsSection {title}>
+      <LinkList>
         {#each entries as entry (entry.href)}
-          <a
-            href={entry.href}
-            class="hover:bg-muted/40 flex min-h-11.5 items-center justify-between gap-3 px-4 text-sm font-medium transition-colors first:rounded-t-xl last:rounded-b-xl"
-          >
-            {entry.label}
-            <span class="flex items-center gap-2">
-              <CountPill count={entry.count} />
-              <ChevronRight class="text-muted-foreground size-4" />
-            </span>
-          </a>
+          <LinkRow href={entry.href} label={entry.label} count={entry.count} />
         {/each}
-      </div>
-    </section>
+      </LinkList>
+    </SettingsSection>
   {/if}
 {/snippet}
 
-<div class="container mx-auto flex flex-col gap-4 px-6 pb-10">
+<Page>
   <Header
     title={m.recovery_page_title()}
     description={m.recovery_page_description()}
@@ -89,4 +79,4 @@
       {@render section(m.recovery_section_globals(), globalEntries)}
     </div>
   {/if}
-</div>
+</Page>

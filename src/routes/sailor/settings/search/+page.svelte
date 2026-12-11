@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { confirm } from 'sailorcms/core/ui/confirm.svelte';
   import SettingsSection from 'sailorcms/components/sailor/settings/SettingsSection.svelte';
@@ -7,7 +8,6 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { toast } from 'sailorcms/core/ui/toast';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
   import SettingRow from 'sailorcms/components/sailor/settings/SettingRow.svelte';
@@ -77,8 +77,6 @@
   <title>{m.settings_search_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Header title={m.settings_nav_search_label()} description={m.settings_search_description()} />
-
 {#snippet dot(on: boolean, label: string)}
   <span class="flex items-center gap-1.5 text-sm">
     <span class={['size-2 shrink-0 rounded-full', on ? 'bg-success' : 'bg-muted-foreground/40']}
@@ -97,7 +95,7 @@
   {/if}
 {/snippet}
 
-<div class="flex flex-col gap-8">
+<SettingsPage>
   {#if !data.health}
     <EmptyState text={data.error || m.settings_search_unavailable()} />
   {:else}
@@ -192,4 +190,4 @@
       </SettingsSection>
     {/if}
   {/if}
-</div>
+</SettingsPage>

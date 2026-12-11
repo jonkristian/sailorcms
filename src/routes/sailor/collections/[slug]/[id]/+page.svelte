@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Card from 'sailorcms/components/sailor/Card.svelte';
   import EditorLayout from 'sailorcms/components/sailor/editor/EditorLayout.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import PrefillNotice from 'sailorcms/components/sailor/PrefillNotice.svelte';
@@ -1122,7 +1123,7 @@
         </EmptyState>
       {/if}
     {:else if power && (mainFields.length > 0 || sidebarFields.length > 0)}
-      <section class="bg-card ring-border rounded-lg p-4 ring-1">{@render sheet()}</section>
+      <Card element="section" class="p-4">{@render sheet()}</Card>
     {:else if mainFields.length > 0}
       <div class="flex flex-col gap-6">{@render fieldList(mainFields, 'main')}</div>
     {:else}

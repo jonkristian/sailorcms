@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
@@ -397,7 +398,7 @@
 </svelte:head>
 
 {#key data.collectionType.slug}
-  <div class="container mx-auto flex flex-col gap-4 px-6 pb-10">
+  <Page>
     <Header
       title={data.collectionType.name.plural}
       description={data.collectionType.description}
@@ -733,5 +734,5 @@
         }
       }}
     />
-  </div>
+  </Page>
 {/key}

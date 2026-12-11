@@ -15,13 +15,17 @@
   import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import Header from 'sailorcms/components/sailor/Header.svelte';
-  import NestedHeaders from 'sailorcms/components/sailor/NestedHeaders.svelte';
+  import HeaderSectionScope from 'sailorcms/components/sailor/HeaderSectionScope.svelte';
+  import EditorLayout from 'sailorcms/components/sailor/editor/EditorLayout.svelte';
   import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
+  import { HeaderSection } from 'sailorcms/components/sailor/header-context.svelte';
 
   const { data, children } = $props();
 
   type Item = {
     label: string;
+    /** Under the title in the header. */
+    description: string;
     href: string;
     icon: Component;
     badge?: { text: string; alert?: boolean };
@@ -31,29 +35,55 @@
   const groups = $derived<{ label: string; items: Item[] }[]>([
     {
       label: m.settings_group_site(),
-      items: [{ label: m.settings_nav_settings_label(), href: '/sailor/settings', icon: Globe }]
+      items: [
+        {
+          label: m.settings_nav_settings_label(),
+          description: m.settings_page_description(),
+          href: '/sailor/settings',
+          icon: Globe
+        }
+      ]
     },
     {
       label: m.settings_group_people(),
-      items: [{ label: m.settings_nav_roles_label(), href: '/sailor/settings/roles', icon: Shield }]
+      items: [
+        {
+          label: m.settings_nav_roles_label(),
+          description: m.settings_roles_description(),
+          href: '/sailor/settings/roles',
+          icon: Shield
+        }
+      ]
     },
     {
       label: m.settings_group_content(),
       items: [
         {
           label: m.settings_nav_tags_label(),
+          description: m.settings_taggables_description(),
           href: '/sailor/settings/tags',
           icon: Tags,
           badge: data.nav.tags ? { text: String(data.nav.tags) } : undefined
         },
         {
           label: m.settings_nav_redirects_label(),
+          description: m.redirects_description(),
           href: '/sailor/settings/redirects',
           icon: Signpost,
           badge: data.nav.brokenLinks ? { text: String(data.nav.brokenLinks) } : undefined
         },
-        { label: m.settings_nav_search_label(), href: '/sailor/settings/search', icon: Search },
-        { label: m.settings_nav_import_label(), href: '/sailor/settings/import', icon: Import }
+        {
+          label: m.settings_nav_search_label(),
+          description: m.settings_search_description(),
+          href: '/sailor/settings/search',
+          icon: Search
+        },
+        {
+          label: m.settings_nav_import_label(),
+          description: m.import_page_description(),
+          href: '/sailor/settings/import',
+          icon: Import
+        }
       ]
     },
     {
@@ -61,6 +91,7 @@
       items: [
         {
           label: m.settings_nav_mail_label(),
+          description: m.settings_mail_page_description(),
           href: '/sailor/settings/mail',
           icon: Mail,
           badge: data.nav.failedMail
@@ -69,11 +100,13 @@
         },
         {
           label: m.settings_nav_storage_label(),
+          description: m.settings_storage_description(),
           href: '/sailor/settings/storage',
           icon: HardDrive
         },
         {
           label: m.settings_nav_database_label(),
+          description: m.settings_db_description(),
           href: '/sailor/settings/database',
           icon: Database
         }
@@ -84,6 +117,15 @@
   // Phones: the menu opens as a sheet, and closes on a pick
   let mobileNavOpen = $state(false);
   const power = $derived(isPower());
+
+  // Laid out like the editor: the menu on the left, the page with its own side panel
+  // (`SettingsPage`). The page's title and description come from the menu, its actions from
+  // its `Header`, all in the header under Settings.
+  const section = new HeaderSection();
+  const { actions: pageActions, ...pageHeader } = $derived(section.header?.() ?? {});
+  const current = $derived(
+    groups.flatMap((group) => group.items).find((item) => item.href === page.url.pathname)
+  );
 </script>
 
 {#snippet nav(onPick?: () => void)}
@@ -119,15 +161,24 @@
   </nav>
 {/snippet}
 
-<Header title={m.settings_page_title()} contained={false} compact={power}>
+<Header
+  {...pageHeader}
+  title={current?.label ?? m.settings_page_title()}
+  description={current?.description}
+  contained={false}
+  compact={power}
+>
   {#snippet eyebrow()}
-    {#if data.siteName}<span class="text-muted-foreground text-sm">{data.siteName}</span>{/if}
+    <a href="/sailor/settings" class="text-muted-foreground hover:text-foreground text-sm"
+      >{m.settings_page_title()}</a
+    >
   {/snippet}
   {#snippet actions()}
+    {@render pageActions?.()}
     <Sheet.Root bind:open={mobileNavOpen}>
       <Sheet.Trigger>
         {#snippet child({ props })}
-          <Button {...props} variant="outline" size="lg" class="md:hidden">
+          <Button {...props} variant="outline" size="lg" class="xl:hidden">
             <Menu />{m.settings_nav_open_menu()}
           </Button>
         {/snippet}
@@ -142,13 +193,8 @@
   {/snippet}
 </Header>
 
-<div class={['flex px-6 pb-16', power ? 'gap-6 pt-1' : 'gap-10 pt-4']}>
-  <div
-    class="sticky top-[calc(var(--header-height)+1.5rem)] hidden w-56 shrink-0 self-start md:block"
-  >
-    {@render nav()}
-  </div>
-  <div class="flex max-w-6xl min-w-0 flex-1 flex-col">
-    <NestedHeaders>{@render children()}</NestedHeaders>
-  </div>
-</div>
+{#snippet menu()}{@render nav()}{/snippet}
+
+<EditorLayout fill aside={menu}>
+  <HeaderSectionScope {section}>{@render children()}</HeaderSectionScope>
+</EditorLayout>

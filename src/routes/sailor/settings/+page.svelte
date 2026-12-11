@@ -1,11 +1,11 @@
 <script lang="ts">
+  import SettingsPage from 'sailorcms/components/sailor/settings/SettingsPage.svelte';
   import { untrack } from 'svelte';
   import { refreshAll } from '$app/navigation';
   import { m } from '$sailor/i18n';
   import { Input } from 'sailorcms/components/ui/input/index.js';
   import { Textarea } from 'sailorcms/components/ui/textarea/index.js';
   import { Switch } from 'sailorcms/components/ui/switch/index.js';
-  import Header from 'sailorcms/components/sailor/Header.svelte';
   import LocaleField from 'sailorcms/components/sailor/fields/LocaleField.svelte';
   import SettingsCard from 'sailorcms/components/sailor/settings/SettingsCard.svelte';
   import SettingRow from 'sailorcms/components/sailor/settings/SettingRow.svelte';
@@ -56,9 +56,7 @@
   <title>{m.settings_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<Header title={m.settings_nav_settings_label()} description={m.settings_page_description()} />
-
-<div class="flex flex-col gap-8">
+<SettingsPage>
   <SettingsCard>
     <SettingRow
       id="siteName"
@@ -114,6 +112,6 @@
       <Switch id="allowMcp" bind:checked={values.allowMcp} disabled={readonly} />
     </SettingRow>
   </SettingsCard>
-</div>
+</SettingsPage>
 
 <SaveBar {dirty} {saving} onSave={save} onDiscard={() => (values = { ...saved })} />

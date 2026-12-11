@@ -66,7 +66,7 @@
     <AppRail {nav} alerts={navData.alerts} {user} />
     <div class="flex min-w-0 flex-1 flex-col">
       <MobileNav {nav} alerts={navData.alerts} {user} />
-      <main class="@container/main flex flex-1 flex-col pb-8">
+      <main class="@container/main flex flex-1 flex-col pb-8 has-[>[data-editor-layout]]:pb-0">
         {@render children()}
       </main>
     </div>

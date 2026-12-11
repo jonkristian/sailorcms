@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Page from 'sailorcms/components/sailor/Page.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import BulkActionsBar from 'sailorcms/components/sailor/table/BulkActionsBar.svelte';
   import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
@@ -158,7 +159,7 @@
   ]);
 </script>
 
-<div class="container mx-auto flex flex-col gap-4 px-6 pb-10">
+<Page>
   <Header {title} {description} itemCount={pagination.totalItems} showCountBadge>
     {#snippet eyebrow()}
       <EditorEyebrow back={{ label: m.recovery_back_button(), href: '/sailor/recovery' }} />
@@ -214,7 +215,7 @@
       <Pagination class="" {...pagination} useUrlNavigation showTotalItems showPageSizeSelector />
     {/snippet}
   </DataTable>
-</div>
+</Page>
 
 <DeleteDialog
   bind:open={purgeOpen}
