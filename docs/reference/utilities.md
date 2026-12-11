@@ -404,8 +404,8 @@ import { getFile, getImage } from 'sailorcms/utils/files/index';
 const fileUrl = getFile('file-id-123');
 const docUrl = getFile('/uploads/document.pdf');
 
-// Single image with transformations
-const imageUrl = getImage('file-id-123', {
+// One size: with `width` and no `widths`, `src` is that size
+const { src } = getImage('file-id-123', {
   width: 800,
   height: 600,
   quality: 90,

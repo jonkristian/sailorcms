@@ -136,8 +136,8 @@ export function getDefaultBreakpoints(): number[] {
  * // Set your app's defaults once (optional)
  * setDefaultBreakpoints([375, 768, 1024, 1400]);
  *
- * // Single image URL
- * const url = getImage('image.jpg', { width: 800 });
+ * // One size: `src` is 800 wide
+ * const { src } = getImage('image.jpg', { width: 800 });
  *
  * // Responsive srcset (uses default breakpoints)
  * const { src, srcset, sizes } = getImage('image.jpg', {
@@ -213,8 +213,8 @@ export function getImage(
     focus: rest.focus ?? focusOf(Array.isArray(fileRef) ? fileRef[0] : fileRef)
   };
 
-  // Responsive image with widths
-  const breakpoints = widths || defaultBreakpoints;
+  // `widths` for a responsive set; a lone `width` asks for that one size
+  const breakpoints = widths || (rest.width ? [rest.width] : defaultBreakpoints);
 
   const srcset = breakpoints
     .map((width) => {

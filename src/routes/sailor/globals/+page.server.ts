@@ -6,7 +6,7 @@ export const load: PageServerLoad = async () => {
 
   return {
     globals: globalTypesData.map((globalType: any) => ({
-      key: globalType.slug,
+      slug: globalType.slug,
       name: {
         singular: globalType.name_singular,
         plural: globalType.name_plural
