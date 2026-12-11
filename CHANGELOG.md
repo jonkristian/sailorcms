@@ -2,7 +2,7 @@
 
 All notable changes to SailorCMS are documented here.
 
-## [Unreleased]
+## [2.4.0] - 11 December 2026
 
 ### Upgrading
 
@@ -14,6 +14,7 @@ All notable changes to SailorCMS are documented here.
 - `utils/data/loaders/*` moved to `core/data/loaders/`, and the `_loadCollectionUnchecked` / `_loadGlobalUnchecked` exports are gone. Public imports from `sailorcms/utils/data` are unchanged.
 - An item's `.url` is `/` for the home page, and `/<collection>/<slug>` when the collection has no `basePath` (it was the bare slug).
 - The sitemap lists items at their `.url`, parents included, unless you pass `routePattern`, which is now optional.
+- Add `export const trailingSlash = 'ignore'` to your site's top layout so old URLs ending in a slash reach their redirect in one hop; `npx sailor doctor --fix` adds it.
 
 ### Added
 
@@ -22,6 +23,9 @@ All notable changes to SailorCMS are documented here.
 - Revision history shows changes made through a token as "via" its name.
 - Redirects: a site path that answers 404 is sent on by an active redirect, or logged as a broken link with its hit count.
 - Settings → Redirects: add, edit and remove redirects, and review broken links with a suggested target for each, redirected one by one or in bulk.
+- Suggestions match model numbers, words written together or apart, and fall back to where the nearest parent went.
+- Repeatable globals take `basePath` and `seo`: their items get a `.url`, breadcrumbs, a preview button, SEO fields, sitemap entries (`globals` option), suggestions and redirects when they move.
+- `doctor` checks the site layout's `trailingSlash`.
 - Making another page the home page redirects its old address to `/`.
 - MCP tools for redirects and broken links; changing redirects needs `content:publish`.
 - The WordPress importer redirects each published post's WordPress address to its new one.
@@ -35,6 +39,8 @@ All notable changes to SailorCMS are documented here.
 - Site search, admin search and MCP share one search query.
 - An item's `.url`, its breadcrumbs, the sitemap and the admin's preview link share one path builder; the preview link now includes parents and the language prefix.
 - The admin and MCP share one trash module for deleting and restoring items and files.
+- Table filters keep the page's other URL settings, such as the tab and page size.
+- The dark theme's teal is a deeper shade, with white text on buttons.
 
 ### Removed
 
