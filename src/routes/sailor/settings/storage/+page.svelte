@@ -203,7 +203,7 @@
 {/snippet}
 
 <SettingsPage>
-  <SettingsCard title={m.settings_storage_current_config_title()}>
+  <SettingsCard>
     <SettingRow
       label={m.settings_storage_provider_label()}
       hint={m.settings_storage_current_config_description()}
@@ -283,7 +283,7 @@
   </SettingsSection>
 
   {#snippet side()}
-    <SettingsCard title={m.settings_storage_maintenance_title()}>
+    <SettingsCard>
       <SettingRow
         label={m.settings_storage_import_title()}
         hint={m.settings_storage_import_description()}
