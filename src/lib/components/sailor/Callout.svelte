@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
+  import type { ClassValue } from 'svelte/elements';
 
   /**
    * A banner over a page or a step: something failed (`danger`) or needs a look
@@ -12,7 +13,7 @@
     children
   }: {
     tone?: 'danger' | 'warning';
-    icon?: Component<{ class?: unknown }>;
+    icon?: Component<{ class?: ClassValue }>;
     action?: Snippet;
     children: Snippet;
   } = $props();

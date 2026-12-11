@@ -15,7 +15,7 @@
     onclick,
     class: className
   }: {
-    icon: Component<{ class?: unknown }>;
+    icon: Component<{ class?: ClassValue }>;
     label: string;
     hint?: string;
     layout?: 'row' | 'stack' | 'square';

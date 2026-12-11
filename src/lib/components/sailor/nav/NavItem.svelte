@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Component } from 'svelte';
+  import type { ClassValue } from 'svelte/elements';
   import CountPill from '../CountPill.svelte';
 
   /**
@@ -17,7 +18,7 @@
     onclick
   }: {
     href: string;
-    icon: Component<{ class?: unknown }>;
+    icon: Component<{ class?: ClassValue }>;
     label: string;
     current?: boolean;
     count?: number | string;
@@ -37,7 +38,11 @@
   <Icon
     class={[
       'size-4 shrink-0',
-      tone === 'alert' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : 'text-muted-foreground'
+      tone === 'alert'
+        ? 'text-destructive'
+        : tone === 'warning'
+          ? 'text-warning'
+          : 'text-muted-foreground'
     ]}
   />
   <span class="min-w-0 flex-1 truncate">{label}</span>
