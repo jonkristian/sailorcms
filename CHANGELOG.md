@@ -2,6 +2,39 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.5.0] - 12 December 2026
+
+### Upgrading
+
+- Run `npx sailor core:update` for the new and changed admin messages.
+
+### Added
+
+- Editor tools in both layouts: Ctrl+K lists the page's commands (block actions, add by type, go to, save, publish).
+- Duplicate, group and copy for focused blocks; Ctrl+C and Ctrl+V copy and paste blocks between pages.
+- One side panel toggle with a Page route / Pages switch; a sheet on small screens.
+- The shortcuts dialog opens with ? anywhere and lists what each screen adds.
+- One split save button: Update or Publish, a Save as list of statuses, and Discard changes.
+- The tags field adds a tag on comma and splits pasted lists.
+
+### Changed
+
+- The floating save bar shows whenever there are unsaved changes, with Discard.
+- Slim headers: the parent link only on small screens, status and language after the title, the description as the title's tooltip.
+- Counts beside page titles are a plain number pill.
+- Block cards fold with a turning chevron and keep their tools on hover while collapsed.
+- The property sheet has one row style and one label column sized to its longest label.
+- Drops below a group's last block stay in the group; empty groups are removed on save.
+- Consistency pass across the admin: matching field and select boxes, one search box, one muted text size, statuses as dots, one chip size, outline Cancel and loaders in dialogs, header icon buttons alike, spacing on the 4px scale.
+- Titles with marks (`<em>`) show as plain text in lists, cards, headers, search, slugs and SEO defaults.
+- Dependencies: SvelteKit 3.5, Svelte 5.60, Vite 8.4, Better Auth 1.7.30, bits-ui 2.24, Tiptap 3.35.
+
+### Fixed
+
+- Confirm dialogs close when confirmed (Discard stayed open).
+- The relation field no longer shows a chosen value in placeholder grey.
+- The selected image checkbox stays white in dark mode.
+
 ## [2.4.2] - 11 December 2026
 
 ### Fixed
