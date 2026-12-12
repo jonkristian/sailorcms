@@ -42,23 +42,29 @@
   />
 {/snippet}
 
-<dl class="flex flex-col gap-3">
-  {#each fields as [key, raw] (key)}
-    {@const field = raw as Record<string, any>}
-    {#if field.showLabel === false}
-      <!-- The template asked for no label, e.g. the page's main rich text -->
-      <div>{@render value(key, field)}</div>
-    {:else}
-      <SheetRow
-        icon={fieldIcon(key, field)}
-        label={fieldLabel(key, field)}
-        wide={isWideField(field)}
-        missing={field.required && !isFilled(values[key])}
-        missingTitle={m.editor_required_empty()}
-      >
-        {@render value(key, field)}
-      </SheetRow>
-    {/if}
-  {/each}
-  {@render children?.()}
-</dl>
+<!-- One label column for every row, as wide as the longest label (up to 12rem), so values
+     share an edge close to their labels. In a narrow card the labels go above instead -->
+<div class="@container/sheet">
+  <dl
+    class="grid grid-cols-1 gap-x-4 gap-y-3 @lg/sheet:grid-cols-[fit-content(12rem)_minmax(0,1fr)]"
+  >
+    {#each fields as [key, raw] (key)}
+      {@const field = raw as Record<string, any>}
+      {#if field.showLabel === false}
+        <!-- The template asked for no label, e.g. the page's main rich text -->
+        <div class="col-span-full">{@render value(key, field)}</div>
+      {:else}
+        <SheetRow
+          icon={fieldIcon(key, field)}
+          label={fieldLabel(key, field)}
+          wide={isWideField(field)}
+          missing={field.required && !isFilled(values[key])}
+          missingTitle={m.editor_required_empty()}
+        >
+          {@render value(key, field)}
+        </SheetRow>
+      {/if}
+    {/each}
+    {@render children?.()}
+  </dl>
+</div>

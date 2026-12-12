@@ -2,9 +2,10 @@
   import type { Component, Snippet } from 'svelte';
 
   /**
-   * One row of a property sheet (inside a `dl`): an icon and muted label, then the value.
-   * Side by side by default, centred on a one-line control; `wide` puts the label above
-   * a full-width value. `for` ties the label to a control with that id.
+   * One row of a property sheet (inside `PropertySheet`'s grid): an icon and muted label,
+   * then the value. Side by side by default, on the sheet's shared columns, so every value
+   * starts where the longest label ends; `wide` puts the label above a full-width value.
+   * `for` ties the label to a control with that id.
    */
   let {
     icon: Icon,
@@ -31,11 +32,16 @@
   <span class="truncate">{label}</span>
 {/snippet}
 
-<div class={wide ? 'flex flex-col gap-2' : 'grid gap-x-4 gap-y-1 sm:grid-cols-[10rem_1fr]'}>
+<div
+  class={[
+    'col-span-full',
+    wide ? 'flex flex-col gap-2' : 'grid grid-cols-subgrid gap-y-1 @lg/sheet:gap-y-0'
+  ]}
+>
   <dt
     class={[
-      'text-hint flex items-center gap-2',
-      !wide && 'sm:min-h-9 sm:self-start',
+      'text-hint flex min-w-0 items-center gap-2',
+      !wide && '@lg/sheet:min-h-9 @lg/sheet:self-start',
       missing ? 'text-destructive font-medium' : 'text-muted-foreground'
     ]}
     title={missing ? missingTitle : undefined}
