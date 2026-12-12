@@ -45,6 +45,7 @@
     "./components/ui/badge": "./src/lib/components/ui/badge/index.ts",
     "./components/ui/breadcrumb": "./src/lib/components/ui/breadcrumb/index.ts",
     "./components/ui/button": "./src/lib/components/ui/button/index.ts",
+    "./components/ui/button-group": "./src/lib/components/ui/button-group/index.ts",
     "./components/ui/calendar": "./src/lib/components/ui/calendar/index.ts",
     "./components/ui/card": "./src/lib/components/ui/card/index.ts",
     "./components/ui/checkbox": "./src/lib/components/ui/checkbox/index.ts",

@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import Field from 'sailorcms/components/sailor/Field.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Input } from 'sailorcms/components/ui/input/index.js';
@@ -122,7 +123,8 @@
           {m.common_cancel()}
         </Button>
         <Button type="submit" disabled={saving}>
-          {saving ? m.common_saving() : m.common_save()}
+          {#if saving}<WakeLoader label={m.common_save()} />{/if}
+          {m.common_save()}
         </Button>
       </Dialog.Footer>
     </form>

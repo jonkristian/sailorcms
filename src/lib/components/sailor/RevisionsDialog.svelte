@@ -196,7 +196,7 @@
             {:else if current}
               {#if current.locale}
                 <span
-                  class="bg-muted text-foreground/80 mr-1 inline-flex items-center rounded px-2 py-0.5 font-mono text-[10px] uppercase"
+                  class="bg-muted mr-1 inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold uppercase"
                   data-locale={current.locale}
                   aria-label={`Locale: ${current.locale}`}>{current.locale}</span
                 >
@@ -222,10 +222,10 @@
           onclick={goOlder}
           aria-label={m.revisions_aria_older()}
         >
-          <ChevronLeft class="h-4 w-4" />
+          <ChevronLeft />
           {m.revisions_older()}
         </Button>
-        <span class="text-muted-foreground text-xs">
+        <span class="text-muted-foreground text-hint">
           {m.revisions_position({ current: currentIndex + 1, total })}
           {currentIndex === 0 ? m.revisions_latest_marker() : ''}
         </span>
@@ -237,7 +237,7 @@
           aria-label={m.revisions_aria_newer()}
         >
           {m.revisions_newer()}
-          <ChevronRight class="h-4 w-4" />
+          <ChevronRight />
         </Button>
       </div>
 
@@ -260,7 +260,7 @@
       <Button variant="outline" onclick={onClose} disabled={restoring}>{m.common_close()}</Button>
       {#if total > 0 && current && !isLatest}
         {#if restoreLocaleMismatch}
-          <span class="text-muted-foreground self-center text-xs"
+          <span class="text-muted-foreground text-hint self-center"
             >{m.revisions_restore_switch_locale({ locale: current.locale ?? '' })}</span
           >
         {/if}

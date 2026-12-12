@@ -57,7 +57,7 @@
   <DataTable items={rows} {columns}>
     {#snippet cellRenderer(item: Row, column: { key: string })}
       {#if column.key === 'role'}
-        <div class="flex min-w-0 flex-col gap-0.5">
+        <div class="flex min-w-0 flex-col gap-1">
           <span class="flex flex-wrap items-center gap-2">
             <span class="font-medium">{item.name}</span>
             {#if item.isAdmin}<Badge>{m.settings_roles_admin_badge()}</Badge>{/if}
@@ -82,7 +82,7 @@
                 : m.settings_roles_action_denied({ action: label })}
               aria-hidden="true"
               class={[
-                'flex size-6 items-center justify-center rounded text-[11px] font-semibold uppercase',
+                'flex size-6 items-center justify-center rounded text-xs font-semibold uppercase',
                 granted.includes(action)
                   ? 'bg-primary/15 text-primary'
                   : 'bg-muted text-muted-foreground/40'

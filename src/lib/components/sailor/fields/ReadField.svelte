@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TagChip from 'sailorcms/components/sailor/TagChip.svelte';
   import { formatDetailedDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { m } from '$sailor/i18n';
@@ -83,7 +84,7 @@
   {:else if field.type === 'tags'}
     <div class="flex flex-wrap gap-1">
       {#each value as tag}
-        <span class="rounded-full border px-2 py-0.5 text-xs">{tag.name || tag}</span>
+        <TagChip>{tag.name || tag}</TagChip>
       {/each}
     </div>
   {:else if field.type === 'file'}
@@ -105,7 +106,7 @@
   <div class="text-sm break-words">{@render valueContent()}</div>
 {:else if variant === 'sidebar'}
   <div class="flex flex-col gap-1 py-1">
-    <div class="text-muted-foreground text-xs font-medium">{label}</div>
+    <div class="text-muted-foreground text-hint">{label}</div>
     <div class="text-sm break-words">{@render valueContent()}</div>
   </div>
 {:else}

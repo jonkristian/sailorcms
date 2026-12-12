@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import ClearButton from 'sailorcms/components/sailor/ClearButton.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -8,6 +9,7 @@
   import { ChevronDown, Check } from '@lucide/svelte';
   import { searchRelationOptions } from 'sailorcms/remote/relations.remote.js';
   import { m } from '$sailor/i18n';
+  import { selectButton } from 'sailorcms/core/ui/control-styles';
 
   interface Props {
     fields: Record<string, any>;
@@ -48,7 +50,7 @@
     return field
       ? m.collections_filter_relation_active({
           field: field.label,
-          value: option?.title ?? activeValue
+          value: plainTitle(option?.title) ?? activeValue
         })
       : null;
   });
@@ -112,9 +114,9 @@
           <Button
             {...props}
             variant="outline"
-            class="bg-input-bg hover:bg-input-bg h-9 justify-between gap-2 pr-2 pl-3 font-normal"
+            class={selectButton}
           >
-            <span class="truncate">
+            <span class={['truncate', !activeLabel && 'text-muted-foreground']}>
               {activeLabel ?? m.collections_filter_relation_trigger()}
             </span>
             <ChevronDown class="text-muted-foreground size-4 shrink-0" />
@@ -131,16 +133,16 @@
                 <Command.Group heading={field.label}>
                   {#each options[field.key] as option (option.slug)}
                     <Command.Item
-                      value={`${field.label} ${option.title}`}
+                      value={`${field.label} ${plainTitle(option.title)}`}
                       onSelect={() => apply(field.key, option.slug)}
                       class="cursor-pointer"
                     >
                       <Check
                         class={activeField === field.key && activeValue === option.slug
-                          ? 'mr-2 h-4 w-4'
-                          : 'mr-2 h-4 w-4 opacity-0'}
+                          ? 'size-4'
+                          : 'size-4 opacity-0'}
                       />
-                      <span class="truncate">{option.title}</span>
+                      <span class="truncate">{plainTitle(option.title)}</span>
                     </Command.Item>
                   {/each}
                 </Command.Group>

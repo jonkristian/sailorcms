@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import SidePanel from 'sailorcms/components/sailor/editor/SidePanel.svelte';
   import PanelHeader from 'sailorcms/components/sailor/editor/PanelHeader.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
@@ -148,7 +149,7 @@
         <Button
           variant="secondary"
           size="sm"
-          class="bg-background/90 absolute right-2 bottom-2 font-semibold"
+          class="bg-background/90 absolute right-2 bottom-2"
           onclick={onEditImage}
         >
           <Crop />{m.media_edit_image_button()}
@@ -166,8 +167,8 @@
 
   {#if changed}
     <div class="flex justify-end gap-2">
-      <Button variant="ghost" onclick={cancel} disabled={saving}>{m.common_cancel()}</Button>
-      <Button class="font-semibold" onclick={save} disabled={saving}>
+      <Button variant="outline" onclick={cancel} disabled={saving}>{m.common_cancel()}</Button>
+      <Button onclick={save} disabled={saving}>
         {#if saving}<WakeLoader label={m.media_edit_save()} />{/if}
         {m.media_edit_save()}
       </Button>
@@ -186,7 +187,7 @@
               href={use.href}
               class="text-primary flex items-center gap-2 text-sm font-medium hover:underline"
             >
-              <FileText class="size-3.5 shrink-0" /><span class="truncate">{use.title}</span>
+              <FileText class="size-3.5 shrink-0" /><span class="truncate">{plainTitle(use.title)}</span>
             </a>
           </li>
         {/each}

@@ -67,7 +67,7 @@
   </SheetRow>
 {:else}
   <label class="flex items-start justify-between gap-3">
-    <span class="flex flex-col gap-0.5">
+    <span class="flex flex-col gap-1">
       <span class="text-sm font-semibold">{m.editor_home_label()}</span>
       <span class="text-muted-foreground text-hint">{m.editor_home_hint()}</span>
     </span>

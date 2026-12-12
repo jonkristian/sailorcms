@@ -1,4 +1,5 @@
 <script lang="ts">
+  import HeaderActionButton from './HeaderActionButton.svelte';
   import './PayloadPreview.css';
   import {
     Sheet,
@@ -182,15 +183,7 @@
 <Sheet {open} onOpenChange={handleOpenChange}>
   <SheetTrigger>
     {#snippet child({ props })}
-      <Button
-        {...props}
-        variant="ghost"
-        size="icon"
-        title={m.payload_preview_show()}
-        class="hover:bg-muted h-8 w-8"
-      >
-        <Code class="h-4 w-4" />
-      </Button>
+      <HeaderActionButton {...props} icon={Code} title={m.payload_preview_show()} />
     {/snippet}
   </SheetTrigger>
   <SheetContent class="!w-[50vw] !max-w-[50vw]">
@@ -199,8 +192,8 @@
         <Code class="h-4 w-4" />
         <span class="text-sm font-medium">{title}</span>
       </div>
-      <Button type="button" variant="outline" size="sm" onclick={copyPayload} class="h-8">
-        <Copy class="h-4 w-4" />
+      <Button type="button" variant="outline" onclick={copyPayload}>
+        <Copy />
         {m.payload_preview_copy()}
       </Button>
     </SheetHeader>
@@ -218,7 +211,7 @@
           {@html highlightedPayload}
         </div>
       {:else}
-        <div class="text-muted-foreground">{m.payload_preview_none()}</div>
+        <div class="text-muted-foreground text-hint">{m.payload_preview_none()}</div>
       {/if}
     </div>
   </SheetContent>

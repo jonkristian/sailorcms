@@ -39,7 +39,7 @@
           <FileTile {file} class="rounded-none">
             {#if isImage && !file.alt}
               <span
-                class="bg-card text-destructive absolute bottom-1 left-1 rounded px-1 text-[10px] font-semibold"
+                class="bg-background text-warning absolute bottom-2 left-2 rounded px-2 py-0.5 text-xs font-semibold"
               >
                 {m.dashboard_no_alt()}
               </span>

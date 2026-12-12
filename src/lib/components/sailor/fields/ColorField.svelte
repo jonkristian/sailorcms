@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldBox } from 'sailorcms/core/ui/control-styles';
   import { Input } from 'sailorcms/components/ui/input/index.js';
 
   // Minimal color field: a native swatch picker paired with a hex text input so
@@ -30,7 +31,7 @@
     type="color"
     value={swatch}
     aria-label={placeholder}
-    class="border-input h-9 w-10 shrink-0 cursor-pointer rounded-md border bg-transparent p-1"
+    class="{fieldBox} h-9 w-10 shrink-0 cursor-pointer p-1"
     oninput={(e) => onChange(e.currentTarget.value)}
   />
   <Input

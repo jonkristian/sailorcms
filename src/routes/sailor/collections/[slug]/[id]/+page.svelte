@@ -77,7 +77,7 @@
   import { goto, refreshAll } from '$app/navigation';
   import { AlertTriangle, RotateCcw } from '@lucide/svelte';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { getDisplayTitle, fieldLabel } from 'sailorcms/core/content/display';
+  import { getDisplayTitle, fieldLabel, plainTitle } from 'sailorcms/core/content/display';
   import { SvelteMap } from 'svelte/reactivity';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
   import { onMount, tick, untrack } from 'svelte';
@@ -150,11 +150,7 @@
         return false;
       }
       await refreshAll();
-      formData = buildFormData(data.page);
-      blocks = buildBlocksFromPage(data.page);
-      groups = buildGroupsFromPage(data.page);
-      userChanges = {};
-      blocksChanged = false;
+      resetFromPage();
       toast.success(m.revisions_restore_success());
       return true;
     } catch (err) {
@@ -200,7 +196,7 @@
 
       // Add SEO fields if SEO is enabled
       if (data.collectionType?.options?.seo) {
-        const pageTitle = formData.title || '';
+        const pageTitle = plainTitle(formData.title) || '';
         // canonical_url is intentionally absent — opt-in only. A guessed
         // self-canonical hurts more than it helps (cross-domain, alias paths,
         // localized variants), so leave it for the author to fill explicitly.
@@ -526,13 +522,20 @@
   $effect(() => {
     if (data.currentLocale !== lastLoadedLocale) {
       lastLoadedLocale = data.currentLocale;
-      formData = buildFormData(data.page);
-      blocks = buildBlocksFromPage(data.page);
-      groups = buildGroupsFromPage(data.page);
-      userChanges = {};
-      blocksChanged = false;
+      resetFromPage();
     }
   });
+
+  // Back to the item as loaded: after a restore, a locale switch, or discarding changes
+  function resetFromPage() {
+    formData = buildFormData(data.page);
+    blocks = buildBlocksFromPage(data.page);
+    groups = buildGroupsFromPage(data.page);
+    userChanges = {};
+    blocksChanged = false;
+    focus.clear();
+    activeBlock = null;
+  }
 
   // Handle title changes (no longer auto-generates slug)
   function setField(fieldName: string, value: any) {
@@ -1421,7 +1424,8 @@
 
 <OverlayLoader>
   <Header
-    title={data.page?.title ||
+    back={{ label: data.collectionType.name.plural, href: `/sailor/collections/${data.slug}` }}
+    title={plainTitle(data.page?.title) ||
       `${data.isNewItem ? m.common_create() : ''} ${data.collectionType.name.singular}`.trim()}
     contained={false}
     {submitting}
@@ -1444,10 +1448,7 @@
     {/snippet}
     {#snippet eyebrow()}
       <EditorEyebrow
-        back={{ label: data.collectionType.name.plural, href: `/sailor/collections/${data.slug}` }}
         status={formData.status}
-        statuses={publishing ? statuses : []}
-        onStatus={(next) => setField('status', next)}
         locales={data.localized ? data.availableLocales : []}
         current={data.currentLocale}
         translated={data.translatedLocales}
@@ -1459,8 +1460,10 @@
         {submitting}
         hints={power}
         status={publishing ? formData.status : null}
+        {statuses}
         isNew={data.isNewItem}
         {unsaved}
+        onDiscard={resetFromPage}
       />
     {/snippet}
   </Header>

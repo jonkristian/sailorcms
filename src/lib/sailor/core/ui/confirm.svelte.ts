@@ -17,17 +17,22 @@ export type ConfirmRequest = {
   destructive?: boolean;
 };
 
-type Pending = ConfirmRequest & { answer: (ok: boolean) => void };
+type Pending = ConfirmRequest & { id: number; answer: (ok: boolean) => void };
 
 export const confirmState = $state<{ current: Pending | null }>({ current: null });
+
+let asked = 0;
 
 export function confirm(request: ConfirmRequest): Promise<boolean> {
   confirmState.current?.answer(false);
   return new Promise((resolve) => {
+    // Matched by id: the state holds a proxy of the request, never the object itself
+    const id = ++asked;
     const pending: Pending = {
       ...request,
+      id,
       answer: (ok) => {
-        if (confirmState.current === pending) confirmState.current = null;
+        if (confirmState.current?.id === id) confirmState.current = null;
         resolve(ok);
       }
     };

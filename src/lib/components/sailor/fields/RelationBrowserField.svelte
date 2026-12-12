@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
+  import ClearButton from 'sailorcms/components/sailor/ClearButton.svelte';
   import { onMount, tick } from 'svelte';
   import * as Command from 'sailorcms/components/ui/command/index.js';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
@@ -250,13 +252,12 @@
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      class="h-7 w-7"
+      size="icon-sm"
       disabled={loading || page === 0}
       onclick={() => goToPage(page - 1)}
       aria-label={m.relation_browser_previous_page()}
     >
-      <ChevronLeft class="h-4 w-4" />
+      <ChevronLeft />
     </Button>
     <span class="text-muted-foreground min-w-10 text-center text-xs tabular-nums">
       {page + 1}/{totalPages}
@@ -264,13 +265,12 @@
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      class="h-7 w-7"
+      size="icon-sm"
       disabled={loading || page >= totalPages - 1}
       onclick={() => goToPage(page + 1)}
       aria-label={m.relation_browser_next_page()}
     >
-      <ChevronRight class="h-4 w-4" />
+      <ChevronRight />
     </Button>
   </div>
 {/snippet}
@@ -322,9 +322,9 @@
                   checked={selection.has(item.id)}
                   tabindex={-1}
                   aria-hidden="true"
-                  class="pointer-events-none mr-2 shrink-0"
+                  class="pointer-events-none shrink-0"
                 />
-                <span class="truncate">{item.title}</span>
+                <span class="truncate">{plainTitle(item.title)}</span>
               </Command.Item>
             {/each}
           </Command.Group>
@@ -343,13 +343,13 @@
             <Button
               type="button"
               variant="ghost"
-              size="icon"
-              class="text-muted-foreground h-7 w-7"
+              size="icon-sm"
+              class="text-muted-foreground"
               onclick={openDialog}
               title={m.relation_browser_detailed_view()}
               aria-label={m.relation_browser_detailed_view()}
             >
-              <Maximize2 class="h-3.5 w-3.5" />
+              <Maximize2 />
             </Button>
           </div>
         {/if}
@@ -408,7 +408,7 @@
                 >
                   <GripVertical class="text-muted-foreground h-4 w-4" aria-hidden="true" />
                 </span>
-                <span class="min-w-0 flex-1 truncate">{item.title}</span>
+                <span class="min-w-0 flex-1 truncate">{plainTitle(item.title)}</span>
                 {#if editHref(item.id)}
                   <!-- New tab deliberately: the surrounding form usually has
                        unsaved changes, and navigating away from it to look
@@ -427,15 +427,11 @@
                   </a>
                 {/if}
                 {#if !readonly}
-                  <button
-                    type="button"
-                    draggable="false"
+                  <ClearButton
+                    label={m.relation_browser_remove()}
                     onclick={() => selection.remove(item.id)}
-                    class="text-muted-foreground hover:text-destructive focus-visible:ring-ring shrink-0 rounded transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                    aria-label={m.relation_browser_remove()}
-                  >
-                    <X class="h-3.5 w-3.5" />
-                  </button>
+                    class="shrink-0"
+                  />
                 {/if}
               </div>
             {/snippet}

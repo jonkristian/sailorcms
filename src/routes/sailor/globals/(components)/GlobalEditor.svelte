@@ -49,7 +49,7 @@
     isNew?: boolean;
     title: string;
     description?: string;
-    back: { label: string; href: string };
+    back?: { label: string; href: string };
     locale: {
       localized?: boolean;
       availableLocales?: string[];
@@ -163,18 +163,25 @@
   {/each}
 {/snippet}
 
-<Header {title} {description} contained={false} {submitting}>
-  {#snippet eyebrow()}
-    <EditorEyebrow
-      {back}
-      status={values.status || null}
-      statuses={publishing && editing ? statuses : []}
-      onStatus={(next) => setField('status', next)}
-      locales={locale.localized ? locale.availableLocales : []}
-      current={locale.currentLocale}
-      translated={locale.translatedLocales}
-    />
-  {/snippet}
+{#snippet about()}
+  <EditorEyebrow
+    status={values.status || null}
+    locales={locale.localized ? locale.availableLocales : []}
+    current={locale.currentLocale}
+    translated={locale.translatedLocales}
+  />
+{/snippet}
+
+<Header
+  {back}
+  {title}
+  {description}
+  contained={false}
+  {submitting}
+  eyebrow={values.status || (locale.localized && locale.availableLocales.length > 1)
+    ? about
+    : undefined}
+>
   {#snippet primary()}
     {#if readonly}{:else if !editing}
       <Button size="lg" class="px-4 font-semibold" onclick={() => (mode = 'edit')}>
@@ -189,8 +196,10 @@
         {submitting}
         hints={power}
         status={publishing ? values.status : null}
+        {statuses}
         {isNew}
         {unsaved}
+        onDiscard={() => (changes = {})}
       />
     {/if}
   {/snippet}
@@ -222,7 +231,7 @@
     {#if editing}
       <div class="flex flex-col gap-6">{@render fieldList(columnFields, 'main')}</div>
     {:else}
-      <Card divided class="px-6">{@render fieldList(columnFields, 'main')}</Card>
+      <Card divided class="px-4">{@render fieldList(columnFields, 'main')}</Card>
     {/if}
   {:else}
     <EmptyState

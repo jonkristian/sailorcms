@@ -78,7 +78,7 @@
         <span class="flex min-w-0 flex-col">
           <span class="truncate font-medium" title={item.name}>{item.title || item.name}</span>
           {#if image && !item.alt?.trim()}
-            <span class="text-warning text-xs font-medium">{m.media_no_alt()}</span>
+            <span class="text-warning text-xs font-semibold">{m.media_no_alt()}</span>
           {/if}
         </span>
       </span>
@@ -95,7 +95,7 @@
     {:else if column.key === 'author'}
       <span class="truncate text-sm">{item.authorName || '-'}</span>
     {:else if column.key === 'created_at'}
-      <span class="text-muted-foreground text-hint">
+      <span class="text-muted-foreground text-hint whitespace-nowrap">
         {formatRelativeTime(item.created_at, getUserLocale())}
       </span>
     {/if}

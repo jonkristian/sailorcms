@@ -261,7 +261,7 @@
 <nav aria-label={m.editor_route_title()} class="flex flex-col gap-3">
   <div class="flex items-start gap-1">
     <!-- Two lines' room whichever it says, so focusing never moves the route -->
-    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
       <p class="text-muted-foreground text-hint min-h-[2lh]">
         {#if focus.active}
           {m.editor_route_focusing({ count: focused, total: stops.length })}
@@ -311,7 +311,7 @@
           {/if}
           <div
             data-group-box
-            class="bg-muted/60 relative -ml-2 flex flex-col gap-6 rounded-lg pt-1.5 pr-1.5 pb-6 pl-2"
+            class="bg-muted/60 relative -ml-2 flex flex-col gap-6 rounded-lg pt-2 pr-2 pb-6 pl-2"
           >
             {#if over?.id === segment.group && over.where === 'into'}
               <DropMarker inside />

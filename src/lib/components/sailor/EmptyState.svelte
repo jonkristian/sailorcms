@@ -32,7 +32,7 @@
   <div
     class={[
       'text-muted-foreground flex flex-col items-center gap-4 rounded-xl border border-dashed text-center',
-      title ? 'px-6 py-12' : 'p-6 text-sm',
+      title ? 'px-6 py-12' : 'text-hint p-6',
       className
     ]}
   >

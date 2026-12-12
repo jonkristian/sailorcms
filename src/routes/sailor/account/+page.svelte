@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import RoleBadge from 'sailorcms/components/sailor/RoleBadge.svelte';
   import CopyValue from 'sailorcms/components/sailor/CopyValue.svelte';
   import MetaLabel from 'sailorcms/components/sailor/MetaLabel.svelte';
@@ -353,14 +354,11 @@
         >
           <div class="flex items-center gap-3">
             <div class="min-w-0 flex-1">{@render purposeBadges(account.purposes)}</div>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={account.providerEmail ?? getProviderName(account.provider_id)}
+            <IconAction
+              icon={ChevronRight}
+              label={account.providerEmail ?? getProviderName(account.provider_id)}
               onclick={() => (selectedAccount = account)}
-            >
-              <ChevronRight />
-            </Button>
+            />
           </div>
         </SettingRow>
       {/each}
@@ -466,7 +464,7 @@
         </Dialog.Description>
       </Dialog.Header>
 
-      <div class="flex flex-col gap-4 py-2">
+      <div class="flex flex-col gap-4">
         <div class="flex flex-col gap-2">
           <MetaLabel>
             {m.account_oauth_purposes_label()}
@@ -543,7 +541,7 @@
         </Dialog.Description>
       </Dialog.Header>
 
-      <div class="flex flex-col gap-2 py-2">
+      <div class="flex flex-col gap-2">
         <MetaLabel>
           {m.account_oauth_purposes_label()}
         </MetaLabel>

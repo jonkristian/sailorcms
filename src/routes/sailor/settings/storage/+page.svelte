@@ -311,7 +311,7 @@
           </p>
           {#if importScanResult.files?.length > 0}
             <ul
-              class="bg-muted/50 text-muted-foreground flex flex-col gap-1 rounded-md p-3 text-xs"
+              class="bg-muted/50 text-muted-foreground text-hint flex flex-col gap-1 rounded-md p-3"
             >
               {#each importScanResult.files.slice(0, 5) as file (file.path)}
                 <li class="truncate font-mono">{file.path}</li>

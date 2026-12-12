@@ -8,7 +8,7 @@
     // Layout of the item container. Defaults to a vertical stack; pass a
     // wrapping flex row for inline chips. The reorder maths is layout-agnostic,
     // so this stays one component rather than a near-duplicate per layout.
-    containerClass = 'space-y-2',
+    containerClass = 'flex flex-col gap-2',
     // Which edge the insertion line sits on, and which axis decides
     // before/after. Set 'horizontal' for a row of chips.
     orientation = 'vertical',
@@ -121,7 +121,7 @@
       animate:flip={{ duration: 300 }}
       role="listitem"
     >
-      <!-- The container's gap (`space-y-2` by default) belongs to no item, so a
+      <!-- The container's gap (`gap-2` by default) belongs to no item, so a
            drop aimed at the insertion line below — which is drawn in that gap —
            lands on nothing. Only mounted mid-drag, so it never swallows a click
            on the row's own buttons. `-inset-1` covers half the gap on every

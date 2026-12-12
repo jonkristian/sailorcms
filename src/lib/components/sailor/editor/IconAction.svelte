@@ -27,7 +27,7 @@
   aria-label={label}
   title={label}
   {...rest}
-  class="text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted aria-pressed:bg-secondary aria-pressed:text-primary flex size-8 shrink-0 items-center justify-center rounded-md disabled:pointer-events-none disabled:opacity-35"
+  class="text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted aria-pressed:bg-secondary aria-pressed:text-primary flex size-8 shrink-0 items-center justify-center rounded-lg disabled:pointer-events-none disabled:opacity-50"
 >
   <Icon class="size-4" />
 </button>

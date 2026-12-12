@@ -1,6 +1,6 @@
 <script lang="ts">
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
-  import { fieldLabel } from 'sailorcms/core/content/display';
+  import { fieldLabel, plainTitle } from 'sailorcms/core/content/display';
   const {
     field,
     value,
@@ -90,7 +90,7 @@
       return;
     }
 
-    const base = slugify(titleValue, {
+    const base = slugify(plainTitle(titleValue), {
       lowercase: true,
       removeStopWords: false,
       maxLength: 60
@@ -142,13 +142,13 @@
   <ReadField {field} {value} {fieldKey} variant={variant === 'sidebar' ? 'sidebar' : 'default'} />
 {:else}
   <div
-    class="flex flex-col gap-2"
+    class={['flex flex-col', variant === 'main' ? 'gap-3' : 'gap-2']}
     role={composite ? 'group' : undefined}
     aria-labelledby={composite ? labelId : undefined}
     aria-describedby={composite ? describedBy : undefined}
   >
     {#if field.showLabel !== false || (description && !hintBelow)}
-      <div class={['flex flex-col gap-0.5', variant === 'main' && 'mb-1']}>
+      <div class="flex flex-col gap-1">
         {#if field.showLabel !== false}
           <Label
             id={labelId}
@@ -196,7 +196,7 @@
       {:else if field.type === 'wysiwyg' && wysiwygModule}
         {#await wysiwygModule}
           <div
-            class="text-muted-foreground text-hint flex items-center justify-center gap-2 rounded-lg border p-8"
+            class="text-muted-foreground text-hint border-input bg-input-bg flex items-center justify-center gap-2 rounded-lg border p-8"
           >
             <WakeLoader label={m.field_wysiwyg_loading()} />
             {m.field_wysiwyg_loading()}
@@ -211,7 +211,7 @@
             onChange={updateValue}
           />
         {:catch}
-          <div class="bg-input-bg rounded-lg border p-4 text-center">
+          <div class="border-input bg-input-bg rounded-lg border p-4 text-center">
             <p class="text-muted-foreground">{m.field_wysiwyg_load_failed()}</p>
           </div>
         {/await}

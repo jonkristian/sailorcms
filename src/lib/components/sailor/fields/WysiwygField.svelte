@@ -525,10 +525,12 @@
 <Tooltip.Provider delayDuration={200}>
   <div class="flex flex-col gap-2">
     <!-- Unified editor container with border around both toolbar and content -->
-    <div class="bg-input-bg border-input rounded-lg border">
+    <div
+      class="bg-input-bg border-input focus-within:border-ring focus-within:ring-ring/50 rounded-lg border transition-colors focus-within:ring-3"
+    >
       <!-- Static toolbar for basic formatting -->
-      <div class="border-input flex flex-wrap items-center justify-between gap-0.5 border-b p-2">
-        <div class="flex items-center gap-0.5">
+      <div class="border-input flex flex-wrap items-center justify-between gap-1 border-b p-2">
+        <div class="flex items-center gap-1">
           <TooltipButton
             type="button"
             variant="ghost"

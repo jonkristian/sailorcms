@@ -885,9 +885,9 @@
              made it the natural place to aim.
 
              The gap is claimed by an overlay rather than by padding the row,
-             because the row's layout box has to stay exactly as it is —
-             `space-y-4` here, but `grid gap-4` in the blocks editor, where
-             stretching the box would eat the gap instead of covering it. It
+             because the row's layout box has to stay exactly as it is: in a
+             gapped list or grid, stretching the box would eat the gap instead
+             of covering it. It
              exists only mid-drag, so it never intercepts an ordinary click. -->
         {#if isDragging}
           <div

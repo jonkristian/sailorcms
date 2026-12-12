@@ -41,7 +41,7 @@
   ]);
 
   const segment = (on: boolean, icon: boolean) => [
-    'flex items-center justify-center rounded-md transition-colors',
+    'focus-visible:ring-ring/50 flex items-center justify-center rounded-md transition-colors outline-none focus-visible:ring-3',
     icon ? 'size-8' : ['flex-1', size === 'sm' ? 'px-2 py-0.5' : 'h-8 px-3'],
     on ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
   ];

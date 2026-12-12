@@ -318,7 +318,7 @@
         {#if broken}
           {@const link = item as BrokenLink}
           {#if column.key === 'path'}
-            <div class="flex min-w-0 flex-col gap-0.5">
+            <div class="flex min-w-0 flex-col gap-1">
               <span class="text-hint font-mono break-all whitespace-normal">{link.path}</span>
               {#if link.referrer}
                 <span class="text-muted-foreground text-xs break-all whitespace-normal">
@@ -330,7 +330,7 @@
             {@render hits(link.hits, link.lastSeenAt)}
           {:else if column.key === 'suggestion'}
             {#if link.suggestion}
-              <div class="flex min-w-0 flex-col gap-0.5">
+              <div class="flex min-w-0 flex-col gap-1">
                 <div class="flex min-w-0 items-center gap-2">
                   <span class="truncate text-sm">{link.suggestion.title ?? link.suggestion.to}</span
                   >

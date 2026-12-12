@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import EmptyState from '../EmptyState.svelte';
   import Card from '../Card.svelte';
   import { m } from '$sailor/i18n';
@@ -20,8 +21,8 @@
           <Card
             class="group-hover:ring-primary group-focus-visible:ring-primary flex h-full flex-col gap-1 p-4 text-sm group-hover:ring-2 group-focus-visible:ring-2"
           >
-            <p class="text-muted-foreground text-xs font-semibold">{item.typeLabel}</p>
-            <p class="truncate font-semibold">{item.title}</p>
+            <p class="text-muted-foreground text-hint">{item.typeLabel}</p>
+            <p class="truncate font-semibold">{plainTitle(item.title)}</p>
             <p class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-2">
               {#if item.status}<StatusDot status={item.status} />{/if}
               <span>{timeAgo(item.updatedAt, getUserLocale())}</span>

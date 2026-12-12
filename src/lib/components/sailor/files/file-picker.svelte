@@ -245,7 +245,7 @@
             </div>
           {/if}
           <Pagination
-            class="border-t px-4 py-2"
+            class="border-t px-4 py-3"
             page={Math.min(picking.page, library.totalPages)}
             pageSize={picking.pageSize}
             totalItems={library.total}

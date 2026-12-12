@@ -1,17 +1,21 @@
 <script lang="ts">
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import type { Component } from 'svelte';
+  import type { HTMLButtonAttributes } from 'svelte/elements';
 
+  /**
+   * An icon button among the page header's actions; with `href` it opens the address in a
+   * new tab. Other attributes, e.g. a popover trigger's, pass through to the button.
+   */
   let {
     icon: IconComponent,
     title,
-    onclick = undefined,
     href = undefined,
-    pressed = undefined
-  }: {
+    pressed = undefined,
+    ...rest
+  }: Omit<HTMLButtonAttributes, 'title'> & {
     icon: Component;
     title: string;
-    onclick?: () => void;
     href?: string;
     /** Makes the button an on/off toggle. */
     pressed?: boolean;
@@ -19,25 +23,27 @@
 </script>
 
 {#if href}
-  <a
+  <Button
+    variant="ghost"
+    size="icon"
     {href}
     target="_blank"
     rel="noopener noreferrer"
     {title}
-    class="hover:bg-muted inline-flex h-8 w-8 items-center justify-center rounded-md text-sm font-medium transition-colors"
+    aria-label={title}
   >
-    <IconComponent class="h-4 w-4"></IconComponent>
-  </a>
+    <IconComponent />
+  </Button>
 {:else}
   <Button
     variant="ghost"
     size="icon"
-    {onclick}
+    {...rest}
     {title}
     aria-label={title}
     aria-pressed={pressed}
-    class={['hover:bg-muted h-8 w-8', pressed && 'bg-secondary text-primary']}
+    class={pressed && 'bg-secondary text-primary'}
   >
-    <IconComponent class="h-4 w-4"></IconComponent>
+    <IconComponent />
   </Button>
 {/if}

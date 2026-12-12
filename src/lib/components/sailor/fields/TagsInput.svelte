@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Input } from 'sailorcms/components/ui/input/index.js';
   import TagChip from '../TagChip.svelte';
   import './TagsInput.css';
   import { debounce } from 'sailorcms/core/utils/debounce';
@@ -31,7 +32,7 @@
   } = $props();
 
   let tagsInput = $state('');
-  let inputElement: HTMLInputElement;
+  let inputElement = $state<HTMLInputElement | null>(null);
   let showSuggestions = $state(false);
   let suggestions: Tag[] = $state([]);
   let selectedSuggestionIndex = $state(-1);
@@ -86,6 +87,13 @@
     const target = event.target as HTMLInputElement;
     tagsInput = target.value;
 
+    // A comma ends a tag, typed or pasted: add what's before it, keep typing the rest
+    if (tagsInput.includes(',')) {
+      const cut = tagsInput.lastIndexOf(',');
+      addTyped(tagsInput.slice(0, cut));
+      tagsInput = tagsInput.slice(cut + 1).trimStart();
+    }
+
     // Reset selection when input changes
     selectedSuggestionIndex = -1;
 
@@ -138,21 +146,22 @@
       }));
   }
 
+  /** Add the tags in `text` (comma separated) that aren't there yet. */
+  function addTyped(text: string) {
+    const fresh = parseTagsFromInput(text).filter(
+      (tag, i, all) =>
+        !displayTags.some((t) => t.name.toLowerCase() === tag.name.toLowerCase()) &&
+        all.findIndex((t) => t.name.toLowerCase() === tag.name.toLowerCase()) === i
+    );
+    if (fresh.length) onChange([...displayTags, ...fresh]);
+  }
+
   function handleInputBlur() {
     // Small delay to allow suggestion click to work
     setTimeout(() => {
       showSuggestions = false;
-      // Update tags when user finishes editing
-      const tags = parseTagsFromInput(tagsInput);
-      if (tags.length > 0) {
-        const currentTags = [...displayTags];
-        const newTags = tags.filter(
-          (tag) =>
-            !currentTags.some((existing) => existing.name.toLowerCase() === tag.name.toLowerCase())
-        );
-        const merged = [...currentTags, ...newTags];
-        if (!areTagsEqual(displayTags, merged)) onChange(merged);
-      }
+      addTyped(tagsInput);
+      tagsInput = '';
     }, 150);
   }
 
@@ -178,28 +187,8 @@
         return;
       }
 
-      showSuggestions = false;
-
-      // Add the current input as a new tag if it's not empty
-      if (tagsInput.trim()) {
-        const currentTags = [...displayTags];
-        const newTag = {
-          id: `tag-${tagsInput.toLowerCase().replace(/\s+/g, '-')}`,
-          name: tagsInput.trim()
-        };
-
-        // Check if tag already exists
-        const existingTag = currentTags.find(
-          (t) => t.name.toLowerCase() === newTag.name.toLowerCase()
-        );
-        if (!existingTag) {
-          currentTags.push(newTag);
-          if (!areTagsEqual(displayTags, currentTags)) onChange(currentTags);
-        }
-
-        tagsInput = '';
-      }
-
+      addTyped(tagsInput);
+      tagsInput = '';
       showSuggestions = false;
       selectedSuggestionIndex = -1;
     } else if (event.key === 'Escape') {
@@ -225,22 +214,21 @@
 <div class="flex flex-col gap-2">
   <!-- Input field -->
   <div class="relative">
-    <input
+    <Input
       {id}
       aria-describedby={describedBy}
-      bind:this={inputElement}
+      bind:ref={inputElement}
       bind:value={tagsInput}
       {placeholder}
       {disabled}
       oninput={handleTagsInput}
       onkeydown={handleKeydown}
       onblur={handleInputBlur}
-      class="border-input bg-input-bg ring-offset-background placeholder:text-muted-foreground focus:ring-ring text-hint flex h-9 w-full rounded-lg border px-3 py-2 focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
     />
 
     {#if showSuggestions && suggestions.length > 0}
       <div
-        class="border-border bg-popover text-popover-foreground absolute top-full right-0 left-0 z-[100] mt-1 max-h-60 overflow-y-auto rounded-md border shadow-xl"
+        class="border-border bg-popover text-popover-foreground absolute top-full right-0 left-0 z-[100] mt-1 max-h-60 overflow-y-auto rounded-lg border shadow-md"
       >
         {#each suggestions as tag, index (tag.id)}
           <button

@@ -144,7 +144,7 @@
     {#if onRestore}
       <button
         type="button"
-        class="absolute right-1.5 bottom-1.5 flex items-center gap-1 rounded bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white hover:bg-black/85"
+        class="absolute right-2 bottom-2 flex items-center gap-1 rounded bg-black/70 px-2 py-0.5 text-xs font-medium text-white hover:bg-black/85"
         title={m.file_controls_restore_title()}
         onclick={(e) => {
           stop(e);
@@ -156,7 +156,7 @@
       </button>
     {:else}
       <span
-        class="absolute right-1.5 bottom-1.5 rounded bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white"
+        class="absolute right-2 bottom-2 rounded bg-black/70 px-2 py-0.5 text-xs font-medium text-white"
         title={m.file_controls_in_recovery_title()}
       >
         {m.file_controls_in_recovery()}
@@ -169,7 +169,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <label
       class={[
-        'absolute top-1.5 left-1.5 flex cursor-pointer items-center rounded-md bg-black/70 p-2 transition-opacity',
+        'absolute top-2 left-2 flex cursor-pointer items-center rounded-md bg-black/70 p-2 transition-opacity',
         showControls ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
       ]}
       onclick={(e) => {
@@ -180,7 +180,7 @@
       <Checkbox
         checked={selected}
         aria-label={m.file_controls_select_image()}
-        class="pointer-events-none size-3 border-white data-[state=checked]:border-white data-[state=checked]:bg-white data-[state=checked]:text-black"
+        class="data-checked:border-white data-checked:bg-white data-checked:text-black dark:data-checked:bg-white pointer-events-none size-4 border-white bg-transparent dark:bg-transparent"
       />
     </label>
   {/if}
@@ -188,7 +188,7 @@
   {#if controls.some((c) => c !== 'select')}
     <div
       class={[
-        'absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-md bg-black/70 p-0.5 transition-opacity',
+        'absolute top-2 right-2 flex items-center gap-1 rounded-md bg-black/70 p-1 transition-opacity',
         showControls ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
       ]}
     >

@@ -2,7 +2,7 @@
   import { onMount, type Component, type Snippet } from 'svelte';
   import { provideShortcuts } from 'sailorcms/core/ui/shortcuts.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
+  import CountPill from './CountPill.svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
   import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
@@ -35,6 +35,7 @@
     submitting = false,
     contained = true,
     compact,
+    back,
     eyebrow,
     meta,
     actions,
@@ -57,9 +58,15 @@
     submitting?: boolean;
     /** Match a page wrapped in `container mx-auto px-6`; false for full-width pages. */
     contained?: boolean;
-    /** One slim row: the title, then the eyebrow beside it. Follows power editing unless set. */
+    /**
+     * One slim row: the title, then the eyebrow beside it. The way back is the sidebar's,
+     * except on small screens, and the description is the title's tooltip. Follows power
+     * editing unless set.
+     */
     compact?: boolean;
-    /** Replaces the breadcrumb line above the title. */
+    /** The way back, e.g. to the list an item is in; in place of the breadcrumb. */
+    back?: { label: string; href: string };
+    /** About the page, e.g. its status and language: after the way back, else in place of the breadcrumb. */
     eyebrow?: Snippet;
     /** Below the title and description, e.g. language switches. */
     meta?: Snippet;
@@ -103,35 +110,63 @@
   }
 </script>
 
+{#snippet count()}
+  {#if showCountBadge}
+    <CountPill
+      count={itemCount}
+      title={`${itemCount} ${pluralize(itemCount, m.common_item_singular(), m.common_item_plural())}`}
+    />
+  {/if}
+{/snippet}
+
+{#snippet backLink(link: { label: string; href: string })}
+  <a href={link.href} class="hover:text-foreground">{link.label}</a>
+{/snippet}
+
 {#snippet content()}
   <div class={['flex flex-wrap gap-x-6 gap-y-3', slim ? 'items-center' : 'items-end']}>
-    <div
-      class={[
-        'flex min-w-0 flex-1',
-        slim ? 'flex-row flex-wrap items-center gap-x-4 gap-y-1' : 'flex-col gap-1'
-      ]}
-    >
-      <div class={slim ? 'order-2' : undefined}>
-        {#if eyebrow}{@render eyebrow()}{:else}<Breadcrumbs parentsOnly />{/if}
-      </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <h1
-          class={slim
-            ? 'text-lg font-bold'
-            : 'text-[28px] leading-tight font-extrabold tracking-tight'}
-        >
-          {title}
-        </h1>
-        {#if showCountBadge}
-          <Badge variant="secondary">
-            {itemCount}
-            {pluralize(itemCount, m.common_item_singular(), m.common_item_plural())}
-          </Badge>
+    {#if slim}
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+        <!-- The sidebar is the way back, so it only leads the title on small screens -->
+        {#if back}
+          <span class="text-muted-foreground text-hint flex items-center gap-2 md:hidden">
+            {@render backLink(back)}<span aria-hidden="true">/</span>
+          </span>
+        {:else if !eyebrow}
+          <div class="md:hidden"><Breadcrumbs parentsOnly /></div>
         {/if}
+        <div class="flex items-center gap-3">
+          <h1 class="text-lg font-bold" title={description || undefined}>{title}</h1>
+          {@render count()}
+        </div>
+        {#if eyebrow}
+          <!-- A rule from the title, and body-size text so the two read as one line -->
+          <div class="flex items-center gap-4 [&_.text-hint]:text-sm">
+            <span class="bg-border h-4 w-px" aria-hidden="true"></span>
+            {@render eyebrow()}
+          </div>
+        {/if}
+        {@render meta?.()}
       </div>
-      {#if description}<p class="text-muted-foreground">{description}</p>{/if}
-      {@render meta?.()}
-    </div>
+    {:else}
+      <div class="flex min-w-0 flex-1 flex-col gap-1">
+        {#if back || eyebrow}
+          <div class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-2 gap-y-1">
+            {#if back}{@render backLink(back)}{/if}
+            {#if back && eyebrow}<span aria-hidden="true">/</span>{/if}
+            {@render eyebrow?.()}
+          </div>
+        {:else}
+          <Breadcrumbs parentsOnly />
+        {/if}
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="text-[28px] leading-tight font-extrabold tracking-tight">{title}</h1>
+          {@render count()}
+        </div>
+        {#if description}<p class="text-muted-foreground">{description}</p>{/if}
+        {@render meta?.()}
+      </div>
+    {/if}
 
     <div class="flex flex-wrap items-center gap-2">
       {@render actions?.()}

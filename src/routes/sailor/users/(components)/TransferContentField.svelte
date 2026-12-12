@@ -40,5 +40,5 @@
     </p>
   </div>
 {:else}
-  <p>{m.users_no_adoption_candidates()}</p>
+  <p class="text-muted-foreground text-hint">{m.users_no_adoption_candidates()}</p>
 {/if}

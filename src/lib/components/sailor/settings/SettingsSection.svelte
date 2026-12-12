@@ -15,7 +15,7 @@
 
 <section class="flex flex-col gap-3">
   {#if title || description}
-    <div class="flex flex-col gap-0.5">
+    <div class="flex flex-col gap-1">
       {#if title}
         <div class="flex flex-wrap items-baseline gap-x-3">
           <h3 class="font-bold">{title}</h3>

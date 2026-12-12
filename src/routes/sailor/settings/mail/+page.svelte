@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import CopyValue from 'sailorcms/components/sailor/CopyValue.svelte';
   import Callout from 'sailorcms/components/sailor/Callout.svelte';
   import MetaLabel from 'sailorcms/components/sailor/MetaLabel.svelte';
@@ -11,7 +12,6 @@
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
-  import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import { toast } from 'sailorcms/core/ui/toast';
   import Mail from '@lucide/svelte/icons/mail';
   import MailX from '@lucide/svelte/icons/mail-x';
@@ -163,6 +163,21 @@
   }
 </script>
 
+<!-- A send's outcome as a dot and its name, the way content statuses show -->
+{#snippet mailStatus(status: string, attempts?: number | null)}
+  <span class={['flex items-center gap-2 text-sm', status !== 'sent' && 'text-destructive']}>
+    <span
+      class={['size-2 shrink-0 rounded-full', status === 'sent' ? 'bg-success' : 'bg-destructive']}
+      aria-hidden="true"
+    ></span>
+    {status === 'sent'
+      ? m.mail_outbox_status_sent()
+      : (attempts ?? 1) > 1
+        ? m.settings_mail_failed_tries({ count: attempts ?? 1 })
+        : m.mail_outbox_status_failed()}
+  </span>
+{/snippet}
+
 <svelte:head>
   <title>{m.settings_mail_page_title()} - Sailor CMS</title>
 </svelte:head>
@@ -178,7 +193,7 @@
       {/if}
       {#snippet action()}
         <Button size="sm" onclick={() => handleRetry(failed.id)} disabled={retrying}>
-          <RotateCcw />{retrying ? m.mail_outbox_retrying() : m.mail_outbox_retry()}
+          {#if retrying}<WakeLoader label={m.mail_outbox_retry()} />{:else}<RotateCcw />{/if}{m.mail_outbox_retry()}
         </Button>
       {/snippet}
     </Callout>
@@ -260,7 +275,7 @@
         onclick={handleTest}
         disabled={testing || dirty || !data.mailConfigured}
       >
-        <Send />{testing ? m.account_mail_test_sending() : m.settings_mail_test_button()}
+        {#if testing}<WakeLoader label={m.settings_mail_test_button()} />{:else}<Send />{/if}{m.settings_mail_test_button()}
       </Button>
     </SettingRow>
   </SettingsCard>
@@ -283,24 +298,7 @@
       >
         {#snippet cellRenderer(item: (typeof data.events.items)[number], column: { key: string })}
           {#if column.key === 'status'}
-            <span
-              class={[
-                'flex items-center gap-2 text-sm',
-                item.status !== 'sent' && 'text-destructive'
-              ]}
-            >
-              <span
-                class={[
-                  'size-2 shrink-0 rounded-full',
-                  item.status === 'sent' ? 'bg-success' : 'bg-destructive'
-                ]}
-              ></span>
-              {item.status === 'sent'
-                ? m.mail_outbox_status_sent()
-                : (item.attempts ?? 1) > 1
-                  ? m.settings_mail_failed_tries({ count: item.attempts ?? 1 })
-                  : m.mail_outbox_status_failed()}
-            </span>
+            {@render mailStatus(item.status, item.attempts)}
           {:else if column.key === 'to_address'}
             <span class="block truncate font-medium" title={item.to_address}>
               {item.to_address}
@@ -359,11 +357,9 @@
         </Dialog.Description>
       </Dialog.Header>
 
-      <div class="flex flex-col gap-4 py-2">
+      <div class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <Badge variant={event.status === 'sent' ? 'secondary' : 'destructive'} class="capitalize">
-            {event.status}
-          </Badge>
+          {@render mailStatus(event.status)}
           {#if (event.attempts ?? 1) > 1}
             <span class="text-muted-foreground">
               {m.mail_outbox_attempts({ count: event.attempts ?? 1 })} ·
@@ -384,16 +380,10 @@
         </div>
 
         {#if event.status === 'failed' && event.error_message}
-          <div class="flex flex-col gap-1">
-            <MetaLabel>
-              {m.mail_outbox_error_label()}
-            </MetaLabel>
-            <p
-              class="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-2 text-xs"
-            >
-              {event.error_message}
-            </p>
-          </div>
+          <Callout tone="danger" icon={MailX}>
+            <p class="font-semibold">{m.mail_outbox_error_label()}</p>
+            <p class="text-muted-foreground text-hint break-words">{event.error_message}</p>
+          </Callout>
         {/if}
 
         {#if event.body_text || event.body_html}
@@ -465,8 +455,8 @@
         <Button variant="outline" onclick={() => (selectedEvent = null)}>{m.common_close()}</Button>
         {#if event.status === 'failed'}
           <Button onclick={() => handleRetry(event.id)} disabled={retrying}>
-            <RotateCcw class="h-4 w-4" />
-            {retrying ? m.mail_outbox_retrying() : m.mail_outbox_retry()}
+            {#if retrying}<WakeLoader label={m.mail_outbox_retry()} />{:else}<RotateCcw />{/if}
+            {m.mail_outbox_retry()}
           </Button>
         {/if}
       </Dialog.Footer>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import PanelHeader from './PanelHeader.svelte';
   import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
@@ -73,12 +74,12 @@
       aria-current={current ? 'page' : undefined}
       {@attach current && scrollIntoView}
       class={[
-        'flex flex-col gap-0.5 rounded-lg px-2 py-2',
+        'flex flex-col gap-1 rounded-lg px-2 py-2',
         current ? 'bg-secondary' : 'hover:bg-muted'
       ]}
     >
       <span class={['truncate text-sm', current ? 'font-semibold' : 'font-medium']}>
-        {item.title || m.editor_items_untitled()}
+        {plainTitle(item.title) || m.editor_items_untitled()}
       </span>
       <span class="text-muted-foreground flex items-center gap-2 text-xs">
         {#if item.status}<StatusDot status={item.status} />{/if}
@@ -107,7 +108,7 @@
   {#if itemList.relatedTo}
     <p class="text-muted-foreground text-hint">{m.editor_related_hint()}</p>
     <ol
-      class={['-mx-1 flex flex-col gap-0.5', related?.loading && 'opacity-60']}
+      class={['-mx-1 flex flex-col gap-1', related?.loading && 'opacity-60']}
       aria-busy={related?.loading}
     >
       {#each relatedList as item (item.id)}
@@ -128,7 +129,7 @@
     </ol>
   {:else}
     <ol
-      class={['-mx-1 flex flex-col gap-0.5', itemList.loading && 'opacity-60']}
+      class={['-mx-1 flex flex-col gap-1', itemList.loading && 'opacity-60']}
       aria-busy={itemList.loading}
     >
       {#each itemList.items as item (item.id)}

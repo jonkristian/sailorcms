@@ -23,8 +23,8 @@
   {/snippet}
 
   <SettingsSection title={m.help_quickstart_title()} description={m.help_quickstart_description()}>
-    <Card class="flex flex-col gap-6 p-6">
-      <div class="grid gap-6 md:grid-cols-2">
+    <Card class="flex flex-col gap-4 p-4">
+      <div class="grid gap-4 md:grid-cols-2">
         <div class="flex flex-col gap-1">
           <h3 class="text-sm font-semibold">{m.help_step1_title()}</h3>
           <p class="text-muted-foreground text-hint">{m.help_step1_text()}</p>

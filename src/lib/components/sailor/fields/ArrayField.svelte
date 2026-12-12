@@ -189,7 +189,7 @@
   {/if}
 
   <Button type="button" variant="outline" size="sm" onclick={addItem}>
-    <Plus class="h-4 w-4" />
+    <Plus />
     {m.array_add_item()}
   </Button>
 </div>

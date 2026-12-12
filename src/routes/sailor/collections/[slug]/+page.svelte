@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import SortSelect from 'sailorcms/components/sailor/table/SortSelect.svelte';
   import CountPill from 'sailorcms/components/sailor/CountPill.svelte';
   import Page from 'sailorcms/components/sailor/Page.svelte';
@@ -44,7 +45,6 @@
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { getStatusBadge } from 'sailorcms/core/ui/status-badge';
   import { withParams } from 'sailorcms/core/ui/url-params';
-  import { pluralize } from 'sailorcms/utils/ui/text';
   import SelectDialog from 'sailorcms/components/sailor/dialogs/SelectDialog.svelte';
   import {
     cloneCollectionItems,
@@ -398,6 +398,12 @@
   <title>{data.collectionType.name.plural} - Sailor CMS</title>
 </svelte:head>
 
+{#snippet language()}
+  <span class="text-muted-foreground text-hint">
+    <LanguageMenu locales={languages} current={data.currentLocale ?? ''} />
+  </span>
+{/snippet}
+
 {#key data.collectionType.slug}
   <Page>
     <Header
@@ -408,22 +414,10 @@
       showExpandCollapseButton={tree && fold.any}
       expanded={fold.allOpen}
       expandCollapseAction={(open) => fold.setAll(open)}
-    >
-      {#snippet eyebrow()}
-        <span class="text-muted-foreground text-hint flex items-center gap-2">
-          {pagination.totalItems}
-          {pluralize(
-            pagination.totalItems,
-            data.collectionType.name.singular,
-            data.collectionType.name.plural
-          ).toLowerCase()}
-          {#if languages.length > 1 && data.currentLocale}
-            <span aria-hidden="true">/</span>
-            <LanguageMenu locales={languages} current={data.currentLocale} />
-          {/if}
-        </span>
-      {/snippet}
-    </Header>
+      itemCount={pagination.totalItems}
+      showCountBadge
+      eyebrow={languages.length > 1 && data.currentLocale ? language : undefined}
+    />
 
     <!-- Status views: the common filters, one click each -->
     {#if statuses.length > 1}
@@ -548,9 +542,9 @@
               <a
                 href={itemHref(item.id)}
                 class="hover:text-primary block truncate font-medium"
-                title={item.title || item.name || item.id}
+                title={plainTitle(item.title || item.name) || item.id}
               >
-                {item.title || item.name || item.id}
+                {plainTitle(item.title || item.name) || item.id}
               </a>
               {#if item.isFallback && data.currentLocale}
                 <span class="text-warning shrink-0 text-xs">
@@ -565,7 +559,7 @@
               <span class="text-muted-foreground block truncate text-xs">/{item.slug}</span>
             {/if}
           {:else if column.key === 'locales'}
-            <span class="flex gap-1 text-[11px] font-bold">
+            <span class="flex gap-1 text-xs font-semibold uppercase">
               {#each languages as code (code)}
                 {@const done = item.locales?.includes(code)}
                 <span
@@ -577,7 +571,7 @@
                     ? languageName(code)
                     : m.collections_language_missing({ language: languageName(code) })}
                 >
-                  {code.split('-')[0].toUpperCase()}
+                  {code.split('-')[0]}
                 </span>
               {/each}
             </span>
@@ -594,7 +588,7 @@
               <span class="text-muted-foreground">{m.common_unknown()}</span>
             {/if}
           {:else if column.key === 'updated_at' || column.key === 'created_at'}
-            <span class="text-muted-foreground whitespace-nowrap">
+            <span class="text-muted-foreground text-hint whitespace-nowrap">
               {formatRelativeTime(item[column.key], getUserLocale())}
             </span>
           {:else if Array.isArray(item[column.key])}

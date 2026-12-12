@@ -11,7 +11,7 @@
 <div class="flex items-start gap-2">
   <div class="min-w-0 flex-1">
     <h2 class="truncate font-bold" {title}>{title}</h2>
-    {#if subtitle}<p class="text-muted-foreground text-xs">{subtitle}</p>{/if}
+    {#if subtitle}<p class="text-muted-foreground text-hint">{subtitle}</p>{/if}
   </div>
   <IconAction icon={X} label={m.common_close()} onclick={onClose} />
 </div>

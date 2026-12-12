@@ -1,8 +1,7 @@
 <script lang="ts">
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Input } from 'sailorcms/components/ui/input/index.js';
-  import Search from '@lucide/svelte/icons/search';
+  import SearchField from 'sailorcms/components/sailor/SearchField.svelte';
   import Kbd from '../Kbd.svelte';
   import { m } from '$sailor/i18n';
   import {
@@ -114,24 +113,17 @@
         <Dialog.Title>{m.editor_picker_title()}</Dialog.Title>
         {#if where}<Dialog.Description>{where}</Dialog.Description>{/if}
       </Dialog.Header>
-      <label class="relative">
-        <span class="sr-only">{m.editor_picker_search()}</span>
-        <Search
-          class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-        />
-        <Input
-          bind:value={query}
-          oninput={() => (selected = 0)}
-          onkeydown={onKey}
-          placeholder={m.editor_picker_search()}
-          autocomplete="off"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls="{uid}-list"
-          aria-activedescendant={current ? `${uid}-${active}` : undefined}
-          class="pl-9"
-        />
-      </label>
+      <SearchField
+        bind:value={query}
+        oninput={() => (selected = 0)}
+        onkeydown={onKey}
+        placeholder={m.editor_picker_search()}
+        autocomplete="off"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="{uid}-list"
+        aria-activedescendant={current ? `${uid}-${active}` : undefined}
+      />
       {#if categories.length > 1}
         <div class="flex flex-wrap gap-2">
           {#each [null, ...categories] as c (c)}

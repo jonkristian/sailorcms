@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import OverlayLoader from 'sailorcms/components/sailor/OverlayLoader.svelte';
   import GlobalEditor from '../../(components)/GlobalEditor.svelte';
   import { saveGlobal } from '../../data.remote.js';
@@ -17,7 +18,7 @@
       global={data.global}
       item={data.item}
       isNew={data.isNewItem}
-      title={data.item?.title || data.global.name.singular}
+      title={plainTitle(data.item?.title) || data.global.name.singular}
       back={{ label: data.global.name.plural, href: `/sailor/globals/${data.slug}` }}
       locale={data}
       readonly={!!data.global.options?.readonly}

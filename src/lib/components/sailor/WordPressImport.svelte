@@ -485,7 +485,7 @@
             <div class="flex items-center justify-between gap-3 rounded-lg border p-3">
               <div class="flex flex-col">
                 <span class="text-sm font-medium">{m.wp_import_media_label()}</span>
-                <span class="text-muted-foreground text-xs">{m.wp_import_media_meta()}</span>
+                <span class="text-muted-foreground text-hint">{m.wp_import_media_meta()}</span>
               </div>
               <Badge variant="outline">{m.wp_badge_ready()}</Badge>
             </div>
@@ -512,7 +512,7 @@
                   />
                   <span class="flex min-w-0 flex-col">
                     <span class="text-sm font-medium">{postType.label}</span>
-                    <span class="text-muted-foreground text-xs">
+                    <span class="text-muted-foreground text-hint">
                       {m.wp_post_type_available({ name: postType.name })}
                     </span>
                   </span>
@@ -698,7 +698,7 @@
     <SettingsCard title={m.wp_results_title()}>
       <div class="grid grid-cols-2 gap-4 p-4 md:grid-cols-4">
         {#each resultStats as stat (stat.label)}
-          <div class="flex flex-col gap-0.5">
+          <div class="flex flex-col gap-1">
             <span class={['text-2xl font-bold tabular-nums', stat.tone]}>{stat.count}</span>
             <span class="text-muted-foreground text-hint">{stat.label}</span>
           </div>

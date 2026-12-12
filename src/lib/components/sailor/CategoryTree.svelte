@@ -56,9 +56,9 @@
   }
 </script>
 
-<div class="font-mono text-sm" style="line-height: 1.5;">
+<div class="flex flex-col gap-2 font-mono text-sm" style="line-height: 1.5;">
   {#each Object.entries(data || {}) as [category, categoryData]}
-    <div class="mb-2">
+    <div>
       <!-- Category header -->
       <button
         type="button"

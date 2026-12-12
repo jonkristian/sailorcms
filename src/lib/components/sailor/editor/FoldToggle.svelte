@@ -23,7 +23,7 @@
   aria-expanded={open}
   aria-label={name ? `${label} ${name}` : label}
   title={label}
-  class="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md"
+  class="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-lg"
 >
   <ChevronDown
     class={['size-4 transition-transform duration-200 ease-out', open && 'rotate-180']}

@@ -35,7 +35,7 @@
         ]}
       >
         <Icon class="text-sidebar-destructive mt-px size-4 shrink-0" />
-        <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="flex min-w-0 flex-col gap-1">
           <span class="font-semibold">{alert.title}</span>
           <span class="text-sidebar-foreground/70">{alert.description}</span>
         </span>

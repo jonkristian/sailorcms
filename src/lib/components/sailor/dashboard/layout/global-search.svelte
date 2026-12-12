@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import * as Command from 'sailorcms/components/ui/command/index.js';
   import { adminSearch } from 'sailorcms/remote/admin-search.remote.js';
   import type { AdminSearchResult } from 'sailorcms/remote/admin-search.remote.js';
@@ -171,7 +172,7 @@
       <Command.Group heading={m.omnibar_group_content()}>
         {#each results.content as hit (hit.id)}
           <Command.LinkItem value={hit.id} href={hit.href} onclick={closeDialog}>
-            <span class="truncate">{hit.title}</span>
+            <span class="truncate">{plainTitle(hit.title)}</span>
             {#if hit.subtitle}
               <span class="text-muted-foreground ml-auto truncate text-xs">{hit.subtitle}</span>
             {/if}
@@ -184,7 +185,7 @@
       <Command.Group heading={m.omnibar_group_files()}>
         {#each results.files as hit (hit.id)}
           <Command.LinkItem value={hit.id} href={hit.href} onclick={closeDialog}>
-            <span class="truncate">{hit.title}</span>
+            <span class="truncate">{plainTitle(hit.title)}</span>
             {#if hit.subtitle}
               <span class="text-muted-foreground ml-auto truncate text-xs">{hit.subtitle}</span>
             {/if}
@@ -197,7 +198,7 @@
       <Command.Group heading={m.omnibar_group_users()}>
         {#each results.users as hit (hit.id)}
           <Command.LinkItem value={hit.id} href={hit.href} onclick={closeDialog}>
-            <span class="truncate">{hit.title}</span>
+            <span class="truncate">{plainTitle(hit.title)}</span>
             {#if hit.subtitle}
               <span class="text-muted-foreground ml-auto truncate text-xs">{hit.subtitle}</span>
             {/if}
@@ -214,7 +215,7 @@
               <span class="text-muted-foreground truncate">{hit.subtitle}</span>
               <span class="text-muted-foreground/60" aria-hidden="true">›</span>
             {/if}
-            <span class="truncate">{hit.title}</span>
+            <span class="truncate">{plainTitle(hit.title)}</span>
           </Command.LinkItem>
         {/each}
       </Command.Group>

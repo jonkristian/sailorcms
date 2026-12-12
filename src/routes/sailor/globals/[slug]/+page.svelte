@@ -125,6 +125,14 @@
   <title>{data.global.name.plural} - Sailor CMS</title>
 </svelte:head>
 
+{#snippet language()}
+  <EditorEyebrow
+    locales={data.availableLocales}
+    current={data.currentLocale}
+    translated={data.translatedLocales}
+  />
+{/snippet}
+
 <OverlayLoader>
   {#key `${data.global.slug}:${data.currentLocale}`}
     {#if data.global.dataType === 'flat'}
@@ -134,7 +142,6 @@
         item={data.existingData}
         title={data.global.name.plural}
         description={data.global.description}
-        back={{ label: m.nav_globals(), href: '/sailor/globals' }}
         locale={data}
         readonly={!!data.global.options?.readonly || !data.permissions.globals.update}
         save={(values) =>
@@ -163,19 +170,12 @@
           expanded={fold?.allOpen}
           expandCollapseAction={(open) => fold?.setAll(open)}
           {submitting}
+          eyebrow={data.localized && data.availableLocales.length > 1 ? language : undefined}
         >
           {#snippet primary()}
             {#if inlineUnsaved > 0}
               <SaveActions onSave={saveInline} {submitting} unsaved={inlineUnsaved} />
             {/if}
-          {/snippet}
-          {#snippet eyebrow()}
-            <EditorEyebrow
-              back={{ label: m.nav_globals(), href: '/sailor/globals' }}
-              locales={data.localized ? data.availableLocales : []}
-              current={data.currentLocale}
-              translated={data.translatedLocales}
-            />
           {/snippet}
         </Header>
         <PrefillNotice from={data.existingData?._localePrefilledFrom} locale={data.currentLocale} />

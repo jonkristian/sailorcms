@@ -165,7 +165,7 @@
         <div class="text-muted-foreground flex items-center gap-1 text-xs">
           <span>{getFileTypeLabel(file.mime_type)}, {formatFileSize(file.size)}</span>
           {#if file.edits}
-            <span class="bg-muted rounded px-2 py-0.5">{m.image_editor_edited()}</span>
+            <span class="bg-muted rounded px-2 py-0.5 text-xs font-medium">{m.image_editor_edited()}</span>
           {/if}
           <IconAction icon={Copy} label={m.media_edit_copy_filename_title()} onclick={copyName} />
           <IconAction
@@ -215,7 +215,7 @@
     {/if}
 
     <Dialog.Footer>
-      <Button variant="ghost" onclick={handleClose} disabled={saving}>{m.common_cancel()}</Button>
+      <Button variant="outline" onclick={handleClose} disabled={saving}>{m.common_cancel()}</Button>
       {#if imageEdit}
         <Button variant="outline" onclick={handleSaveCopy} disabled={saving || !imageEdit.dirty}>
           <CopyPlus />

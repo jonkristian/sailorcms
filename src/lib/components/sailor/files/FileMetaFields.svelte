@@ -44,7 +44,7 @@
         aria-describedby="{uid}-alt-hint"
         {disabled}
       />
-      <p id="{uid}-alt-hint" class="text-muted-foreground flex gap-2 text-xs">
+      <p id="{uid}-alt-hint" class="text-muted-foreground text-hint flex gap-2">
         {#if !alt.trim()}
           <span class="text-warning font-medium">{m.media_alt_missing()}</span>
         {:else if alt.length > ALT_MAX}

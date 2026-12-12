@@ -7,7 +7,7 @@
 </script>
 
 {#if from}
-  <div class="bg-card/60 text-muted-foreground rounded-md border border-dashed px-3 py-2 text-xs">
+  <div class="bg-card/60 text-muted-foreground rounded-md border border-dashed text-hint px-3 py-2">
     {m.prefill_notice({ from: languageName(from), locale: locale ? languageName(locale) : '' })}
   </div>
 {/if}

@@ -119,7 +119,7 @@
              only be mangled by capitalising -->
         <RoleBadge role={item.role} />
       {:else if column.key === 'created_at'}
-        {formatTableDate(item.created_at, getUserLocale())}
+        <span class="text-muted-foreground text-hint whitespace-nowrap">{formatTableDate(item.created_at, getUserLocale())}</span>
       {:else}
         {item[column.key] || '-'}
       {/if}

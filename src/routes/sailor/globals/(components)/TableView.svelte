@@ -15,7 +15,8 @@
   import { useBulkDelete } from 'sailorcms/composables/useBulkDelete.svelte';
   import { formatTableDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { getStatusBadge } from 'sailorcms/core/ui/status-badge';
+  import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
+  import StatusDot from 'sailorcms/components/sailor/StatusDot.svelte';
   import { relationBadgeFields, relationCounts } from 'sailorcms/core/ui/relation-badge';
   import { m } from '$sailor/i18n';
 
@@ -112,7 +113,7 @@
   );
 </script>
 
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-4">
   {#if items.length === 0}
     <GlobalEmpty {global} onAdd={onAddNew} />
   {:else}
@@ -161,8 +162,7 @@
             {label}
           </button>
         {:else if column.key === 'status'}
-          {@const badge = getStatusBadge(item[column.key])}
-          <Badge class={badge.classes}>{badge.label}</Badge>
+          <StatusDot status={item[column.key]} />
         {:else if countableKeys.has(column.key)}
           <!-- Relations render as a count, forward or reverse. The list loaders
                already attach the values, so this costs no extra query. In a
@@ -170,7 +170,7 @@
                `rolledUpCounts`. -->
           {@const direct = Array.isArray(item[column.key]) ? item[column.key].length : 0}
           {@const count = rolledUpCounts.get(column.key)?.get(item.id) ?? direct}
-          <span class="text-muted-foreground text-hint tabular-nums">{count}</span>
+          <span class="text-sm tabular-nums">{count}</span>
         {:else if fieldType === 'select'}
           <Badge
             variant={item[column.key] === 'new'
@@ -219,7 +219,7 @@
             {item[column.key] || '-'}
           {/if}
         {:else if column.key === 'updated_at' || column.key === 'created_at'}
-          {formatTableDate(item[column.key], getUserLocale())}
+          <span class="text-muted-foreground text-hint whitespace-nowrap">{formatTableDate(item[column.key], getUserLocale())}</span>
         {:else}
           {item[column.key] || '-'}
         {/if}
@@ -248,11 +248,10 @@
         {/if}
       {/snippet}
       {#snippet empty()}
-        <div class="text-center">
-          <h3 class="text-sm font-medium">
-            {m.globals_table_no_results({ plural: global.name.plural.toLowerCase() })}
-          </h3>
-        </div>
+        <EmptyState
+          inline
+          text={m.globals_table_no_results({ plural: global.name.plural.toLowerCase() })}
+        />
       {/snippet}
     </DataTable>
   {/if}

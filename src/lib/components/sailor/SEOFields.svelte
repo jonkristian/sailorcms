@@ -1,11 +1,13 @@
 <script lang="ts" module>
+  import { plainTitle } from 'sailorcms/core/content/display';
+
   /** Point the SEO fields back at the page's own title and excerpt. */
   export function refreshSeoFromContent(
     formData: Record<string, any>,
     titleValue: string | undefined,
     onChange: (field: string, value: any) => void
   ) {
-    const pageTitle = formData.title || titleValue || '';
+    const pageTitle = plainTitle(formData.title || titleValue || '');
     const autoValues = {
       meta_title: pageTitle,
       meta_description: formData.excerpt || '',
@@ -43,7 +45,7 @@
   // excluded — it's a fully optional opt-in field; if empty, no canonical tag
   // is emitted at all.
   function getEffectiveValue(fieldKey: string) {
-    const pageTitle = formData.title || titleValue || '';
+    const pageTitle = plainTitle(formData.title || titleValue || '');
 
     const autoValues = {
       meta_title: pageTitle,

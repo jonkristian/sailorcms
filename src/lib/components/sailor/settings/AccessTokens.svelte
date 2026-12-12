@@ -1,4 +1,6 @@
 <script lang="ts">
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import Field from '../Field.svelte';
   import CopyValue from '../CopyValue.svelte';
   import EmptyState from '../EmptyState.svelte';
@@ -122,14 +124,7 @@
             <Badge variant="secondary">{SCOPE_LABELS[scope]()}</Badge>
           {/each}
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={m.account_tokens_revoke()}
-          onclick={() => revoke(token)}
-        >
-          <Trash2 />
-        </Button>
+        <IconAction icon={Trash2} label={m.account_tokens_revoke()} onclick={() => revoke(token)} />
       </div>
     </SettingRow>
   {:else}
@@ -154,7 +149,7 @@
         </Field>
       </div>
       <Dialog.Footer>
-        <Button onclick={() => (creating = false)}>{m.common_close()}</Button>
+        <Button variant="outline" onclick={() => (creating = false)}>{m.common_close()}</Button>
       </Dialog.Footer>
     {:else}
       <Dialog.Header>
@@ -196,7 +191,8 @@
       <Dialog.Footer>
         <Button variant="outline" onclick={() => (creating = false)}>{m.common_cancel()}</Button>
         <Button onclick={create} disabled={submitting || form.scopes.length === 0}>
-          {submitting ? m.common_creating() : m.common_create()}
+          {#if submitting}<WakeLoader label={m.common_create()} />{/if}
+          {m.common_create()}
         </Button>
       </Dialog.Footer>
     {/if}

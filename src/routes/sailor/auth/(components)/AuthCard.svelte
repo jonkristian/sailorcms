@@ -67,7 +67,7 @@
             </svg>
             {m.auth_oauth_github()}
           </Button>
-          <div class="text-muted-foreground flex items-center gap-3 text-xs uppercase">
+          <div class="text-muted-foreground flex items-center gap-3 text-xs font-medium tracking-wide uppercase">
             <hr class="flex-1" />
             {m.auth_oauth_divider()}
             <hr class="flex-1" />

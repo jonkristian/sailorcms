@@ -33,6 +33,20 @@ export function stripHtml(value: string): string {
 }
 
 /**
+ * A title as plain text, for lists, cards, headers and tabs: a title field may allow
+ * marks (`<em>`), which only the editor and the site should render.
+ */
+export function plainTitle<T extends string | null | undefined>(value: T): T {
+  if (!value || !/[<&]/.test(value)) return value;
+  // Marks sit inside words (`<em>bygge</em>s`), so they go without the space other tags leave
+  const unmarked = value.replace(
+    /<\/?(em|strong|b|i|u|s|mark|span|a|sup|sub|code|small)\b[^>]*>/gi,
+    ''
+  );
+  return stripHtml(unmarked) as T;
+}
+
+/**
  * Get the display title for an item based on the template's titleField option
  * @param item - The item to get the title for
  * @param template - The template definition (block, collection, or global)
@@ -52,19 +66,19 @@ export function getDisplayTitle(item: any, template: any): string {
       return stripped.length > 50 ? stripped.substring(0, 50) + '...' : stripped;
     }
 
-    return String(value);
+    return plainTitle(String(value));
   }
 
   // Fallback chain for backward compatibility
-  if (item.title) return String(item.title);
-  if (item.name) return String(item.name);
+  if (item.title) return plainTitle(String(item.title));
+  if (item.name) return plainTitle(String(item.name));
 
   // Find first string-like field as last resort
   const fields = template?.fields || {};
   for (const [key, field] of Object.entries(fields)) {
     const fieldDef = field as any;
     if (fieldDef?.type === 'string' && item[key]) {
-      return String(item[key]);
+      return plainTitle(String(item[key]));
     }
   }
 

@@ -665,7 +665,7 @@
             {#if rowActions}
               <TableCell class={[cellY, 'pr-3']}>
                 <div
-                  class="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+                  class="flex justify-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
                   data-row-click="ignore"
                 >
                   {@render rowActions(item)}

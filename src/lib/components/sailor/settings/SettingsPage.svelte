@@ -43,16 +43,12 @@
 
 <Header
   {...header}
+  back={{ label: m.settings_page_title(), href: '/sailor/settings' }}
   title={shell.title}
   description={shell.description}
   contained={false}
   meta={info ? infoLine : undefined}
 >
-  {#snippet eyebrow()}
-    <a href="/sailor/settings" class="text-muted-foreground hover:text-foreground text-hint">
-      {m.settings_page_title()}
-    </a>
-  {/snippet}
   {#snippet actions()}
     {@render pageActions?.()}
     <!-- Below xl the menu opens as a sheet, and closes on a pick -->

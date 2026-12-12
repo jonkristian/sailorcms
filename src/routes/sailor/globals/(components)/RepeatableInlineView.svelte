@@ -263,7 +263,7 @@
 {#if localItems.length === 0}
   <GlobalEmpty {global} {canCreate} onAdd={addItem} />
 {:else}
-  <div class="relative pt-2">
+  <div class="relative">
     <NestedList
       data={localItems}
       showSelection={canDelete}

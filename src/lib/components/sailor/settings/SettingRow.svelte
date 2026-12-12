@@ -42,7 +42,7 @@
       plain ? 'py-3' : ['px-4', isPower() ? 'py-3' : 'py-4']
     ]}
   >
-    <div class="flex flex-col gap-0.5">
+    <div class="flex flex-col gap-1">
       {#if id}
         <label for={id} class="text-sm font-semibold">{label}</label>
       {:else}

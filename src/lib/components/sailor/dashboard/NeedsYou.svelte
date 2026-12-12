@@ -32,7 +32,7 @@
     {#if needs.length}
       <ul class="divide-border divide-y">
         {#each needs as need, i (need.key)}
-          <li class="flex items-center gap-4 p-4">
+          <li class="flex items-center gap-3 px-4 py-3">
             <span
               class={[
                 'flex size-9 shrink-0 items-center justify-center rounded-lg',
@@ -48,7 +48,7 @@
             <Button
               href={need.href}
               variant={i === 0 ? 'default' : 'outline'}
-              class="shrink-0 font-semibold"
+              class="shrink-0"
             >
               {need.action}
             </Button>

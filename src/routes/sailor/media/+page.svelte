@@ -266,11 +266,11 @@
   </Header>
 
   <div class="flex flex-1">
-    <aside class={['hidden w-64 shrink-0 border-r px-4 lg:block', dense ? 'py-4' : 'py-6']}>
+    <aside class="hidden w-64 shrink-0 border-r px-6 pt-4 pb-8 lg:block">
       <MediaFilters counts={data.counts} tags={data.tags} filters={data.filters} />
     </aside>
 
-    <main class={['flex min-w-0 flex-1 flex-col px-6', dense ? 'gap-3 py-4' : 'gap-4 py-6']}>
+    <main class="flex min-w-0 flex-1 flex-col gap-4 px-6 pt-4 pb-8">
       <BulkActionsBar
         selectedCount={selection.selectedCount}
         totalCount={selection.totalCount}
@@ -376,7 +376,13 @@
           onSelect={selection.handleSelect}
           onOpen={openFile}
         />
-        <Pagination {...pagination} useUrlNavigation showTotalItems showPageSizeSelector />
+        <Pagination
+          {...pagination}
+          useUrlNavigation
+          showTotalItems
+          showPageSizeSelector
+          class=""
+        />
       {/if}
     </main>
 
@@ -449,7 +455,7 @@
       />
     </div>
     <Dialog.Footer>
-      <Button variant="ghost" onclick={() => (tagsOpen = false)}>{m.common_cancel()}</Button>
+      <Button variant="outline" onclick={() => (tagsOpen = false)}>{m.common_cancel()}</Button>
       <Button onclick={applyTags} disabled={!tagsPicked.length}>
         {tagModes.find((mode) => mode.value === tagsMode)?.label}
       </Button>

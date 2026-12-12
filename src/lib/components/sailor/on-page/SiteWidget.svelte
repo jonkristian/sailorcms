@@ -134,7 +134,7 @@
             <div class="size-5">{@html emblemSvg}</div>
           </div>
           <p class="text-sm font-medium">{m.auth_widget_welcome()}</p>
-          <p class="text-muted-foreground text-xs">{m.auth_widget_signin_subtitle()}</p>
+          <p class="text-muted-foreground text-hint">{m.auth_widget_signin_subtitle()}</p>
         </div>
         <div class="flex h-14 items-center gap-1.5 pr-14 pl-3">
           <Button href="/sailor/auth/login" size="sm" data-sveltekit-reload>

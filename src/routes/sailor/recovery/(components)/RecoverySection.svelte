@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
   import BulkActionsBar from 'sailorcms/components/sailor/table/BulkActionsBar.svelte';
@@ -160,11 +161,13 @@
 </script>
 
 <Page>
-  <Header {title} {description} itemCount={pagination.totalItems} showCountBadge>
-    {#snippet eyebrow()}
-      <EditorEyebrow back={{ label: m.recovery_back_button(), href: '/sailor/recovery' }} />
-    {/snippet}
-  </Header>
+  <Header
+    back={{ label: m.recovery_back_button(), href: '/sailor/recovery' }}
+    {title}
+    {description}
+    itemCount={pagination.totalItems}
+    showCountBadge
+  ></Header>
 
   <BulkActionsBar
     selectedCount={selection.selectedCount}
@@ -188,9 +191,9 @@
           <FileTile file={{ ...item, deleted_at: null }} width={128} label={false} />
         </div>
       {:else if column.key === 'title'}
-        <span class="font-medium">{item.title || item.id}</span>
+        <span class="font-medium">{plainTitle(item.title) || item.id}</span>
       {:else if column.key === 'deleted_at'}
-        {formatTableDate(item.deleted_at, getUserLocale())}
+        <span class="text-muted-foreground text-hint whitespace-nowrap">{formatTableDate(item.deleted_at, getUserLocale())}</span>
       {:else if column.key === 'deleted_by_name'}
         {item.deleted_by_name || '-'}
       {/if}

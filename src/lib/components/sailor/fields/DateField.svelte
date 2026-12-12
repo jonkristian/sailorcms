@@ -12,6 +12,7 @@
   import { formatTableDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { m } from '$sailor/i18n';
+  import { selectTrigger } from 'sailorcms/core/ui/control-styles';
 
   const {
     value,
@@ -74,12 +75,12 @@
     <Popover.Trigger
       {id}
       aria-describedby={describedBy}
-      class="border-input bg-input-bg placeholder:text-muted-foreground hover:bg-input-bg/80 focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors outline-none focus-visible:ring-3 disabled:cursor-not-allowed disabled:opacity-50 {calendarValue
+      class="{selectTrigger} w-full text-left {calendarValue
         ? 'pr-9'
         : ''}"
       aria-required={required}
     >
-      <CalendarIcon class="size-4 shrink-0 opacity-60" />
+      <CalendarIcon class="text-muted-foreground size-4 shrink-0" />
       <span class="truncate {calendarValue ? '' : 'text-muted-foreground'}">{displayLabel}</span>
     </Popover.Trigger>
     {#if calendarValue}

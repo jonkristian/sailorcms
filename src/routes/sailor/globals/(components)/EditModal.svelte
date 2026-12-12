@@ -1,10 +1,12 @@
 <script lang="ts">
+  import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import ArrayField from 'sailorcms/components/sailor/fields/ArrayField.svelte';
   import FieldRenderer from 'sailorcms/components/sailor/fields/FieldRenderer.svelte';
   import {
     Dialog,
     DialogContent,
+    DialogFooter,
     DialogHeader,
     DialogTitle
   } from 'sailorcms/components/ui/dialog/index.js';
@@ -139,16 +141,13 @@
         </div>
       {/each}
 
-      <div class="flex justify-end gap-2">
+      <DialogFooter>
         <Button type="button" variant="outline" onclick={onClose}>{m.global_cancel()}</Button>
         <Button type="submit" disabled={saving}>
-          {#if saving}
-            {m.global_saving()}
-          {:else}
-            {isNewItem ? m.global_modal_create() : m.global_modal_save()}
-          {/if}
+          {#if saving}<WakeLoader label={isNewItem ? m.global_modal_create() : m.global_modal_save()} />{/if}
+          {isNewItem ? m.global_modal_create() : m.global_modal_save()}
         </Button>
-      </div>
+      </DialogFooter>
     </form>
   </DialogContent>
 </Dialog>

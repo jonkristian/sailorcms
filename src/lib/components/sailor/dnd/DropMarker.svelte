@@ -35,7 +35,7 @@
   >
     {#if label}
       <span
-        class="bg-primary text-primary-foreground absolute top-1/2 right-3 -translate-y-1/2 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+        class="bg-primary text-primary-foreground absolute top-1/2 right-3 -translate-y-1/2 rounded-full px-2 py-0.5 text-xs font-semibold"
         >{label}</span
       >
     {/if}

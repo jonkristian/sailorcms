@@ -159,6 +159,7 @@
 <Page narrow>
   {#snippet header()}
     <Header
+      back={{ label: m.nav_users(), href: '/sailor/users' }}
       title={data.isCreateMode
         ? m.users_create_title()
         : saved.name || saved.email || m.users_edit_title()}
@@ -167,9 +168,6 @@
         : m.users_edit_card_description()}
       submitting={saving}
     >
-      {#snippet eyebrow()}
-        <EditorEyebrow back={{ label: m.nav_users(), href: '/sailor/users' }} />
-      {/snippet}
       {#snippet meta()}
         {#if data.targetUser}
           {@const user = data.targetUser}

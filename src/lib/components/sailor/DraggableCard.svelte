@@ -23,7 +23,7 @@
   import { m } from '$sailor/i18n';
   import { onMount } from 'svelte';
   import { provideShortcuts } from 'sailorcms/core/ui/shortcuts.svelte';
-  import { stripHtml } from 'sailorcms/core/content/display';
+  import { plainTitle, stripHtml } from 'sailorcms/core/content/display';
 
   let {
     title,
@@ -80,6 +80,8 @@
     move?: RowMoves['move'];
     canMove?: RowMoves['canMove'];
   } = $props();
+
+  const plainName = $derived(plainTitle(title));
 
   const moves = $derived(
     move && canMove
@@ -246,10 +248,10 @@
             rowAction?.();
           }}
         >
-          {title}
+          {plainName}
         </button>
       {:else}
-        {title}
+        {plainName}
       {/if}
     </h4>
     {#if subtitleText}
@@ -330,7 +332,7 @@
         </DropdownMenu.Root>
       {/if}
       {#if children && !onEdit}
-        <FoldToggle {open} onclick={handleToggle} name={title} />
+        <FoldToggle {open} onclick={handleToggle} name={plainName} />
       {/if}
     </div>
   </div>

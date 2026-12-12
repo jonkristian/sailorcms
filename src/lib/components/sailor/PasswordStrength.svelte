@@ -54,7 +54,7 @@
       ></div>
     {/each}
   </div>
-  <p class="text-muted-foreground text-xs whitespace-nowrap">
+  <p class="text-muted-foreground text-hint whitespace-nowrap">
     {password ? label : ''}
   </p>
 </div>

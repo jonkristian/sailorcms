@@ -123,12 +123,11 @@
             <Button
               type="button"
               variant="ghost"
-              size="icon"
-              class="size-7"
+              size="icon-sm"
               aria-label={m.file_field_remove()}
               onclick={() => remove(id)}
             >
-              <X class="size-3.5" />
+              <X />
             </Button>
           {/if}
         </li>
@@ -139,7 +138,7 @@
         </li>
       {:else if onAdd}
         <li>
-          <Button type="button" variant="ghost" size="sm" class="h-7 px-2" onclick={onAdd}>
+          <Button type="button" variant="ghost" size="sm" onclick={onAdd}>
             {m.file_controls_replace()}
           </Button>
         </li>
@@ -165,20 +164,18 @@
           type="button"
           variant="destructive"
           size="sm"
-          class="h-7 px-2"
           onclick={removeSelected}
         >
-          <Trash2 class="mr-1 size-3" />
+          <Trash2 />
           {m.file_field_delete_count({ count: selected.size })}
         </Button>
-        <Button type="button" variant="outline" size="sm" class="h-7 px-2" onclick={selectAll}>
+        <Button type="button" variant="outline" size="sm" onclick={selectAll}>
           {m.file_field_select_all()}
         </Button>
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          class="h-7 px-2"
           onclick={() => selected.clear()}
         >
           {m.file_field_cancel()}

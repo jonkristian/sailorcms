@@ -1,13 +1,16 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search';
+  import type { HTMLInputAttributes } from 'svelte/elements';
+  import * as InputGroup from 'sailorcms/components/ui/input-group/index.js';
 
-  /** A search box: the magnifier, a hidden label, and the browser's own clear button. */
+  /** A search box: the magnifier, the input's look, and the browser's own clear button. */
   let {
     value = $bindable(''),
     placeholder,
     oninput,
-    class: className = ''
-  }: {
+    class: className = '',
+    ...rest
+  }: Omit<HTMLInputAttributes, 'value' | 'class' | 'oninput'> & {
     value?: string;
     /** Also the field's label. */
     placeholder: string;
@@ -16,19 +19,7 @@
   } = $props();
 </script>
 
-<label
-  class={[
-    'border-input bg-background focus-within:ring-ring/50 flex h-9 items-center gap-2 rounded-md border px-3 focus-within:ring-3',
-    className
-  ]}
->
-  <Search class="text-muted-foreground size-4 shrink-0" />
-  <span class="sr-only">{placeholder}</span>
-  <input
-    type="search"
-    bind:value
-    {oninput}
-    {placeholder}
-    class="min-w-0 flex-1 bg-transparent text-sm outline-none"
-  />
-</label>
+<InputGroup.Root class={className}>
+  <InputGroup.Addon><Search /></InputGroup.Addon>
+  <InputGroup.Input type="search" bind:value {oninput} {placeholder} aria-label={placeholder} {...rest} />
+</InputGroup.Root>

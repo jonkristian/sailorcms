@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { plainTitle } from 'sailorcms/core/content/display';
   import ClearButton from 'sailorcms/components/sailor/ClearButton.svelte';
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
-  import { ChevronsUpDown, Check } from '@lucide/svelte';
+  import { ChevronDown, Check } from '@lucide/svelte';
+  import { selectTrigger } from 'sailorcms/core/ui/control-styles';
   import { cn } from 'sailorcms/utils/shadcn.js';
   import {
     searchRelationOptions,
@@ -173,21 +175,21 @@
     <Popover.Trigger
       {id}
       aria-describedby={describedBy}
-      class="border-input bg-input-bg ring-offset-background placeholder:text-muted-foreground focus:ring-ring text-hint flex h-9 w-full items-center gap-2 rounded-lg border px-3 py-2 text-left focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      class="{selectTrigger} w-full text-left"
       role="combobox"
       aria-expanded={open}
       aria-controls={contentId}
     >
-      <span class="text-muted-foreground min-w-0 flex-1 truncate">
+      <span class={['min-w-0 flex-1 truncate', !selectedItems.length && 'text-muted-foreground']}>
         {selectedItems.length > 0
-          ? selectedItems[0].title
+          ? plainTitle(selectedItems[0].title)
           : m.relation_select_placeholder({ label: field.label || field.title || '' })}
       </span>
       {#if selectedItems.length > 0 && !readonly}
         <!-- Room for the clear button laid over the trigger -->
         <span class="w-4 shrink-0" aria-hidden="true"></span>
       {/if}
-      <ChevronsUpDown class="size-4 shrink-0 opacity-50" />
+      <ChevronDown class="text-muted-foreground size-4 shrink-0" />
     </Popover.Trigger>
     {#if selectedItems.length > 0 && !readonly}
       <ClearButton
@@ -203,7 +205,6 @@
         placeholder={m.relation_search_placeholder()}
         value={searchTerm}
         oninput={(e) => onSearchInput((e.currentTarget as HTMLInputElement).value)}
-        class="h-9"
       />
       <Command.List class="max-h-60">
         {#if loading}
@@ -216,7 +217,7 @@
           <Command.Group>
             {#each availableItems as item (item.id)}
               <Command.Item
-                value={item.title}
+                value={plainTitle(item.title)}
                 onSelect={() => {
                   toggleItem(item);
                   // Close popover for single-select, keep open for multi-select
@@ -224,9 +225,9 @@
                 class="cursor-pointer"
               >
                 <Check
-                  class={cn('mr-2 h-4 w-4', isSelected(item.id) ? 'opacity-100' : 'opacity-0')}
+                  class={cn('size-4', isSelected(item.id) ? 'opacity-100' : 'opacity-0')}
                 />
-                <span class="truncate">{item.title}</span>
+                <span class="truncate">{plainTitle(item.title)}</span>
               </Command.Item>
             {/each}
           </Command.Group>

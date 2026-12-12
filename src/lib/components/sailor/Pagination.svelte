@@ -103,7 +103,7 @@
         value={pageSize.toString()}
         onValueChange={(value: string) => changePageSize(value)}
       >
-        <Select.Trigger size="sm" class="text-foreground h-7 w-18 font-semibold" id="rows-per-page">
+        <Select.Trigger size="sm" class="text-foreground w-18 font-semibold" id="rows-per-page">
           {pageSize}
         </Select.Trigger>
         <Select.Content side="top">
@@ -120,13 +120,12 @@
       {#each [{ icon: ChevronsLeft, go: goToFirstPage, off: !hasPreviousPage, label: m.pagination_first() }, { icon: ChevronLeft, go: goToPreviousPage, off: !hasPreviousPage, label: m.pagination_previous() }, { icon: ChevronRight, go: goToNextPage, off: !hasNextPage, label: m.pagination_next() }, { icon: ChevronsRight, go: goToLastPage, off: !hasNextPage, label: m.pagination_last() }] as step (step.label)}
         <Button
           variant="ghost"
-          size="icon"
-          class="size-7"
+          size="icon-sm"
           onclick={step.go}
           disabled={step.off}
           aria-label={step.label}
         >
-          <step.icon class="size-4" />
+          <step.icon />
         </Button>
       {/each}
     {/if}

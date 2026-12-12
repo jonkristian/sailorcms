@@ -3,7 +3,8 @@
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { ChevronsUpDown, Check } from '@lucide/svelte';
+  import { ChevronDown, Check } from '@lucide/svelte';
+  import { selectButton } from 'sailorcms/core/ui/control-styles';
   import { m } from '$sailor/i18n';
 
   interface Props {
@@ -98,7 +99,7 @@
       <Button
         {...props}
         variant="outline"
-        class="w-full justify-between font-normal"
+        class="{selectButton} w-full"
         role="combobox"
         aria-expanded={open}
       >
@@ -110,7 +111,7 @@
         {:else}
           <span class="text-muted-foreground">{placeholder ?? m.locale_field_none()}</span>
         {/if}
-        <ChevronsUpDown class="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronDown class="text-muted-foreground size-4 shrink-0" />
       </Button>
     {/snippet}
   </Popover.Trigger>
@@ -143,7 +144,7 @@
             {#each matches as code (code)}
               <Command.Item value={code} onSelect={() => choose(code)}>
                 <Check
-                  class="mr-2 h-4 w-4 shrink-0 {value === code ? 'opacity-100' : 'opacity-0'}"
+                  class="size-4 shrink-0 {value === code ? 'opacity-100' : 'opacity-0'}"
                 />
                 <!-- Each row is its own flex box, so `ml-auto` cannot line the
                      codes up with each other — only within one row. A fixed
