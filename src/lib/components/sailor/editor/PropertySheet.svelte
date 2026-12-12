@@ -1,20 +1,24 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import FieldRenderer from '../fields/FieldRenderer.svelte';
+  import SheetRow from './SheetRow.svelte';
   import { m } from '$sailor/i18n';
   import { fieldLabel } from 'sailorcms/core/content/display';
   import { fieldIcon, isFilled, isWideField } from './field-icons';
 
   /**
-   * Fields as a property sheet, for power editing: each one a row with its icon and label
-   * on the left and the value on the right. Long text, media and lists take the full width.
-   * Required fields that are still empty are flagged.
+   * Fields as a property sheet, for power editing: every field labelled the same way, an
+   * icon and a muted label, beside its value or above it for long text, media and lists.
+   * Hints sit under the value. Required fields that are still empty are flagged.
+   * `children` adds more rows in the same style, e.g. the home page switch.
    */
   let {
     fields,
     values,
     onChange,
     entityType,
-    titleValue
+    titleValue,
+    children
   }: {
     fields: [string, unknown][];
     values: Record<string, any>;
@@ -22,47 +26,39 @@
     entityType?: string;
     /** The item's title, which the slug field generates from. */
     titleValue?: string;
+    children?: Snippet;
   } = $props();
 </script>
 
-<dl class="flex flex-col gap-1">
+{#snippet value(key: string, field: Record<string, any>)}
+  <FieldRenderer
+    field={{ ...field, showLabel: false }}
+    value={values[key]}
+    fieldKey={key}
+    titleValue={key === 'slug' ? titleValue : null}
+    {entityType}
+    hintBelow
+    onChange={(next) => onChange(key, next)}
+  />
+{/snippet}
+
+<dl class="flex flex-col gap-3">
   {#each fields as [key, raw] (key)}
     {@const field = raw as Record<string, any>}
-    {@const missing = field.required && !isFilled(values[key])}
-    {#if isWideField(field)}
-      <div class="py-2">
-        <FieldRenderer
-          {field}
-          value={values[key]}
-          fieldKey={key}
-          {entityType}
-          onChange={(value) => onChange(key, value)}
-        />
-      </div>
+    {#if field.showLabel === false}
+      <!-- The template asked for no label, e.g. the page's main rich text -->
+      <div>{@render value(key, field)}</div>
     {:else}
-      {@const Icon = fieldIcon(key, field)}
-      <div class="grid items-center gap-x-4 gap-y-1 py-0.5 sm:grid-cols-[10rem_1fr]">
-        <dt
-          class={[
-            'text-hint flex items-center gap-2',
-            missing ? 'text-destructive font-medium' : 'text-muted-foreground'
-          ]}
-          title={missing ? m.editor_required_empty() : undefined}
-        >
-          <Icon class="size-4 shrink-0" />
-          <span class="truncate">{fieldLabel(key, field)}</span>
-        </dt>
-        <dd class="min-w-0">
-          <FieldRenderer
-            field={{ ...field, showLabel: false }}
-            value={values[key]}
-            fieldKey={key}
-            titleValue={key === 'slug' ? titleValue : null}
-            {entityType}
-            onChange={(value) => onChange(key, value)}
-          />
-        </dd>
-      </div>
+      <SheetRow
+        icon={fieldIcon(key, field)}
+        label={fieldLabel(key, field)}
+        wide={isWideField(field)}
+        missing={field.required && !isFilled(values[key])}
+        missingTitle={m.editor_required_empty()}
+      >
+        {@render value(key, field)}
+      </SheetRow>
     {/if}
   {/each}
+  {@render children?.()}
 </dl>

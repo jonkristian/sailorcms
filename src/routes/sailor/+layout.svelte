@@ -6,6 +6,7 @@
   import MobileNav from 'sailorcms/components/sailor/dashboard/layout/mobile-nav.svelte';
   import ConfirmHost from 'sailorcms/components/sailor/dialogs/ConfirmHost.svelte';
   import GlobalSearch from 'sailorcms/components/sailor/dashboard/layout/global-search.svelte';
+  import ShortcutsDialog from 'sailorcms/components/sailor/ShortcutsDialog.svelte';
   import {
     buildAdminNav,
     type AdminNavData
@@ -74,6 +75,7 @@
 </Tooltip.Provider>
 
 <GlobalSearch />
+<ShortcutsDialog />
 <ConfirmHost />
 <Toaster duration={3000} />
 <ModeWatcher defaultMode="system" track={true} />

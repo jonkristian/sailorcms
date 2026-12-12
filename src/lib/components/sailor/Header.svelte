@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Component, Snippet } from 'svelte';
+  import { onMount, type Component, type Snippet } from 'svelte';
+  import { provideShortcuts } from 'sailorcms/core/ui/shortcuts.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
   import Plus from '@lucide/svelte/icons/plus';
@@ -70,6 +71,16 @@
 
   const AddIcon = $derived(addIcon);
   const slim = $derived(compact ?? isPower());
+
+  onMount(() =>
+    provideShortcuts('header-add', () => ({
+      title: m.shortcuts_page(),
+      shortcuts:
+        showAddButton && addButtonAction
+          ? [{ keys: [addKey], label: addLabel ?? m.header_add_button() }]
+          : []
+    }))
+  );
 
   // N (or the given key) adds, like the button
   function handleKeys(e: KeyboardEvent) {

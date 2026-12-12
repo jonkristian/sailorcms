@@ -1,9 +1,7 @@
 <script lang="ts">
   import TagChip from './TagChip.svelte';
   import {
-    ChevronDown,
     ChevronRight,
-    ChevronUp,
     Ellipsis,
     Trash2,
     GripVertical,
@@ -18,10 +16,13 @@
   import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import IconAction from './editor/IconAction.svelte';
+  import FoldToggle from './editor/FoldToggle.svelte';
   import StatusDot from './StatusDot.svelte';
   import { slide } from 'svelte/transition';
   import { quintIn, quintOut } from 'svelte/easing';
   import { m } from '$sailor/i18n';
+  import { onMount } from 'svelte';
+  import { provideShortcuts } from 'sailorcms/core/ui/shortcuts.svelte';
   import { stripHtml } from 'sailorcms/core/content/display';
 
   let {
@@ -92,6 +93,27 @@
         ).filter(([direction]) => canMove[direction])
       : []
   );
+
+  // Rows that move with the keyboard list it among the shortcuts, once for the whole list
+  onMount(() => {
+    if (!move) return;
+    const title = m.shortcuts_rows();
+    const cleanups = [
+      provideShortcuts('rows-move', () => ({
+        title,
+        shortcuts: [{ keys: ['Alt ↑', 'Alt ↓'], label: m.shortcuts_key_rows_move() }]
+      })),
+      ...(tree
+        ? [
+            provideShortcuts('rows-nest', () => ({
+              title,
+              shortcuts: [{ keys: ['Alt →', 'Alt ←'], label: m.shortcuts_key_rows_nest() }]
+            }))
+          ]
+        : [])
+    ];
+    return () => cleanups.forEach((cleanup) => cleanup());
+  });
 
   // Alt+Up/Down reorder, Alt+Right/Left nest under the row above or step out
   const KEYS: Record<string, MoveDirection> = {
@@ -222,8 +244,10 @@
           onclick={(e) => {
             e.stopPropagation();
             rowAction?.();
-          }}>{title}</button
+          }}
         >
+          {title}
+        </button>
       {:else}
         {title}
       {/if}
@@ -282,9 +306,9 @@
           </DropdownMenu.Trigger>
           <DropdownMenu.Content align="end" class="w-44">
             {#if onEdit}
-              <DropdownMenu.Item onSelect={onEdit}
-                ><Pencil />{m.table_action_edit()}</DropdownMenu.Item
-              >
+              <DropdownMenu.Item onSelect={onEdit}>
+                <Pencil />{m.table_action_edit()}
+              </DropdownMenu.Item>
             {/if}
             {#each moves as [direction, Icon, label] (direction)}
               <DropdownMenu.Item onSelect={() => move?.(direction)}>
@@ -306,11 +330,7 @@
         </DropdownMenu.Root>
       {/if}
       {#if children && !onEdit}
-        <IconAction
-          icon={open ? ChevronUp : ChevronDown}
-          label={open ? m.common_close() : m.editor_block_open()}
-          onclick={handleToggle}
-        />
+        <FoldToggle {open} onclick={handleToggle} name={title} />
       {/if}
     </div>
   </div>

@@ -83,3 +83,40 @@ export function copyBlockContent(content: Record<string, any>): Record<string, a
   }
   return copy;
 }
+
+/** A block as it travels on the clipboard: its type and a copy of its content. */
+export interface ClipboardBlock {
+  blockType: string;
+  content: Record<string, any>;
+}
+
+const CLIPBOARD_KIND = 'sailor/blocks';
+
+/** Blocks as clipboard text, which another page (or another tab) can paste. */
+export function blocksToClipboard(blocks: ClipboardBlock[]): string {
+  return JSON.stringify({
+    kind: CLIPBOARD_KIND,
+    blocks: blocks.map((block) => ({
+      blockType: block.blockType,
+      content: copyBlockContent(block.content)
+    }))
+  });
+}
+
+/** The blocks in clipboard text, or null when it's anything else. */
+export function blocksFromClipboard(text: string): ClipboardBlock[] | null {
+  if (!text.includes(CLIPBOARD_KIND)) return null;
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed?.kind !== CLIPBOARD_KIND || !Array.isArray(parsed.blocks)) return null;
+    return parsed.blocks.filter(
+      (block: any) =>
+        typeof block?.blockType === 'string' &&
+        block.content &&
+        typeof block.content === 'object' &&
+        !Array.isArray(block.content)
+    );
+  } catch {
+    return null;
+  }
+}

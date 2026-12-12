@@ -5,15 +5,16 @@
   import Copy from '@lucide/svelte/icons/copy';
   import Group from '@lucide/svelte/icons/group';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import ChevronUp from '@lucide/svelte/icons/chevron-up';
+  import { slide } from 'svelte/transition';
+  import { quintIn, quintOut } from 'svelte/easing';
   import { m } from '$sailor/i18n';
   import IconAction from './IconAction.svelte';
+  import FoldToggle from './FoldToggle.svelte';
 
   /**
    * One stop on the page: the item's details or a block. Closed, it's a single row with
    * its number, name and summary. Open, it shows its fields and quiet actions. Drag it
-   * by the header. `dense` is the power-editing look: tight rows, the block's icon, and
-   * "Editing" on the open one.
+   * by the header. `dense` is the power-editing look: tight rows and the block's icon.
    */
   let {
     id,
@@ -57,7 +58,7 @@
     onRemove?: () => void;
     dragAttributes?: Record<string, any>;
     isDragging?: boolean;
-    /** More quiet actions in the header while open, before the close arrow. */
+    /** More quiet actions in the header while open, after the block's tools. */
     actions?: Snippet;
     children?: Snippet;
   } = $props();
@@ -67,10 +68,9 @@
   {id}
   aria-labelledby="{id}-title"
   class={[
-    'bg-card flex scroll-mt-28 flex-col',
-    dense
-      ? ['rounded-xl px-3', open ? 'gap-3 py-3' : 'py-2']
-      : ['rounded-xl', open ? 'gap-4 p-4' : 'px-4 py-3'],
+    'group/card bg-card flex scroll-mt-28 flex-col',
+    // The same padding open or closed, so the header stays put as it opens
+    dense ? 'rounded-xl px-3 py-2' : 'rounded-xl px-4 py-3',
     active
       ? 'ring-primary ring-2'
       : dense && open
@@ -87,8 +87,10 @@
           class={[
             'w-5 shrink-0 text-center text-xs font-bold',
             open ? 'text-primary' : 'text-muted-foreground'
-          ]}>{index}</span
+          ]}
         >
+          {index}
+        </span>
       {/if}
       {#if icon}
         {@const Icon = icon}
@@ -107,10 +109,7 @@
     {/if}
     <h2
       id="{id}-title"
-      class={[
-        'whitespace-nowrap',
-        dense ? 'text-sm font-semibold' : ['font-bold', open && 'text-lg']
-      ]}
+      class={['whitespace-nowrap', dense ? 'text-sm font-semibold' : 'font-bold']}
     >
       <button
         type="button"
@@ -125,10 +124,15 @@
       <p class="text-muted-foreground text-hint min-w-0 truncate">{summary}</p>
     {/if}
     <div class="ml-auto flex shrink-0 items-center">
-      {#if open && dense}
-        <span class="text-muted-foreground text-hint pr-1">{m.editor_editing()}</span>
-      {/if}
-      {#if open}
+      <!-- The block's tools; on a closed card they fade in on hover or focus (always
+           there on touch), so the list stays quiet -->
+      <span
+        class={[
+          'flex items-center',
+          !open &&
+            'opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100'
+        ]}
+      >
         {#if onMove}
           <IconAction
             icon={ArrowUp}
@@ -152,21 +156,20 @@
         {#if onRemove}
           <IconAction icon={Trash2} label={m.editor_block_remove()} onclick={onRemove} />
         {/if}
+      </span>
+      {#if open}
         {@render actions?.()}
-        <IconAction icon={ChevronUp} label={m.common_close()} onclick={onToggle} />
-      {:else}
-        <button
-          type="button"
-          onclick={onToggle}
-          class="text-primary text-sm font-semibold hover:underline"
-          aria-label="{m.editor_block_open()} {title}"
-        >
-          {m.editor_block_open()}
-        </button>
       {/if}
+      <FoldToggle {open} onclick={onToggle} name={title} />
     </div>
   </div>
   {#if open}
-    {@render children?.()}
+    <div
+      class={['flex flex-col', dense ? 'gap-3 pt-3 pb-1' : 'gap-4 pt-4 pb-1']}
+      in:slide={{ duration: 300, easing: quintOut }}
+      out:slide={{ duration: 200, easing: quintIn }}
+    >
+      {@render children?.()}
+    </div>
   {/if}
 </section>

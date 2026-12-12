@@ -3,7 +3,12 @@
 // the same shapes to record a revision of the whole item, so a revision looks
 // the same whichever way the change was made.
 
-import { buildGroupsFromPage, groupsToPayload, type EditorGroup } from './block-groups';
+import {
+  buildGroupsFromPage,
+  groupsToPayload,
+  groupsWithBlocks,
+  type EditorGroup
+} from './block-groups';
 
 // Loader rows and template definitions are shaped by each template at runtime.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -83,7 +88,7 @@ export function buildBlocksFromPage(page: Loose): Loose[] {
   });
 }
 
-/** What the editor sends to save: the fields, the blocks and the block groups. */
+/** What the editor sends to save: the fields, the blocks and the block groups that hold any. */
 export function collectionPayload(
   formData: Record<string, Loose>,
   blocks: Loose[],
@@ -98,7 +103,7 @@ export function collectionPayload(
       sort: block.sort,
       content: block.content
     })),
-    blockGroups: groupsToPayload(groups)
+    blockGroups: groupsToPayload(groupsWithBlocks(groups, blocks))
   };
 }
 

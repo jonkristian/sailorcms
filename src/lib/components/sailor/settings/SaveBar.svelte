@@ -1,5 +1,7 @@
 <script lang="ts">
   import { m } from '$sailor/i18n';
+  import { onMount } from 'svelte';
+  import { provideShortcuts } from 'sailorcms/core/ui/shortcuts.svelte';
   import Kbd from '../Kbd.svelte';
   import FloatingBar from '../FloatingBar.svelte';
   import WakeLoader from '../harbour/WakeLoader.svelte';
@@ -18,6 +20,13 @@
   }: { dirty: boolean; saving?: boolean; onSave: () => void; onDiscard: () => void } = $props();
 
   useUnsavedChanges(() => dirty);
+
+  onMount(() =>
+    provideShortcuts('save', () => ({
+      title: m.shortcuts_page(),
+      shortcuts: [{ keys: ['Ctrl S'], label: m.shortcuts_key_save() }]
+    }))
+  );
 
   function shortcut(e: KeyboardEvent) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 's') return;

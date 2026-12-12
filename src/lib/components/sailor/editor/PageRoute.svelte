@@ -1,8 +1,6 @@
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
-  import X from '@lucide/svelte/icons/x';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
-  import IconAction from './IconAction.svelte';
   import CountPill from '../CountPill.svelte';
   import { m } from '$sailor/i18n';
   import { keyLabel } from 'sailorcms/core/ui/keys';
@@ -27,7 +25,6 @@
     onOpen,
     onInsert,
     onMove,
-    onClose,
     tools
   }: {
     stops: RouteStop[];
@@ -38,8 +35,6 @@
     onInsert: (index: number, outside?: boolean) => void;
     /** Move a block or group before or after a stop or group, or a block first into a group. */
     onMove?: (id: string, target: string, where: 'before' | 'after' | 'into') => void;
-    /** Hides the route; adds a close button beside its title. */
-    onClose?: () => void;
     /** Controls beside the route's title, e.g. removing the focused blocks. */
     tools?: Snippet;
   } = $props();
@@ -265,10 +260,8 @@
 
 <nav aria-label={m.editor_route_title()} class="flex flex-col gap-3">
   <div class="flex items-start gap-1">
-    <!-- The title stays, and the line under it keeps two lines' room whichever it
-         says, so focusing never moves the route -->
+    <!-- Two lines' room whichever it says, so focusing never moves the route -->
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span class="text-sm font-semibold">{m.editor_route_title()}</span>
       <p class="text-muted-foreground text-hint min-h-[2lh]">
         {#if focus.active}
           {m.editor_route_focusing({ count: focused, total: stops.length })}
@@ -285,9 +278,6 @@
       </p>
     </div>
     {@render tools?.()}
-    {#if onClose}
-      <IconAction icon={X} label={m.editor_route_hide()} onclick={onClose} />
-    {/if}
   </div>
 
   <!-- One route line with every block numbered on it. A group is a tinted box around

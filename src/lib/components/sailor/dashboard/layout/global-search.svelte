@@ -5,6 +5,13 @@
   import { m } from '$sailor/i18n';
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { globalSearch } from './search-state.svelte';
+  import { palette, matchCommands, type PaletteCommand } from 'sailorcms/core/ui/palette.svelte';
+  import Kbd from 'sailorcms/components/sailor/Kbd.svelte';
+  import { tick } from 'svelte';
+  import Keyboard from '@lucide/svelte/icons/keyboard';
+  import Zap from '@lucide/svelte/icons/zap';
+  import { shortcutsDialog } from 'sailorcms/core/ui/shortcuts.svelte';
+  import { toggleEditorLayout } from '../../editor/editor-layout.svelte';
 
   const EMPTY: AdminSearchResult = {
     content: [],
@@ -17,6 +24,44 @@
   let value = $state('');
   let results = $state<AdminSearchResult>(EMPTY);
   let loading = $state(false);
+
+  // Available on every screen, after what the open page offers
+  const general = $derived<PaletteCommand[]>([
+    {
+      id: 'power',
+      group: m.palette_group_general(),
+      icon: Zap,
+      keys: 'Ctrl .',
+      label: m.editor_power(),
+      run: toggleEditorLayout
+    },
+    {
+      id: 'shortcuts',
+      group: m.palette_group_general(),
+      icon: Keyboard,
+      keys: '?',
+      label: m.shortcuts_title(),
+      run: () => (shortcutsDialog.open = true)
+    }
+  ]);
+
+  // The open page's commands that match, under their headings in the order the page gave them
+  const commandGroups = $derived.by(() => {
+    const groups: [string, PaletteCommand[]][] = [];
+    for (const command of matchCommands([...palette.commands, ...general], value)) {
+      const group = groups.find(([heading]) => heading === command.group);
+      if (group) group[1].push(command);
+      else groups.push([command.group, [command]]);
+    }
+    return groups;
+  });
+
+  // Closes first, so a command that opens a dialog of its own isn't under this one
+  async function runCommand(command: PaletteCommand) {
+    globalSearch.open = false;
+    await tick();
+    command.run();
+  }
 
   let pendingTimer: ReturnType<typeof setTimeout> | null = null;
   let inflightToken = 0;
@@ -100,7 +145,25 @@
       </Command.Loading>
     {/if}
 
-    {#if !loading && value.trim() && results.total === 0}
+    {#each commandGroups as [heading, commands] (heading)}
+      <Command.Group {heading}>
+        {#each commands as command (command.id)}
+          {@const Icon = command.icon}
+          <Command.Item value="command:{command.id}" onSelect={() => runCommand(command)}>
+            {#if Icon}<Icon class="text-muted-foreground" />{/if}
+            <span class="truncate">{command.label}</span>
+            {#if command.hint}
+              <span class="text-muted-foreground truncate text-xs">{command.hint}</span>
+            {/if}
+            {#if command.keys}
+              <Command.Shortcut><Kbd keys={command.keys} /></Command.Shortcut>
+            {/if}
+          </Command.Item>
+        {/each}
+      </Command.Group>
+    {/each}
+
+    {#if !loading && value.trim() && results.total === 0 && !commandGroups.length}
       <Command.Empty>{m.omnibar_no_results()}</Command.Empty>
     {/if}
 

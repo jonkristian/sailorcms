@@ -9,7 +9,7 @@
   import SaveActions from 'sailorcms/components/sailor/SaveActions.svelte';
   import EditorEyebrow from 'sailorcms/components/sailor/editor/EditorEyebrow.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Plus, Puzzle } from '@lucide/svelte';
+  import { ChevronRight, Plus, Puzzle } from '@lucide/svelte';
   import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -28,15 +28,33 @@
     DETAILS_ID,
     copyBlockContent,
     blockIcon,
+    blocksToClipboard,
+    blocksFromClipboard,
+    rememberBlock,
     type BlockOption,
+    type ClipboardBlock,
     type RouteStop
   } from 'sailorcms/components/sailor/editor/blocks';
+  import { palette, type PaletteCommand } from 'sailorcms/core/ui/palette.svelte';
+  import Save from '@lucide/svelte/icons/save';
+  import Upload from '@lucide/svelte/icons/upload';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
+  import Eye from '@lucide/svelte/icons/eye';
+  import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste';
+  import Globe from '@lucide/svelte/icons/globe';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import Copy from '@lucide/svelte/icons/copy';
+  import CopyPlus from '@lucide/svelte/icons/copy-plus';
+  import Group from '@lucide/svelte/icons/group';
+  import FileText from '@lucide/svelte/icons/file-text';
   import { generateUUID } from 'sailorcms/core/utils/common';
   import {
     toDndItems,
     fromDndItems,
     buildGroupsFromPage,
     makeGroup,
+    groupsWithBlocks,
     type EditorGroup
   } from 'sailorcms/core/content/block-groups';
   import {
@@ -62,9 +80,10 @@
   import { getDisplayTitle, fieldLabel } from 'sailorcms/core/content/display';
   import { SvelteMap } from 'svelte/reactivity';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
-  import { tick, untrack } from 'svelte';
-  import Kbd from 'sailorcms/components/sailor/Kbd.svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
+  import X from '@lucide/svelte/icons/x';
+  import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
   import ListTree from '@lucide/svelte/icons/list-tree';
   import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
   import HeaderActionButton from 'sailorcms/components/sailor/HeaderActionButton.svelte';
@@ -81,7 +100,7 @@
   import HomeSwitch from 'sailorcms/components/sailor/editor/HomeSwitch.svelte';
   import { homeCollections } from 'sailorcms/core/settings/home';
   import ItemHistory from 'sailorcms/components/sailor/editor/ItemHistory.svelte';
-  import ShortcutsDialog from 'sailorcms/components/sailor/editor/ShortcutsDialog.svelte';
+  import { provideShortcuts } from 'sailorcms/core/ui/shortcuts.svelte';
 
   const { data } = $props();
 
@@ -229,6 +248,8 @@
         );
         userChanges = {};
         blocksChanged = false;
+        // Empty groups weren't saved, so they go here too
+        groups = groupsWithBlocks(groups, blocks);
 
         if (wasNew) {
           // First save of a new item — re-run the load once so headerActions
@@ -276,18 +297,8 @@
   // Details always starts open
   const power = $derived(isPower());
   const isOpen = (id: string) => blockStates.get(id) ?? (id === DETAILS_ID || !power);
-  let shortcutsOpen = $state(false);
 
-  // The collection's items: a column in place of the route on wide screens, remembered per
-  // user, and a sheet on smaller ones
-  const itemsOpen = $derived(!!uiPreference('items_panel'));
-  let itemsSheet = $state(false);
   const itemsName = $derived(data.collectionType.name.plural);
-
-  function toggleItems() {
-    if (matchMedia('(min-width: 80rem)').matches) setUiPreference('items_panel', !itemsOpen);
-    else itemsSheet = !itemsSheet;
-  }
 
   // J and K walk the same list, so a search in the panel narrows them too
   async function stepItem(dir: -1 | 1) {
@@ -379,15 +390,36 @@
   // Blocks in display order (groups flattened away), as the route and focus mode see them
   const orderedBlocks = $derived(dragDropData.filter((item) => item.kind !== 'group'));
 
-  // The page route beside the editor: worth showing once there are blocks to move
-  // between, and hidden on request, remembered per user. Hiding it ends any focus,
-  // which only the route can clear.
+  // The side panel: the page route, once there are blocks to move between, or the
+  // collection's items. One toggle for it, remembered per user, and a switch inside for
+  // which it shows. A column on wide screens, a sheet on smaller ones. Unset, it opens
+  // for pages with blocks. Leaving the route ends any focus, which only it can clear.
   const routeUseful = $derived(data.hasBlocks && orderedBlocks.length > 1);
-  const routeOpen = $derived(routeUseful && uiPreference('page_route') !== false);
+  const sideView = $derived<'route' | 'items'>(
+    routeUseful ? (uiPreference('side_panel_view') ?? 'route') : 'items'
+  );
+  const sideOpen = $derived(uiPreference('side_panel') ?? routeUseful);
+  let sideSheet = $state(false);
+  const wideScreen = () => matchMedia('(min-width: 80rem)').matches;
 
-  function toggleRoute() {
-    if (routeOpen) focus.clear();
-    setUiPreference('page_route', !routeOpen);
+  function setSideView(view: 'route' | 'items') {
+    if (view === 'items') focus.clear();
+    setUiPreference('side_panel_view', view);
+  }
+
+  function toggleSide() {
+    if (!wideScreen()) {
+      sideSheet = !sideSheet;
+      return;
+    }
+    if (sideOpen) focus.clear();
+    setUiPreference('side_panel', !sideOpen);
+  }
+
+  function showSide(view: 'route' | 'items') {
+    setSideView(view);
+    if (!wideScreen()) sideSheet = true;
+    else if (!sideOpen) setUiPreference('side_panel', true);
   }
   const blockById = $derived(new Map(orderedBlocks.map((item) => [item.id, item])));
 
@@ -700,14 +732,151 @@
     openBlock(copy.id);
   }
 
+  // The block being worked on: the one last opened, while it's open, else the only open one
+  const currentBlock = $derived.by(() => {
+    if (activeBlock && blockById.has(activeBlock) && isOpen(activeBlock)) return activeBlock;
+    const open = orderedBlocks.filter((item) => isOpen(item.id));
+    return open.length === 1 ? open[0].id : null;
+  });
+  // What bulk actions apply to: the blocks in focus, else the current block
+  const targetBlocks = $derived(
+    focusedBlocks.length ? focusedBlocks.map((item) => item.id) : currentBlock ? [currentBlock] : []
+  );
+
+  // Where something new goes: after the current block, or first when Details is open alone
+  function insertIndex(): number | null {
+    if (currentBlock) return orderedBlocks.findIndex((item) => item.id === currentBlock);
+    if (activeBlock === DETAILS_ID) return -1;
+    return null;
+  }
+
+  function addBlockHere(slug: string) {
+    insertAfter = insertIndex();
+    insertOutside = false;
+    rememberBlock(slug);
+    handleAddBlock(slug);
+  }
+
+  // Copies land below their originals and join the focus, so they show
+  function duplicateBlocks(ids: string[]) {
+    if (ids.length === 1) return duplicateBlock(ids[0]);
+    const items = [...dragDropData];
+    const copies: string[] = [];
+    for (const id of ids) {
+      const at = items.findIndex((item) => item.id === id);
+      if (at === -1) continue;
+      const copy: FlatItem = {
+        ...items[at],
+        id: generateUUID(),
+        content: copyBlockContent($state.snapshot(items[at].content) ?? {})
+      };
+      items.splice(at + 1, 0, copy);
+      copies.push(copy.id);
+    }
+    handleDragDropDataChange(items);
+    if (focus.active) focus.add(...copies);
+  }
+
+  // One new group where the first of them was, holding them in page order. Blocks already
+  // in a group stay where they are.
+  function groupBlocks(ids: string[]) {
+    const chosen = new Set(ids.filter((id) => blockById.has(id) && !blockById.get(id)!.parent_id));
+    if (!chosen.size) return;
+    if (chosen.size === 1) return handleGroupBlock([...chosen][0]);
+    const first = dragDropData.findIndex((item) => chosen.has(item.id));
+    const at = dragDropData.slice(0, first).filter((item) => !chosen.has(item.id)).length;
+    const group = makeGroup(0);
+    const items = dragDropData.filter((item) => !chosen.has(item.id));
+    items.splice(
+      at,
+      0,
+      { ...group, kind: 'group', parent_id: null, sort: 0 } as FlatItem,
+      ...dragDropData
+        .filter((item) => chosen.has(item.id))
+        .map((item) => ({ ...item, parent_id: group.id }))
+    );
+    handleDragDropDataChange(items);
+  }
+
+  function clipboardBlocks(ids: string[]): ClipboardBlock[] {
+    return ids.flatMap((id) => {
+      const item = blockById.get(id);
+      return item?.blockType
+        ? [{ blockType: item.blockType, content: $state.snapshot(item.content) ?? {} }]
+        : [];
+    });
+  }
+
+  async function copyBlocks(ids: string[]) {
+    try {
+      await navigator.clipboard.writeText(blocksToClipboard(clipboardBlocks(ids)));
+      toast.success(m.toast_blocks_copied({ count: ids.length }));
+    } catch {
+      toast.error(m.toast_blocks_clipboard_failed());
+    }
+  }
+
+  // Pasted blocks go after the current one; types this page can't hold are left out
+  function pasteBlocks(pasted: ClipboardBlock[]) {
+    const usable = pasted.filter((block) => templateFor(block.blockType)?.fields);
+    if (!usable.length) return toast.error(m.toast_blocks_paste_none());
+    const after = currentBlock ? blockById.get(currentBlock) : undefined;
+    const items = [...dragDropData];
+    const at = after
+      ? items.findIndex((item) => item.id === after.id) + 1
+      : activeBlock === DETAILS_ID
+        ? 0
+        : items.length;
+    const added: FlatItem[] = usable.map((block) => {
+      const template = templateFor(block.blockType)!;
+      return {
+        id: generateUUID(),
+        kind: 'block',
+        parent_id: after?.parent_id ?? null,
+        name: template.name,
+        blockType: block.blockType,
+        content: copyBlockContent(block.content),
+        blockSchema: template.fields,
+        sort: 0
+      };
+    });
+    items.splice(at, 0, ...added);
+    handleDragDropDataChange(items);
+    toast.success(m.toast_blocks_pasted({ count: added.length }));
+    openBlock(added[0].id);
+  }
+
+  async function pasteFromClipboard() {
+    try {
+      const pasted = blocksFromClipboard(await navigator.clipboard.readText());
+      if (pasted) pasteBlocks(pasted);
+      else toast.error(m.toast_blocks_paste_none());
+    } catch {
+      toast.error(m.toast_blocks_clipboard_failed());
+    }
+  }
+
+  // Ctrl+C and Ctrl+V outside the fields copy and paste whole blocks; selected text and
+  // anything typed into a field copy and paste as usual
+  function handleCopy(e: ClipboardEvent) {
+    if (!data.hasBlocks || isTyping(e) || inDialog(e) || !targetBlocks.length) return;
+    if (window.getSelection()?.toString()) return;
+    e.preventDefault();
+    e.clipboardData?.setData('text/plain', blocksToClipboard(clipboardBlocks(targetBlocks)));
+    toast.success(m.toast_blocks_copied({ count: targetBlocks.length }));
+  }
+
+  function handlePaste(e: ClipboardEvent) {
+    if (!data.hasBlocks || isTyping(e) || inDialog(e)) return;
+    const pasted = blocksFromClipboard(e.clipboardData?.getData('text/plain') ?? '');
+    if (!pasted) return;
+    e.preventDefault();
+    pasteBlocks(pasted);
+  }
+
   // Alt+Up/Down steps between blocks, Alt+Shift+Up/Down moves one. They act on the block
   // you're working in (even mid-sentence), else the one last opened.
   function handleShortcuts(e: KeyboardEvent) {
-    if (e.key === '?' && !isTyping(e) && !inDialog(e)) {
-      e.preventDefault();
-      shortcutsOpen = true;
-      return;
-    }
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
     if ((e.key === 'j' || e.key === 'k') && plain && !isTyping(e) && !inDialog(e)) {
       e.preventDefault();
@@ -781,9 +950,266 @@
   );
   const publishing = $derived(statuses.includes('draft') && statuses.includes('published'));
   const unsaved = $derived(Object.keys(userChanges).length + (blocksChanged ? 1 : 0));
+
+  // Ctrl+K: what this editor can do, the open block and the focused ones first
+  const commands = $derived.by(() => {
+    const list: PaletteCommand[] = [];
+    const page = m.palette_group_page();
+    const blocksOn = data.hasBlocks;
+    const current = currentBlock ? blockById.get(currentBlock) : undefined;
+
+    if (focusedBlocks.length) {
+      const ids = focusedBlocks.map((item) => item.id);
+      const group = m.palette_group_selected({ count: ids.length });
+      const count = { count: ids.length };
+      list.push(
+        {
+          id: 'sel-duplicate',
+          group,
+          icon: CopyPlus,
+          label: m.editor_blocks_duplicate_focused(count),
+          run: () => duplicateBlocks(ids)
+        },
+        ...(blockGroupsEnabled
+          ? [
+              {
+                id: 'sel-group',
+                group,
+                icon: Group,
+                label: m.editor_blocks_group_focused(count),
+                run: () => groupBlocks(ids)
+              }
+            ]
+          : []),
+        {
+          id: 'sel-copy',
+          group,
+          icon: Copy,
+          keys: 'Ctrl C',
+          label: m.editor_blocks_copy_focused(count),
+          run: () => copyBlocks(ids)
+        },
+        {
+          id: 'sel-remove',
+          group,
+          icon: Trash2,
+          label: m.editor_blocks_remove_focused(count),
+          run: () => askRemove(...ids)
+        },
+        {
+          id: 'sel-clear',
+          group,
+          icon: Eye,
+          label: m.editor_route_show_all(),
+          run: () => focus.clear()
+        }
+      );
+    } else if (current) {
+      const id = current.id;
+      const place = siblingsOf(id);
+      const group = m.palette_group_block({ name: templateFor(current.blockType)?.name ?? '' });
+      list.push(
+        ...(place && place.at > 0
+          ? [
+              {
+                id: 'block-up',
+                group,
+                icon: ArrowUp,
+                keys: 'Alt Shift ↑',
+                label: m.editor_block_move_up(),
+                run: () => moveBlock(id, -1)
+              }
+            ]
+          : []),
+        ...(place && place.at < place.siblings.length - 1
+          ? [
+              {
+                id: 'block-down',
+                group,
+                icon: ArrowDown,
+                keys: 'Alt Shift ↓',
+                label: m.editor_block_move_down(),
+                run: () => moveBlock(id, 1)
+              }
+            ]
+          : []),
+        {
+          id: 'block-duplicate',
+          group,
+          icon: CopyPlus,
+          label: m.editor_block_duplicate(),
+          run: () => duplicateBlock(id)
+        },
+        ...(blockGroupsEnabled && !current.parent_id
+          ? [
+              {
+                id: 'block-group',
+                group,
+                icon: Group,
+                label: m.block_group_wrap_block(),
+                run: () => handleGroupBlock(id)
+              }
+            ]
+          : []),
+        {
+          id: 'block-copy',
+          group,
+          icon: Copy,
+          keys: 'Ctrl C',
+          label: m.palette_copy(),
+          run: () => copyBlocks([id])
+        },
+        {
+          id: 'block-remove',
+          group,
+          icon: Trash2,
+          label: m.editor_block_remove(),
+          run: () => askRemove(id)
+        }
+      );
+    }
+
+    list.push({
+      id: 'save',
+      group: page,
+      icon: Save,
+      keys: 'Ctrl S',
+      label: m.common_save(),
+      run: () => handleSave()
+    });
+    if (publishing) {
+      list.push(
+        formData.status === 'published'
+          ? {
+              id: 'unpublish',
+              group: page,
+              icon: EyeOff,
+              label: m.save_unpublish(),
+              run: () => handleSave('draft')
+            }
+          : {
+              id: 'publish',
+              group: page,
+              icon: Upload,
+              label: m.save_publish(),
+              run: () => handleSave('published')
+            }
+      );
+    }
+    if (blocksOn && availableBlocks.length) {
+      list.push(
+        {
+          id: 'add',
+          group: page,
+          icon: Plus,
+          label: m.editor_blocks_add_button(),
+          run: () => openPicker(insertIndex())
+        },
+        {
+          id: 'paste',
+          group: page,
+          icon: ClipboardPaste,
+          keys: 'Ctrl V',
+          label: m.palette_paste(),
+          run: pasteFromClipboard
+        }
+      );
+    }
+    if (blocksOn && stops.length) {
+      list.push({
+        id: 'fold-all',
+        group: page,
+        icon: allOpen ? ChevronsDownUp : ChevronsUpDown,
+        label: allOpen ? m.editor_blocks_close_all() : m.editor_blocks_open_all(),
+        run: () => setAllOpen(!allOpen)
+      });
+    }
+    list.push({
+      id: 'side',
+      group: page,
+      icon: PanelLeft,
+      label: sideOpen ? m.editor_side_hide() : m.editor_side_show(),
+      run: toggleSide
+    });
+    if (routeUseful) {
+      list.push(
+        {
+          id: 'side-route',
+          group: page,
+          icon: ListTree,
+          label: m.editor_route_show(),
+          run: () => showSide('route')
+        },
+        {
+          id: 'side-items',
+          group: page,
+          icon: PanelLeft,
+          label: m.editor_items_show({ name: itemsName.toLowerCase() }),
+          run: () => showSide('items')
+        }
+      );
+    }
+    if (data.collectionType?.options?.seo) {
+      list.push({
+        id: 'seo',
+        group: page,
+        icon: Globe,
+        label: showSeo ? m.editor_seo_hide() : m.editor_seo_show(),
+        run: () => (showSeo = !showSeo)
+      });
+    }
+
+    if (blocksOn) {
+      const group = m.palette_group_add();
+      for (const block of availableBlocks) {
+        list.push({
+          id: `add-${block.slug}`,
+          group,
+          icon: blockIcon(block),
+          label: m.editor_picker_add({ name: block.name }),
+          keywords: [block.category ?? '', block.description ?? ''],
+          run: () => addBlockHere(block.slug)
+        });
+      }
+      const goto = m.palette_group_goto();
+      stops.forEach((stop, i) => {
+        const block = blockById.get(stop.id);
+        list.push({
+          id: `goto-${stop.id}`,
+          group: goto,
+          icon: block ? blockIcon(templateFor(block.blockType)) : FileText,
+          label: `${i + 1}. ${stop.name}`,
+          hint: stop.summary,
+          run: () => openBlock(stop.id)
+        });
+      });
+    }
+    return list;
+  });
+
+  onMount(() => palette.provide(() => commands));
+
+  // The editor's own keys, in the shortcuts dialog while it's open
+  onMount(() =>
+    provideShortcuts('editor', () => ({
+      title: m.shortcuts_editing(),
+      shortcuts: [
+        ...(data.isNewItem ? [] : [{ keys: ['J', 'K'], label: m.editor_key_items() }]),
+        ...(data.hasBlocks
+          ? [
+              { keys: ['Alt ↑', 'Alt ↓'], label: m.editor_key_step() },
+              { keys: ['Alt Shift ↑', 'Alt Shift ↓'], label: m.editor_key_move() },
+              { keys: ['/'], label: m.editor_key_slash() },
+              { keys: ['Ctrl C'], label: m.editor_key_copy() },
+              { keys: ['Ctrl V'], label: m.editor_key_paste() }
+            ]
+          : [])
+      ]
+    }))
+  );
 </script>
 
-<svelte:window onkeydown={handleShortcuts} />
+<svelte:window onkeydown={handleShortcuts} oncopy={handleCopy} onpaste={handlePaste} />
 
 <svelte:head>
   <title
@@ -861,15 +1287,17 @@
       onChange={setField}
       entityType="collection_{data.slug}"
       titleValue={formData.title}
-    />
-    {#if canBeHome}<HomeSwitch collectionSlug={data.slug} itemId={data.page.id} />{/if}
+    >
+      {#if canBeHome}<HomeSwitch collectionSlug={data.slug} itemId={data.page.id} row />{/if}
+    </PropertySheet>
     {#if data.collectionType?.options?.seo}
       <button
         type="button"
-        class="text-muted-foreground hover:text-foreground text-hint self-start"
+        class="text-muted-foreground hover:text-foreground text-hint flex items-center gap-2 self-start"
         aria-expanded={showSeo}
         onclick={() => (showSeo = !showSeo)}
       >
+        <ChevronRight class={['size-4 transition-transform', showSeo && 'rotate-90']} />
         {showSeo ? m.editor_seo_hide() : m.editor_seo_show()}
       </button>
       {#if showSeo}
@@ -915,6 +1343,25 @@
 <!-- Beside the route's title: remove the blocks it's focused on -->
 {#snippet blockTools()}
   {#if focusedBlocks.length}
+    {@const ids = focusedBlocks.map((item) => item.id)}
+    {@const count = { count: ids.length }}
+    <IconAction
+      icon={CopyPlus}
+      label={m.editor_blocks_duplicate_focused(count)}
+      onclick={() => duplicateBlocks(ids)}
+    />
+    {#if blockGroupsEnabled}
+      <IconAction
+        icon={Group}
+        label={m.editor_blocks_group_focused(count)}
+        onclick={() => groupBlocks(ids)}
+      />
+    {/if}
+    <IconAction
+      icon={Copy}
+      label={m.editor_blocks_copy_focused(count)}
+      onclick={() => copyBlocks(ids)}
+    />
     <IconAction
       icon={Trash2}
       label={m.editor_blocks_remove_focused({ count: focusedBlocks.length })}
@@ -923,26 +1370,46 @@
   {/if}
 {/snippet}
 
+<!-- The switch between route and items, when there's a route, and the panel's close -->
+{#snippet sideContent(onClose: () => void)}
+  <div class="flex flex-col gap-4">
+    <div class="flex items-center gap-2">
+      {#if routeUseful}
+        <div class="min-w-0 flex-1">
+          <SegmentedControl
+            options={[
+              { value: 'route', label: m.editor_route_title() },
+              { value: 'items', label: itemsName }
+            ]}
+            value={sideView}
+            onChange={setSideView}
+            label={m.editor_side_panel()}
+          />
+        </div>
+      {:else}
+        <h2 class="min-w-0 flex-1 truncate font-bold">{itemsName}</h2>
+      {/if}
+      <IconAction icon={X} label={m.common_close()} onclick={onClose} />
+    </div>
+    {#if sideView === 'items'}
+      <ItemsPanel collectionSlug={data.slug} name={itemsName} currentId={data.page?.id} />
+    {:else}
+      <PageRoute
+        {stops}
+        {focus}
+        active={activeBlock}
+        onOpen={openBlock}
+        onInsert={(index, outside) => openPicker(index - offset, outside)}
+        onMove={placeBlock}
+        tools={blockTools}
+        heading={false}
+      />
+    {/if}
+  </div>
+{/snippet}
+
 {#snippet sidePanel()}
-  {#if itemsOpen}
-    <ItemsPanel
-      collectionSlug={data.slug}
-      name={itemsName}
-      currentId={data.page?.id}
-      onClose={() => setUiPreference('items_panel', false)}
-    />
-  {:else}
-    <PageRoute
-      {stops}
-      {focus}
-      active={activeBlock}
-      onOpen={openBlock}
-      onInsert={(index, outside) => openPicker(index - offset, outside)}
-      onMove={placeBlock}
-      onClose={toggleRoute}
-      tools={blockTools}
-    />
-  {/if}
+  {@render sideContent(toggleSide)}
 {/snippet}
 
 {#snippet settingsPanel()}
@@ -962,20 +1429,10 @@
     {#snippet actions()}
       <HeaderActionButton
         icon={PanelLeft}
-        title={itemsOpen
-          ? m.editor_items_hide({ name: itemsName.toLowerCase() })
-          : m.editor_items_show({ name: itemsName.toLowerCase() })}
-        pressed={itemsOpen || itemsSheet}
-        onclick={toggleItems}
+        title={sideOpen ? m.editor_side_hide() : m.editor_side_show()}
+        pressed={sideOpen || sideSheet}
+        onclick={toggleSide}
       />
-      {#if routeUseful && !itemsOpen}
-        <HeaderActionButton
-          icon={ListTree}
-          title={routeOpen ? m.editor_route_hide() : m.editor_route_show()}
-          pressed={routeOpen}
-          onclick={toggleRoute}
-        />
-      {/if}
       <!-- In the header, not over the page, so it never pushes the blocks down -->
       {#if data.hasBlocks && stops.length}
         <HeaderActionButton
@@ -1009,7 +1466,7 @@
   </Header>
   <EditorLayout
     wide={power}
-    aside={itemsOpen || routeOpen ? sidePanel : undefined}
+    aside={sideOpen ? sidePanel : undefined}
     settings={power ? undefined : settingsPanel}
     settingsHidden={focus.active}
   >
@@ -1093,16 +1550,6 @@
           {/snippet}
         </NestedList>
         <AddTile icon={Plus} label={m.editor_blocks_add_button()} onclick={() => openPicker()} />
-        {#if power}
-          <button
-            type="button"
-            class="text-muted-foreground hover:text-foreground text-hint self-start"
-            onclick={() => (shortcutsOpen = true)}
-          >
-            <Kbd keys="?" />
-            {m.editor_key_shortcuts()}
-          </button>
-        {/if}
       {:else}
         <EmptyState
           icon={Puzzle}
@@ -1173,16 +1620,9 @@
   onCancel={() => (removing = [])}
 />
 
-<ShortcutsDialog bind:open={shortcutsOpen} />
-
-<Sheet.Root bind:open={itemsSheet}>
-  <Sheet.Content side="left" showCloseButton={false} class="w-80 p-4">
-    <Sheet.Title class="sr-only">{itemsName}</Sheet.Title>
-    <ItemsPanel
-      collectionSlug={data.slug}
-      name={itemsName}
-      currentId={data.page?.id}
-      onClose={() => (itemsSheet = false)}
-    />
+<Sheet.Root bind:open={sideSheet}>
+  <Sheet.Content side="left" showCloseButton={false} class="w-80 overflow-y-auto p-4">
+    <Sheet.Title class="sr-only">{m.editor_side_panel()}</Sheet.Title>
+    {@render sideContent(() => (sideSheet = false))}
   </Sheet.Content>
 </Sheet.Root>

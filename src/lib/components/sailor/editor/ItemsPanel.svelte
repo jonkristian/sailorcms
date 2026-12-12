@@ -24,7 +24,8 @@
     /** The collection's plural name, e.g. "Pages". */
     name: string;
     currentId?: string | null;
-    onClose: () => void;
+    /** Adds a header with the name and a close button. */
+    onClose?: () => void;
   } = $props();
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -88,7 +89,7 @@
 {/snippet}
 
 <section aria-label={name} class="flex min-h-0 flex-col gap-3">
-  <PanelHeader title={name} {onClose} />
+  {#if onClose}<PanelHeader title={name} {onClose} />{/if}
   <SearchField
     bind:value={itemList.search}
     oninput={onSearch}

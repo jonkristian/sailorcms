@@ -11,7 +11,8 @@
     currentItemId = null,
     entityType = null,
     readonly = false,
-    mode = 'edit'
+    mode = 'edit',
+    hintBelow = false
   }: {
     field: Record<string, any>;
     value: any;
@@ -23,6 +24,8 @@
     entityType?: string | null; // e.g., 'collection_posts', 'global_faq'
     readonly?: boolean;
     mode?: 'edit' | 'read';
+    /** The description under the control, where the label sits apart from it. */
+    hintBelow?: boolean;
   } = $props();
 
   import { Input } from 'sailorcms/components/ui/input/index.js';
@@ -144,7 +147,7 @@
     aria-labelledby={composite ? labelId : undefined}
     aria-describedby={composite ? describedBy : undefined}
   >
-    {#if field.showLabel !== false || description}
+    {#if field.showLabel !== false || (description && !hintBelow)}
       <div class={['flex flex-col gap-0.5', variant === 'main' && 'mb-1']}>
         {#if field.showLabel !== false}
           <Label
@@ -158,7 +161,7 @@
             {/if}
           </Label>
         {/if}
-        {#if description}
+        {#if description && !hintBelow}
           <p id={descriptionId} class="text-muted-foreground text-hint">{description}</p>
         {/if}
       </div>
@@ -344,6 +347,9 @@
         required={field.required}
         onChange={updateValue}
       />
+    {/if}
+    {#if description && hintBelow}
+      <p id={descriptionId} class="text-muted-foreground text-hint">{description}</p>
     {/if}
   </div>
 {/if}

@@ -2,6 +2,8 @@
   import Save from '@lucide/svelte/icons/save';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { m } from '$sailor/i18n';
+  import { onMount } from 'svelte';
+  import { provideShortcuts } from 'sailorcms/core/ui/shortcuts.svelte';
   import WakeLoader from './harbour/WakeLoader.svelte';
   import Kbd from './Kbd.svelte';
   import { keyLabel } from 'sailorcms/core/ui/keys';
@@ -73,6 +75,13 @@
   }
   const unsavedLabel = $derived(
     unsaved === 1 ? m.save_unsaved_one() : m.save_unsaved_many({ count: unsaved })
+  );
+
+  onMount(() =>
+    provideShortcuts('save', () => ({
+      title: m.shortcuts_page(),
+      shortcuts: [{ keys: ['Ctrl S'], label: m.shortcuts_key_save() }]
+    }))
   );
 
   // Ctrl+S saves without changing the status

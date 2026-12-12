@@ -22,13 +22,13 @@ export function toggleEditorLayout() {
 }
 
 /** True when a key press happens inside a dialog or a native select, which own their arrow keys. */
-export function inDialog(e: KeyboardEvent) {
+export function inDialog(e: Event) {
   const target = e.target as HTMLElement | null;
   return !!target?.closest?.('[role="dialog"], [role="alertdialog"], select');
 }
 
-/** True when a key press is typing into a field, so single-key shortcuts should stay out. */
-export function isTyping(e: KeyboardEvent) {
+/** True when a key press (or copy, paste) is in a field, so the editor's own shortcuts stay out. */
+export function isTyping(e: Event) {
   const target = e.target as HTMLElement | null;
   return !!target?.closest?.(
     'input, textarea, select, [contenteditable=""], [contenteditable="true"]'

@@ -19,10 +19,10 @@ export interface UserPreferences {
   editor_layout?: 'comfortable' | 'power' | 'compact';
   /** Admin menu: a narrow icon rail (false) or the wide menu with labels (true). */
   nav_expanded?: boolean;
-  /** Whether the list of the collection's items is open beside the editor. */
-  items_panel?: boolean;
-  /** Whether the page route (block outline) shows beside the editor; shown unless false. */
-  page_route?: boolean;
+  /** Whether the editor's side panel is open; unset, it opens for pages with blocks. */
+  side_panel?: boolean;
+  /** What the side panel shows: the page route (block outline) or the collection's items. */
+  side_panel_view?: 'route' | 'items';
   /** Per list (`global_faq`, `collection_pages`), the items turned from how it starts. */
   folds?: Record<string, string[]>;
   // Future: theme override, default landing page, etc.

@@ -113,6 +113,12 @@
    * offers something the drop will not do, and that nothing allows anyway.
    */
   let outdentBar: { bottom: number; left: number } | null = $state(null);
+  /**
+   * Dropping below the last block in a group and staying in it: the line hugs that
+   * block, so it reads as part of the group and the line for "after the group",
+   * out in the gap, can't be mistaken for it.
+   */
+  let tailInside = $state(false);
 
   /** One card for all rows, styled here; a custom listClass styles its own. */
   const joined = $derived(listClass === undefined);
@@ -376,6 +382,7 @@
     dragOverIndex = -1;
     dropDepth = null;
     outdentBar = null;
+    tailInside = false;
     isDragging = false;
   }
 
@@ -434,10 +441,17 @@
         // above left the misleading line in place.
         if (headerOfOpenGroup && dropPosition === 'after') dropPosition = 'before';
 
+        // Where boxes show the groups, the last block in one is its own row up to the
+        // card's bottom edge: below it there means staying in the group, and only past
+        // the edge, in the gap after the box, means after the group
+        const rowEl = (event.currentTarget as HTMLElement).closest('[data-drag-item]');
+        const pastRow =
+          !nestedGroups || !rowEl || event.clientY > rowEl.getBoundingClientRect().bottom;
+
         if (dropPosition === 'inside') {
           dropDepth = null;
         } else {
-          const legal = legalDropDepth(index, dropPosition);
+          const legal = legalDropDepth(index, dropPosition, pastRow);
           // No depth here will take the dragged row, so this row is not a drop
           // target at all — better to show nothing than a line that lies.
           if (legal === null) {
@@ -448,19 +462,27 @@
         }
 
         outdentBar = null;
+        tailInside = false;
         const rowDepth = treeNodes[index]?.depth ?? 0;
         if (nestedGroups && dropDepth !== null && dropDepth < rowDepth) {
-          const rowEl = (event.currentTarget as HTMLElement).closest('[data-drag-item]');
           const box = rowEl?.closest('[data-drag-group]');
           if (rowEl && box) {
             const rowRect = rowEl.getBoundingClientRect();
             const boxRect = box.getBoundingClientRect();
+            const id = treeNodes[index]?.node.id;
             outdentBar = {
-              // Clear of the box, into the gap that separates it from the next.
-              bottom: Math.round(boxRect.bottom - rowRect.bottom) + 6,
+              // Clear of the box, in the middle of the gap that separates it from the next
+              bottom: Math.max(
+                Math.round(boxRect.bottom - rowRect.bottom) + 6,
+                (id && rowReach[id]?.bottom) || DEFAULT_REACH_PX
+              ),
               left: Math.round(rowRect.left - boxRect.left)
             };
           }
+        } else if (nestedGroups && dropPosition === 'after' && rowDepth > 0) {
+          let next = index + 1;
+          if (next === draggedIndex) next++;
+          tailInside = (treeNodes[next]?.depth ?? 0) < rowDepth;
         }
       } else {
         // For flat lists, determine before/after based on mouse position
@@ -496,8 +518,11 @@
    * version read it as an indent gesture at one step per 16px, which turned the
    * slight rightward drift of an ordinary downward drag into a silent
    * reparenting.
+   *
+   * Unless `pastRow` (the pointer is below the hovered row's own box), the
+   * hovered row's depth is preferred instead: see `nestedGroups` in handleDragOver.
    */
-  function dropDepthRange(index: number, position: 'before' | 'after') {
+  function dropDepthRange(index: number, position: 'before' | 'after', pastRow = true) {
     const hoveredDepth = treeNodes[index]?.depth ?? 0;
     const draggedDepth = treeNodes[draggedIndex]?.depth ?? 0;
     if (position === 'before')
@@ -520,7 +545,7 @@
     return {
       min: nextDepth,
       max: hoveredDepth,
-      preferred: Math.min(hoveredDepth, Math.max(nextDepth, draggedDepth))
+      preferred: pastRow ? Math.min(hoveredDepth, Math.max(nextDepth, draggedDepth)) : hoveredDepth
     };
   }
 
@@ -533,13 +558,17 @@
    * before/after simply inherited the target's `parent_id` unchecked. That let
    * a block group be dropped into another block group, which nothing supports.
    */
-  function legalDropDepth(index: number, position: 'before' | 'after'): number | null {
+  function legalDropDepth(
+    index: number,
+    position: 'before' | 'after',
+    pastRow = true
+  ): number | null {
     const draggedNode = treeNodes[draggedIndex]?.node as FlatItem | undefined;
     const targetNode = treeNodes[index]?.node as FlatItem | undefined;
     if (!draggedNode || !targetNode) return null;
 
     const targetDepth = treeNodes[index]?.depth ?? 0;
-    const { min, preferred } = dropDepthRange(index, position);
+    const { min, preferred } = dropDepthRange(index, position, pastRow);
     const items = data || [];
 
     for (let depth = preferred; depth >= min; depth--) {
@@ -895,7 +924,7 @@
               class="mx-4"
               style={outdentBar
                 ? `bottom: -${outdentBar.bottom - 1}px; margin-left: -${outdentBar.left}px; margin-right: -${outdentBar.left}px;`
-                : `bottom: -${reachBottom + 1}px;${
+                : `bottom: -${tailInside ? 5 : reachBottom + 1}px;${
                     dropDepth === null || !indentNested
                       ? ''
                       : ` margin-left: ${joined ? lineLeft(dropDepth) : 16 + (dropDepth - depth) * INDENT_PX}px;`

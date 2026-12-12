@@ -154,6 +154,15 @@ export function makeGroup(sort: number): EditorGroup {
   return group;
 }
 
+/** The groups that hold a block. An empty one stays in the editor to drop into, and goes on save. */
+export function groupsWithBlocks<G extends { id: string }>(
+  groups: G[],
+  blocks: { group_id?: string | null }[]
+): G[] {
+  const used = new Set(blocks.map((block) => block.group_id).filter(Boolean));
+  return (groups || []).filter((group) => used.has(group.id));
+}
+
 /** Build the save payload for groups: id, sort, and whitelisted config columns. */
 export function groupsToPayload(groups: EditorGroup[]): Record<string, any>[] {
   return (groups || []).map((g) => {

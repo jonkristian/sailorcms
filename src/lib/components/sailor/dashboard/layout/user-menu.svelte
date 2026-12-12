@@ -8,6 +8,8 @@
   import SunMoon from '@lucide/svelte/icons/sun-moon';
   import Globe from '@lucide/svelte/icons/globe';
   import Zap from '@lucide/svelte/icons/zap';
+  import Keyboard from '@lucide/svelte/icons/keyboard';
+  import { shortcutsDialog } from 'sailorcms/core/ui/shortcuts.svelte';
   import { m } from '$sailor/i18n';
   import { adminLocaleOptions, currentAdminLocale, changeAdminLocale } from '../../admin-locale';
   import RailButton from './rail-button.svelte';
@@ -66,6 +68,10 @@
       <Zap />{m.editor_power()}
       <DropdownMenu.Shortcut>{keyLabel('Ctrl .')}</DropdownMenu.Shortcut>
     </DropdownMenu.CheckboxItem>
+    <DropdownMenu.Item onSelect={() => (shortcutsDialog.open = true)}>
+      <Keyboard />{m.shortcuts_title()}
+      <DropdownMenu.Shortcut>?</DropdownMenu.Shortcut>
+    </DropdownMenu.Item>
     <DropdownMenu.Sub>
       <DropdownMenu.SubTrigger><Globe />{m.locale_switcher_label()}</DropdownMenu.SubTrigger>
       <DropdownMenu.SubContent>
