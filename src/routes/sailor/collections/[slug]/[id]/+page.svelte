@@ -64,6 +64,7 @@
   } from 'sailorcms/core/content/editor-snapshot';
   import { blockGroupsEnabled } from '$sailor/generated/block-groups';
   import NestedList from 'sailorcms/components/sailor/dnd/NestedList.svelte';
+  import { withoutTouch } from 'sailorcms/components/sailor/dnd/touch-drag';
   import BlockGroupContainer from 'sailorcms/components/sailor/BlockGroupContainer.svelte';
   import SEOFields, { refreshSeoFromContent } from 'sailorcms/components/sailor/SEOFields.svelte';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -78,9 +79,9 @@
   import { AlertTriangle, RotateCcw } from '@lucide/svelte';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { getDisplayTitle, fieldLabel, plainTitle } from 'sailorcms/core/content/display';
-  import { SvelteMap } from 'svelte/reactivity';
+  import { MediaQuery, SvelteMap } from 'svelte/reactivity';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack, type Component } from 'svelte';
   import PanelLeft from '@lucide/svelte/icons/panel-left';
   import X from '@lucide/svelte/icons/x';
   import SegmentedControl from 'sailorcms/components/sailor/SegmentedControl.svelte';
@@ -285,14 +286,18 @@
   let insertAfter = $state<number | null>(null);
   // Set when adding after a group's last block but outside the group
   let insertOutside = $state(false);
+  // Set when adding into an empty group
+  let insertInto = $state<string | null>(null);
   // Page route: the block last opened from it, and which blocks are in focus
   let activeBlock = $state<string | null>(null);
   const focus = new BlockFocus();
   const blockStates = new SvelteMap<string, boolean>(); // false = collapsed
-  // Power editing starts with every block folded to one row and keeps one open at a time;
-  // Details always starts open
+  // Phones start with everything folded to one row. Power editing folds the blocks and
+  // keeps one open at a time; Details starts open there
   const power = $derived(isPower());
-  const isOpen = (id: string) => blockStates.get(id) ?? (id === DETAILS_ID || !power);
+  const phone = new MediaQuery('max-width: 767px', false);
+  const isOpen = (id: string) =>
+    blockStates.get(id) ?? (!phone.current && (id === DETAILS_ID || !power));
 
   const itemsName = $derived(data.collectionType.name.plural);
 
@@ -436,9 +441,12 @@
           {
             id: DETAILS_ID,
             name: m.editor_details_title(),
-            summary: new Intl.ListFormat(getUserLocale(), { type: 'conjunction' }).format(
-              mainFields.map(([key, field]) => fieldLabel(key, field as Record<string, any>))
-            ),
+            summary:
+              plainTitle(formData.title) ||
+              new Intl.ListFormat(getUserLocale(), { type: 'conjunction' }).format(
+                mainFields.map(([key, field]) => fieldLabel(key, field as Record<string, any>))
+              ),
+            icon: FileText,
             group: null
           }
         ]
@@ -447,9 +455,21 @@
       id: item.id,
       name: templateFor(item.blockType)?.name || item.blockType,
       summary: blockSummary(item),
+      icon: blockIcon(templateFor(item.blockType)),
       group: item.parent_id ?? null
     }))
   ]);
+  // Groups with no blocks yet, each after the block before it (or Details, or first)
+  const emptyGroups = $derived.by(() => {
+    const out: { id: string; after: string | null }[] = [];
+    let after: string | null = hasDetails ? DETAILS_ID : null;
+    for (const item of dragDropData) {
+      if (item.kind !== 'group') after = item.id;
+      else if (!dragDropData.some((child) => child.parent_id === item.id))
+        out.push({ id: item.id, after });
+    }
+    return out;
+  });
   const stopPosition = $derived(new Map(stops.map((stop, i) => [stop.id, i + 1])));
 
   // Focus mode: the focused stops, with each run of hidden ones folded into one row
@@ -471,6 +491,7 @@
 
   // insertAfter counts blocks; -1 means before the first one, right after Details
   const pickerWhere = $derived.by(() => {
+    if (insertInto) return m.editor_picker_where_in_group();
     if (insertAfter === null) return orderedBlocks.length ? m.editor_picker_where_end() : undefined;
     if (insertOutside) return m.editor_picker_where_group();
     const stop = stops[insertAfter + offset];
@@ -480,8 +501,34 @@
   function openPicker(after: number | null = null, outside = false) {
     insertAfter = after;
     insertOutside = outside;
+    insertInto = null;
     pickerOpen = true;
   }
+
+  function openPickerInto(group: string) {
+    insertAfter = null;
+    insertOutside = false;
+    insertInto = group;
+    pickerOpen = true;
+  }
+
+  // A group is offered with the blocks wherever one can go: on the page, not in a group
+  const GROUP_SLUG = '__group';
+  const pickerBlocks = $derived.by(() => {
+    const after = insertAfter === null ? null : orderedBlocks[insertAfter];
+    const inGroup = !!insertInto || (!insertOutside && !!after?.parent_id);
+    if (!blockGroupsEnabled || inGroup) return availableBlocks;
+    return [
+      ...availableBlocks,
+      {
+        slug: GROUP_SLUG,
+        name: m.block_group_label(),
+        description: m.editor_picker_group_hint(),
+        icon: Group as unknown as Component,
+        fields: {}
+      }
+    ];
+  });
 
   // `/` on an empty line of rich text adds a block below the one it's in
   setSlashBlocks((from) => {
@@ -545,6 +592,7 @@
 
   // A new block lands right after the chosen one, inside the same group, or at the end
   function handleAddBlock(blockType: string) {
+    if (blockType === GROUP_SLUG) return handleAddGroup();
     const template = templateFor(blockType);
     if (!template?.fields) {
       console.error('No schema found for block type:', blockType);
@@ -555,7 +603,7 @@
     const block: FlatItem = {
       id: generateUUID(),
       kind: 'block',
-      parent_id: insertOutside ? null : (after?.parent_id ?? null),
+      parent_id: insertInto ?? (insertOutside ? null : (after?.parent_id ?? null)),
       name: template.name,
       blockType,
       content: {},
@@ -563,18 +611,37 @@
       sort: 0
     };
     const items = [...dragDropData];
-    const at =
-      insertAfter === null
-        ? items.length
-        : after
-          ? items.findIndex((item) => item.id === after.id) + 1
-          : 0;
-    items.splice(at, 0, block);
+    items.splice(insertAt(items), 0, block);
     handleDragDropDataChange(items);
 
     insertAfter = null;
     insertOutside = false;
+    insertInto = null;
     openBlock(block.id);
+  }
+
+  // Where the picker's choice goes in the flat list: into the group, after the chosen
+  // block, first (after Details), or at the end
+  function insertAt(items: FlatItem[]) {
+    if (insertInto) return items.findIndex((item) => item.id === insertInto) + 1;
+    if (insertAfter === null) return items.length;
+    const after = orderedBlocks[insertAfter];
+    return after ? items.findIndex((item) => item.id === after.id) + 1 : 0;
+  }
+
+  // An empty group, filled from its own "Add a block" or by dragging blocks in
+  function handleAddGroup() {
+    const group = makeGroup(0);
+    const items = [...dragDropData];
+    items.splice(insertAt(items), 0, {
+      ...group,
+      kind: 'group',
+      parent_id: null,
+      sort: 0
+    } as FlatItem);
+    handleDragDropDataChange(items);
+    insertAfter = null;
+    insertOutside = false;
   }
 
   function handleUpdateBlockContent(id: string, content: Record<string, unknown>) {
@@ -756,6 +823,7 @@
   function addBlockHere(slug: string) {
     insertAfter = insertIndex();
     insertOutside = false;
+    insertInto = null;
     rememberBlock(slug);
     handleAddBlock(slug);
   }
@@ -881,6 +949,11 @@
   // you're working in (even mid-sentence), else the one last opened.
   function handleShortcuts(e: KeyboardEvent) {
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+    if (e.key === 'Escape' && plain && focus.active && !isTyping(e) && !inDialog(e)) {
+      e.preventDefault();
+      focus.clear();
+      return;
+    }
     if ((e.key === 'j' || e.key === 'k') && plain && !isTyping(e) && !inDialog(e)) {
       e.preventDefault();
       stepItem(e.key === 'j' ? 1 : -1);
@@ -1202,6 +1275,8 @@
           ? [
               { keys: ['Alt ↑', 'Alt ↓'], label: m.editor_key_step() },
               { keys: ['Alt Shift ↑', 'Alt Shift ↓'], label: m.editor_key_move() },
+              { keys: ['Click'], label: m.editor_key_route_click() },
+              { keys: ['Esc'], label: m.editor_key_show_all() },
               { keys: ['/'], label: m.editor_key_slash() },
               { keys: ['Ctrl C'], label: m.editor_key_copy() },
               { keys: ['Ctrl V'], label: m.editor_key_paste() }
@@ -1234,16 +1309,11 @@
   {/each}
 {/snippet}
 
-{#snippet blockCard(
-  item: FlatItem,
-  dragHandleAttributes: Record<string, any> = {},
-  isDragging = false
-)}
+{#snippet blockCard(item: FlatItem, dragHandleAttributes?: Record<string, any>, isDragging = false)}
   {@const blockTemplate = templateFor(item.blockType)}
   {@const visibleEntries = Object.entries(blockTemplate?.fields || {}).filter(
     ([, c]) => !(c as Record<string, any>).hidden
   )}
-  {@const place = siblingsOf(item.id)}
   <BlockCard
     id="block-{item.id}"
     index={stopPosition.get(item.id)}
@@ -1251,14 +1321,13 @@
     summary={blockSummary(item)}
     open={isOpen(item.id)}
     active={!focus.active && activeBlock === item.id}
+    foldable={visibleEntries.length > 0}
     onToggle={() => toggleBlockCollapse(item.id)}
-    onMove={(dir) => moveBlock(item.id, dir)}
-    canMoveUp={!!place && place.at > 0}
-    canMoveDown={!!place && place.at < place.siblings.length - 1}
     onDuplicate={() => duplicateBlock(item.id)}
     onGroup={blockGroupsEnabled && !item.parent_id ? () => handleGroupBlock(item.id) : undefined}
     onRemove={() => askRemove(item.id)}
-    dragAttributes={dragHandleAttributes}
+    dragAttributes={dragHandleAttributes && withoutTouch(dragHandleAttributes)}
+    touchHandle={dragHandleAttributes}
     {isDragging}
     dense={power}
     icon={blockIcon(blockTemplate)}
@@ -1274,8 +1343,6 @@
           onChange={(value) =>
             handleUpdateBlockContent(item.id, { ...item.content, [fieldKey]: value })}
         />
-      {:else}
-        <p class="text-muted-foreground text-hint">{m.editor_blocks_no_fields()}</p>
       {/each}
     </div>
   </BlockCard>
@@ -1343,38 +1410,9 @@
   {/if}
 {/snippet}
 
-<!-- Beside the route's title: remove the blocks it's focused on -->
-{#snippet blockTools()}
-  {#if focusedBlocks.length}
-    {@const ids = focusedBlocks.map((item) => item.id)}
-    {@const count = { count: ids.length }}
-    <IconAction
-      icon={CopyPlus}
-      label={m.editor_blocks_duplicate_focused(count)}
-      onclick={() => duplicateBlocks(ids)}
-    />
-    {#if blockGroupsEnabled}
-      <IconAction
-        icon={Group}
-        label={m.editor_blocks_group_focused(count)}
-        onclick={() => groupBlocks(ids)}
-      />
-    {/if}
-    <IconAction
-      icon={Copy}
-      label={m.editor_blocks_copy_focused(count)}
-      onclick={() => copyBlocks(ids)}
-    />
-    <IconAction
-      icon={Trash2}
-      label={m.editor_blocks_remove_focused({ count: focusedBlocks.length })}
-      onclick={() => askRemove(...focusedBlocks.map((item) => item.id))}
-    />
-  {/if}
-{/snippet}
-
-<!-- The switch between route and items, when there's a route, and the panel's close -->
-{#snippet sideContent(onClose: () => void)}
+<!-- The switch between route and items, when there's a route, and the panel's close. As a
+     sheet over the page (`sheet`), it closes once a block is picked or one is added -->
+{#snippet sideContent(onClose: () => void, sheet = false)}
   <div class="flex flex-col gap-4">
     <div class="flex items-center gap-2">
       {#if routeUseful}
@@ -1401,11 +1439,20 @@
         {stops}
         {focus}
         active={activeBlock}
-        onOpen={openBlock}
-        onInsert={(index, outside) => openPicker(index - offset, outside)}
+        onOpen={(id) => {
+          openBlock(id);
+          if (sheet) onClose();
+        }}
+        {emptyGroups}
+        onInsert={(index, outside) => {
+          openPicker(index - offset, outside);
+          if (sheet) onClose();
+        }}
+        onInsertInto={(group) => {
+          openPickerInto(group);
+          if (sheet) onClose();
+        }}
         onMove={placeBlock}
-        tools={blockTools}
-        heading={false}
       />
     {/if}
   </div>
@@ -1468,10 +1515,8 @@
     {/snippet}
   </Header>
   <EditorLayout
-    wide={power}
     aside={sideOpen ? sidePanel : undefined}
     settings={power ? undefined : settingsPanel}
-    settingsHidden={focus.active}
   >
     <PrefillNotice from={data.page?._localePrefilledFrom} locale={data.currentLocale} />
     {#if isInRecovery}
@@ -1522,11 +1567,11 @@
           nestable={true}
           {canAcceptChild}
           indentNested={false}
-          listClass="relative grid gap-6"
+          listClass="relative grid grid-cols-1 gap-6"
           nestedGroups={blockGroupsEnabled}
           {isGroupNode}
           {groupOuterClass}
-          groupInnerClass="grid gap-6 border-l-2 border-muted-foreground/40 pl-4 empty:hidden"
+          groupInnerClass="grid grid-cols-1 gap-6 border-l-2 border-muted-foreground/40 pl-4 empty:hidden"
         >
           {#snippet children({
             node,
@@ -1541,11 +1586,13 @@
             {#if (item as any)?.kind === 'group'}
               <BlockGroupContainer
                 group={item as any}
-                dragAttributes={dragHandleAttributes}
+                dragAttributes={withoutTouch(dragHandleAttributes)}
+                touchHandle={dragHandleAttributes}
                 {isDragging}
                 childCount={blocks.filter((b: any) => b.group_id === item?.id).length}
                 onConfigChange={(patch) => handleGroupConfigChange(item?.id || '', patch)}
                 onRemove={() => handleRemoveGroup(item?.id || '')}
+                onAdd={() => openPickerInto(item?.id || '')}
               />
             {:else if item}
               {@render blockCard(item, dragHandleAttributes, isDragging)}
@@ -1606,7 +1653,7 @@
 
 <BlockPicker
   bind:open={pickerOpen}
-  blocks={availableBlocks}
+  blocks={pickerBlocks}
   where={pickerWhere}
   onPick={handleAddBlock}
 />
@@ -1626,6 +1673,6 @@
 <Sheet.Root bind:open={sideSheet}>
   <Sheet.Content side="left" showCloseButton={false} class="w-80 overflow-y-auto p-4">
     <Sheet.Title class="sr-only">{m.editor_side_panel()}</Sheet.Title>
-    {@render sideContent(() => (sideSheet = false))}
+    {@render sideContent(() => (sideSheet = false), true)}
   </Sheet.Content>
 </Sheet.Root>

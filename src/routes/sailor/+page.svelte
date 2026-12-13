@@ -27,6 +27,7 @@
   import type { AdminAlert } from 'sailorcms/core/admin/alerts';
   import type { DashboardData } from 'sailorcms/remote/dashboard.remote';
   import { m } from '$sailor/i18n';
+  import { headerMainDark } from 'sailorcms/components/sailor/header-buttons';
 
   let { data } = $props();
 
@@ -111,28 +112,36 @@
   <title>{m.dashboard_page_title()} - Sailor CMS</title>
 </svelte:head>
 
+<!-- Given to the header only with a site address, so its phone menu is never empty. An
+     icon like the header's other page buttons; the address shows on hover -->
+{#snippet siteLink()}
+  <HeaderActionButton
+    icon={ExternalLink}
+    href={dash.siteInfo.url}
+    title={m.dashboard_visit_site({ url: (dash.siteInfo.url ?? '').replace(/^https?:\/\//, '') })}
+  />
+{/snippet}
+
 <Page>
-  <Header title={greeting}>
+  <Header title={greeting} actions={dash.siteInfo.url ? siteLink : undefined}>
     {#snippet eyebrow()}
       <p class="text-muted-foreground text-hint first-letter:uppercase">
         {today}{#if dash.siteInfo.name}, {dash.siteInfo.name}{/if}
       </p>
     {/snippet}
-    {#snippet actions()}
-      {#if dash.siteInfo.url}
-        <!-- An icon like the header's other page buttons; the address shows on hover -->
-        <HeaderActionButton
-          icon={ExternalLink}
-          href={dash.siteInfo.url}
-          title={m.dashboard_visit_site({ url: dash.siteInfo.url.replace(/^https?:\/\//, '') })}
-        />
-      {/if}
+    {#snippet primary()}
       {#if dash.content.length || canViewFiles}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             {#snippet child({ props })}
-              <Button size="lg" class="px-4 font-semibold" {...props}>
-                <Plus />{m.header_add_button()}<ChevronDown class="size-3.5" />
+              <Button
+                size="lg"
+                class={['px-4 font-semibold max-sm:px-3', headerMainDark]}
+                {...props}
+              >
+                <Plus /><span class="max-sm:sr-only">{m.header_add_button()}</span><ChevronDown
+                  class="size-3.5"
+                />
               </Button>
             {/snippet}
           </DropdownMenu.Trigger>
@@ -155,7 +164,7 @@
     {/snippet}
   </Header>
 
-  <div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+  <div class="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="flex min-w-0 flex-col gap-8">
       <NeedsYou {needs} />
       <PickUp items={dash.myRecent} />

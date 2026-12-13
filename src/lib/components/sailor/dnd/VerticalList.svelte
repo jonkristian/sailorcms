@@ -1,6 +1,7 @@
 <script lang="ts">
   import DropMarker from './DropMarker.svelte';
   import { flip } from 'svelte/animate';
+  import { touchHandle } from './touch-drag';
 
   let {
     items,
@@ -57,10 +58,44 @@
     isDragging = false;
   }
 
-  function handleDragOver(event: DragEvent, index: number) {
+  /** What the drag handlers read of an event; touch drags pass their own. */
+  type DragLike = Pick<DragEvent, 'preventDefault' | 'currentTarget' | 'clientX' | 'clientY'> & {
+    stopPropagation?: () => void;
+    dataTransfer?: DataTransfer | null;
+  };
+
+  /** Dragging item `index` by touch drives the same handlers as a mouse. */
+  function touchFor(index: number) {
+    const fake = (target: Element | null, x: number, y: number): DragLike => ({
+      preventDefault() {},
+      currentTarget: target,
+      clientX: x,
+      clientY: y
+    });
+    return touchHandle({
+      start() {
+        draggedIndex = index;
+        isDragging = true;
+      },
+      over(el, x, y) {
+        const target = el?.closest<HTMLElement>('[data-drop-index]');
+        if (!target || !listEl?.contains(target)) return;
+        handleDragOver(fake(target, x, y), Number(target.dataset.dropIndex));
+      },
+      drop() {
+        if (dragOverIndex !== -1) handleDrop(fake(null, 0, 0), dragOverIndex);
+        handleDragEnd();
+      },
+      cancel: handleDragEnd
+    });
+  }
+
+  let listEl: HTMLElement | null = $state(null);
+
+  function handleDragOver(event: DragLike, index: number) {
     event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer!.dropEffect = 'move';
+    event.stopPropagation?.();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     if (draggedIndex === -1) return;
 
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -96,7 +131,7 @@
     return draggedIndex === index || targetIndex(index) === draggedIndex;
   }
 
-  function handleDrop(event: DragEvent, dropIndex: number) {
+  function handleDrop(event: DragLike, dropIndex: number) {
     event.preventDefault();
     if (draggedIndex === -1 || isNoop(dropIndex)) {
       dragOverIndex = -1;
@@ -113,13 +148,14 @@
   }
 </script>
 
-<div class={containerClass} role="list">
+<div class={containerClass} role="list" bind:this={listEl}>
   {#each items as item, index (item.id)}
     <div
       class="relative transition-opacity duration-200"
       class:opacity-40={draggedIndex === index}
       animate:flip={{ duration: 300 }}
       role="listitem"
+      data-drop-index={index}
     >
       <!-- The container's gap (`gap-2` by default) belongs to no item, so a
            drop aimed at the insertion line below — which is drawn in that gap —
@@ -159,7 +195,8 @@
           draggable: true,
           ondragstart: (e: DragEvent) => handleDragStart(e, index),
           ondragend: handleDragEnd,
-          style: 'cursor: grab;'
+          ...touchFor(index),
+          style: 'cursor: grab; touch-action: none;'
         },
         isDragging: draggedIndex === index
       })}

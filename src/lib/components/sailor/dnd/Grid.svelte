@@ -1,5 +1,6 @@
 <script lang="ts">
   import DropMarker from './DropMarker.svelte';
+  import { touchHandle } from './touch-drag';
   let {
     items,
     onItemsChange,
@@ -58,18 +59,50 @@
     target.style.opacity = '0.5';
   }
 
-  function handleDragEnd(event: DragEvent) {
+  function handleDragEnd(event?: DragEvent) {
     draggedIndex = -1;
     dragOverIndex = -1;
     isDragging = false;
 
-    const target = event.target as HTMLElement;
-    target.style.opacity = '';
+    const target = event?.target as HTMLElement | undefined;
+    if (target) target.style.opacity = '';
   }
 
-  function handleDragOver(event: DragEvent, index: number) {
+  /** What the drag handlers read of an event; touch drags pass their own. */
+  type DragLike = Pick<DragEvent, 'preventDefault' | 'currentTarget' | 'clientX'> & {
+    dataTransfer?: DataTransfer | null;
+  };
+
+  let gridEl: HTMLElement | null = $state(null);
+
+  /** Dragging item `index` by touch drives the same handlers as a mouse. */
+  function touchFor(index: number) {
+    return touchHandle({
+      start() {
+        draggedIndex = index;
+        isDragging = true;
+      },
+      over(el, x) {
+        const target = el?.closest<HTMLElement>('[data-drop-index]');
+        if (!target || !gridEl?.contains(target)) return;
+        handleDragOver(
+          { preventDefault() {}, currentTarget: target, clientX: x },
+          Number(target.dataset.dropIndex)
+        );
+      },
+      drop() {
+        if (dragOverIndex !== -1) {
+          handleDrop({ preventDefault() {}, currentTarget: null, clientX: 0 }, dragOverIndex);
+        }
+        handleDragEnd();
+      },
+      cancel: () => handleDragEnd()
+    });
+  }
+
+  function handleDragOver(event: DragLike, index: number) {
     event.preventDefault();
-    event.dataTransfer!.dropEffect = 'move';
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 
     if (draggedIndex !== -1 && draggedIndex !== index) {
       dragOverIndex = index;
@@ -92,7 +125,7 @@
     }
   }
 
-  function handleDrop(event: DragEvent, dropIndex: number) {
+  function handleDrop(event: DragLike, dropIndex: number) {
     event.preventDefault();
 
     if (draggedIndex === -1 || draggedIndex === dropIndex) {
@@ -160,6 +193,7 @@
   <!-- Grid container -->
   <div
     class="grid gap-2"
+    bind:this={gridEl}
     style="grid-template-columns: repeat(auto-fill, minmax(min(100%, {minItemWidth}), 1fr));"
   >
     {#each items as item, index (item.id)}
@@ -168,6 +202,7 @@
         class:opacity-40={draggedIndex === index}
         class:scale-95={draggedIndex !== -1 && index !== draggedIndex}
         animate:gridFlip={{ duration: 300 }}
+        data-drop-index={index}
       >
         <!-- The `gap-2` lanes between cards belong to no card, so a drag over
              one fires no `dragover` and a drop there is discarded. Claimed by
@@ -205,7 +240,8 @@
             draggable: 'true',
             ondragstart: (e: DragEvent) => handleDragStart(e, index),
             ondragend: handleDragEnd,
-            style: 'cursor: grab;'
+            ...touchFor(index),
+            style: 'cursor: grab; touch-action: none;'
           },
           isDragging: draggedIndex === index,
           showSelection,

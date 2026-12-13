@@ -1,6 +1,7 @@
 <script lang="ts">
   import NavItem from 'sailorcms/components/sailor/nav/NavItem.svelte';
   import NavGroup from 'sailorcms/components/sailor/nav/NavGroup.svelte';
+  import CountPill from 'sailorcms/components/sailor/CountPill.svelte';
   import type { Component } from 'svelte';
   import { page } from '$app/state';
   import Globe from '@lucide/svelte/icons/globe';
@@ -123,11 +124,15 @@
     get description() {
       return current?.description;
     },
-    nav
+    nav,
+    tabs
   });
+
+  // The open page's pill scrolls into view, so it shows even far along the row
+  const reveal = (el: HTMLElement) => el.scrollIntoView({ block: 'nearest', inline: 'center' });
 </script>
 
-{#snippet nav(onPick?: () => void)}
+{#snippet nav()}
   <nav class={['flex flex-col', power ? 'gap-4' : 'gap-6']} aria-label={m.settings_page_title()}>
     {#each groups as group (group.label)}
       <NavGroup title={group.label}>
@@ -139,10 +144,37 @@
             current={page.url.pathname === item.href}
             count={item.badge?.text}
             tone={item.badge?.alert ? 'alert' : 'muted'}
-            onclick={onPick}
           />
         {/each}
       </NavGroup>
+    {/each}
+  </nav>
+{/snippet}
+
+{#snippet tabs()}
+  <!-- Runs edge to edge of the page's padding, so pills scroll out under the edge -->
+  <nav
+    class="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6"
+    aria-label={m.settings_page_title()}
+  >
+    {#each groups.flatMap((group) => group.items) as item (item.href)}
+      {@const current = page.url.pathname === item.href}
+      <a
+        href={item.href}
+        aria-current={current ? 'page' : undefined}
+        class={[
+          'text-hint flex shrink-0 items-center gap-2 rounded-full px-3 py-1 font-semibold whitespace-nowrap',
+          current
+            ? 'bg-foreground text-background'
+            : 'bg-secondary text-muted-foreground hover:text-foreground'
+        ]}
+        {@attach current ? reveal : undefined}
+      >
+        {item.label}
+        {#if item.badge}
+          <CountPill count={item.badge.text} tone={item.badge.alert ? 'alert' : 'muted'} />
+        {/if}
+      </a>
     {/each}
   </nav>
 {/snippet}

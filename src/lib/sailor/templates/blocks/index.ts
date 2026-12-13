@@ -4,6 +4,7 @@ import { featuresBlock } from './features';
 import { galleryBlock } from './gallery';
 import { mediaTextBlock } from './mediaText';
 import { servicesBlock } from './services';
+import { latestPostsBlock } from './latestPosts';
 
 /**
  * Block Definitions
@@ -16,5 +17,6 @@ export const blockDefinitions = {
   gallery: galleryBlock,
   rich_text: richTextBlock,
   media_text: mediaTextBlock,
-  services: servicesBlock
+  services: servicesBlock,
+  latest_posts: latestPostsBlock
 };

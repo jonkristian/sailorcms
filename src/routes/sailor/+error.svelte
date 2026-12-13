@@ -14,7 +14,7 @@
   <title>{missing ? m.error_not_found_title() : m.error_failed_title()} - Sailor CMS</title>
 </svelte:head>
 
-<div class="container mx-auto flex flex-col px-6 py-12">
+<div class="container mx-auto flex flex-col px-4 py-12 sm:px-6">
   <EmptyState
     icon={CircleAlert}
     title={missing ? m.error_not_found_title() : m.error_failed_title()}

@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { Component, Snippet } from 'svelte';
-  import ArrowUp from '@lucide/svelte/icons/arrow-up';
-  import ArrowDown from '@lucide/svelte/icons/arrow-down';
   import Copy from '@lucide/svelte/icons/copy';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Group from '@lucide/svelte/icons/group';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { slide } from 'svelte/transition';
@@ -13,8 +12,10 @@
 
   /**
    * One stop on the page: the item's details or a block. Closed, it's a single row with
-   * its number, name and summary. Open, it shows its fields and quiet actions. Drag it
-   * by the header. `dense` is the power-editing look: tight rows and the block's icon.
+   * its number, name and summary. Open, it shows its fields. Its tools show on hover or
+   * focus. Drag it by the header. `dense` is the power-editing look: tight rows and the
+   * block's icon. A block with no fields isn't `foldable`: only the header row. On touch
+   * screens the number gives way to a grip (`touchHandle`), the only way to drag there.
    */
   let {
     id,
@@ -24,15 +25,14 @@
     icon,
     dense = false,
     open,
+    foldable = true,
     active = false,
     onToggle,
-    onMove,
-    canMoveUp = false,
-    canMoveDown = false,
     onDuplicate,
     onGroup,
     onRemove,
     dragAttributes = {},
+    touchHandle,
     isDragging = false,
     actions,
     children
@@ -47,22 +47,36 @@
     icon?: Component;
     dense?: boolean;
     open: boolean;
+    /** Has fields to open; when false the card is only its header row. */
+    foldable?: boolean;
     /** Ringed, e.g. the stop last picked on the page route. */
     active?: boolean;
     onToggle: () => void;
-    onMove?: (dir: 1 | -1) => void;
-    canMoveUp?: boolean;
-    canMoveDown?: boolean;
     onDuplicate?: () => void;
     onGroup?: () => void;
     onRemove?: () => void;
     dragAttributes?: Record<string, any>;
+    /** Pointer handlers for dragging by touch, spread on the grip. */
+    touchHandle?: Record<string, any>;
     isDragging?: boolean;
     /** More quiet actions in the header while open, after the block's tools. */
     actions?: Snippet;
     children?: Snippet;
   } = $props();
 </script>
+
+<!-- Where the number was, on touch screens: a grip to drag by -->
+{#snippet grip(width: string)}
+  {#if touchHandle}
+    <span
+      aria-hidden="true"
+      class="text-muted-foreground -my-2 hidden h-10 {width} shrink-0 touch-none items-center justify-center pointer-coarse:flex"
+      {...touchHandle}
+    >
+      <GripVertical class="size-4" />
+    </span>
+  {/if}
+{/snippet}
 
 <section
   {id}
@@ -85,13 +99,14 @@
         <span
           aria-hidden="true"
           class={[
-            'w-5 shrink-0 text-center text-xs font-bold',
+            'w-5 shrink-0 text-center text-xs font-bold pointer-coarse:hidden',
             open ? 'text-primary' : 'text-muted-foreground'
           ]}
         >
           {index}
         </span>
       {/if}
+      {@render grip('w-5')}
       {#if icon}
         {@const Icon = icon}
         <Icon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
@@ -100,53 +115,40 @@
       <span
         aria-hidden="true"
         class={[
-          'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold',
-          open ? 'bg-primary text-primary-foreground' : 'border-foreground border-2'
+          'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums pointer-coarse:hidden',
+          active ? 'border-primary text-primary' : 'border-muted-foreground/50 text-muted-foreground'
         ]}
       >
         {index}
       </span>
+      {@render grip('w-6')}
     {/if}
     <h2
       id="{id}-title"
       class={['whitespace-nowrap', dense ? 'text-sm font-semibold' : 'font-bold']}
     >
-      <button
-        type="button"
-        onclick={onToggle}
-        aria-expanded={open}
-        class="hover:text-primary text-left"
-      >
+      {#if foldable}
+        <button
+          type="button"
+          onclick={onToggle}
+          aria-expanded={open}
+          class="hover:text-primary text-left"
+        >
+          {title}
+        </button>
+      {:else}
         {title}
-      </button>
+      {/if}
     </h2>
-    {#if !open && summary}
+    {#if (!open || !foldable) && summary}
       <p class="text-muted-foreground text-hint min-w-0 truncate">{summary}</p>
     {/if}
     <div class="ml-auto flex shrink-0 items-center">
-      <!-- The block's tools; on a closed card they fade in on hover or focus (always
-           there on touch), so the list stays quiet -->
+      <!-- The block's tools fade in on hover or focus (always there on touch), so the
+           page stays quiet -->
       <span
-        class={[
-          'flex items-center',
-          !open &&
-            'opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100'
-        ]}
+        class="flex items-center opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100"
       >
-        {#if onMove}
-          <IconAction
-            icon={ArrowUp}
-            label={m.editor_block_move_up()}
-            onclick={() => onMove(-1)}
-            disabled={!canMoveUp}
-          />
-          <IconAction
-            icon={ArrowDown}
-            label={m.editor_block_move_down()}
-            onclick={() => onMove(1)}
-            disabled={!canMoveDown}
-          />
-        {/if}
         {#if onDuplicate}
           <IconAction icon={Copy} label={m.editor_block_duplicate()} onclick={onDuplicate} />
         {/if}
@@ -157,13 +159,15 @@
           <IconAction icon={Trash2} label={m.editor_block_remove()} onclick={onRemove} />
         {/if}
       </span>
-      {#if open}
+      {#if open && foldable}
         {@render actions?.()}
       {/if}
-      <FoldToggle {open} onclick={onToggle} name={title} />
+      {#if foldable}
+        <FoldToggle {open} onclick={onToggle} name={title} />
+      {/if}
     </div>
   </div>
-  {#if open}
+  {#if open && foldable}
     <div
       class={['flex flex-col', dense ? 'gap-3 pt-3 pb-1' : 'gap-4 pt-4 pb-1']}
       in:slide={{ duration: 300, easing: quintOut }}

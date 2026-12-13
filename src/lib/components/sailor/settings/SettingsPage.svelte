@@ -1,8 +1,5 @@
 <script lang="ts">
   import type { ComponentProps, Snippet } from 'svelte';
-  import Menu from '@lucide/svelte/icons/menu';
-  import * as Sheet from 'sailorcms/components/ui/sheet/index.js';
-  import { Button } from 'sailorcms/components/ui/button/index.js';
   import { m } from '$sailor/i18n';
   import Header from '../Header.svelte';
   import EditorLayout from '../editor/EditorLayout.svelte';
@@ -34,7 +31,6 @@
   } = $props();
 
   const shell = getSettingsShell();
-  let menuOpen = $state(false);
 </script>
 
 {#snippet infoLine()}
@@ -49,31 +45,15 @@
   contained={false}
   meta={info ? infoLine : undefined}
 >
-  {#snippet actions()}
-    {@render pageActions?.()}
-    <!-- Below xl the menu opens as a sheet, and closes on a pick -->
-    <Sheet.Root bind:open={menuOpen}>
-      <Sheet.Trigger>
-        {#snippet child({ props })}
-          <Button {...props} variant="outline" size="lg" class="xl:hidden">
-            <Menu />{m.settings_nav_open_menu()}
-          </Button>
-        {/snippet}
-      </Sheet.Trigger>
-      <Sheet.Content side="right" class="w-72 p-0">
-        <Sheet.Header class="border-b px-4 py-3">
-          <Sheet.Title>{m.settings_nav_open_menu()}</Sheet.Title>
-        </Sheet.Header>
-        <div class="overflow-y-auto p-3">{@render shell.nav(() => (menuOpen = false))}</div>
-      </Sheet.Content>
-    </Sheet.Root>
-  {/snippet}
+  {#snippet actions()}{@render pageActions?.()}{/snippet}
 </Header>
 
 {#snippet menu()}{@render shell.nav()}{/snippet}
 
 <EditorLayout fill aside={menu}>
-  <div class="flex flex-1 flex-col gap-6 md:flex-row xl:gap-8">
+  <!-- Below xl, where the menu column is hidden, the menu is a row of pills -->
+  <div class="xl:hidden">{@render shell.tabs()}</div>
+  <div class="flex flex-1 flex-col gap-6 lg:flex-row xl:gap-8">
     <div class="flex max-w-6xl min-w-0 flex-1 flex-col gap-8 pt-4 pb-12">{@render children()}</div>
     {#if side}
       <SidePanel>{@render side()}</SidePanel>

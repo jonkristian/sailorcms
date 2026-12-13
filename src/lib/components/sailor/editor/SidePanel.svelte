@@ -32,12 +32,12 @@
   role={label ? 'complementary' : undefined}
   aria-label={label}
   class={[
-    'bg-background border-t md:w-80 md:shrink-0 md:border-t-0 md:border-l',
+    'bg-background border-t lg:w-80 lg:shrink-0 lg:border-t-0 lg:border-l',
     hidden && 'hidden'
   ]}
 >
   <div
-    class="flex flex-col gap-6 p-4 md:sticky md:top-(--header-height) md:max-h-[calc(100svh-var(--header-height))] md:overflow-y-auto"
+    class="flex flex-col gap-6 py-4 lg:sticky lg:px-4 lg:top-(--header-height) lg:max-h-[calc(100svh-var(--header-height))] lg:overflow-y-auto"
   >
     {@render children()}
   </div>

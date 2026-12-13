@@ -16,6 +16,7 @@
   import type { Snippet } from 'svelte';
   import { m } from '$sailor/i18n';
   import DropMarker from '../dnd/DropMarker.svelte';
+  import { touchHandle } from '../dnd/touch-drag';
 
   interface Column {
     key: string;
@@ -216,20 +217,52 @@
     target.style.opacity = '0.5';
   }
 
-  function handleDragEnd(event: DragEvent) {
+  function handleDragEnd(event?: DragEvent) {
     draggedIndex = -1;
     dragOverIndex = -1;
     isDragging = false;
 
-    const target = event.target as HTMLElement;
-    target.style.opacity = '';
+    const target = event?.target as HTMLElement | undefined;
+    if (target) target.style.opacity = '';
   }
 
-  function handleDragOver(event: DragEvent, index: number) {
+  /** What the drag handlers read of an event; touch drags pass their own. */
+  type DragLike = Pick<DragEvent, 'preventDefault' | 'currentTarget' | 'clientY'> & {
+    dataTransfer?: DataTransfer | null;
+  };
+
+  let bodyEl: HTMLElement | null = $state(null);
+
+  /** Dragging row `index` by touch drives the same handlers as a mouse. */
+  function touchFor(index: number) {
+    return touchHandle({
+      start() {
+        draggedIndex = index;
+        isDragging = true;
+      },
+      over(el, _x, y) {
+        const target = el?.closest<HTMLElement>('[data-drop-index]');
+        if (!target || !bodyEl?.contains(target)) return;
+        handleDragOver(
+          { preventDefault() {}, currentTarget: target, clientY: y },
+          Number(target.dataset.dropIndex)
+        );
+      },
+      drop() {
+        if (dragOverIndex !== -1) {
+          handleDrop({ preventDefault() {}, currentTarget: null, clientY: 0 }, dragOverIndex);
+        }
+        handleDragEnd();
+      },
+      cancel: () => handleDragEnd()
+    });
+  }
+
+  function handleDragOver(event: DragLike, index: number) {
     if (!sortable) return;
 
     event.preventDefault();
-    event.dataTransfer!.dropEffect = 'move';
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 
     if (draggedIndex !== -1 && draggedIndex !== index) {
       dragOverIndex = index;
@@ -276,7 +309,7 @@
     }
   }
 
-  function handleDrop(event: DragEvent, dropIndex: number) {
+  function handleDrop(event: DragLike, dropIndex: number) {
     if (!sortable) return;
 
     event.preventDefault();
@@ -548,7 +581,7 @@
         {/if}
       </TableRow>
     </TableHeader>
-    <TableBody>
+    <TableBody bind:ref={bodyEl}>
       {#if hierarchicalItems.length > 0}
         {#each hierarchicalItems as hierarchicalItem, index (hierarchicalItem.item.id)}
           {@const item = hierarchicalItem.item}
@@ -559,6 +592,7 @@
               draggedIndex === index && 'opacity-50',
               onRowClick && 'cursor-pointer'
             ]}
+            data-drop-index={index}
             ondragover={(e) => sortable && handleDragOver(e, index)}
             ondragleave={(e) => sortable && handleDragLeave(e)}
             ondrop={(e) => sortable && handleDrop(e, index)}
@@ -607,7 +641,8 @@
                             draggable="true"
                             ondragstart={(e) => handleDragStart(e, index)}
                             ondragend={handleDragEnd}
-                            class="hover:bg-muted/50 cursor-grab rounded p-0.5 transition-colors hover:cursor-grabbing"
+                            {...touchFor(index)}
+                            class="hover:bg-muted/50 cursor-grab touch-none rounded p-0.5 transition-colors hover:cursor-grabbing pointer-coarse:-m-2 pointer-coarse:p-2.5"
                           >
                             <GripVertical class="text-muted-foreground h-3.5 w-3.5" />
                             <span class="sr-only">{m.table_drag_to_reorder()}</span>

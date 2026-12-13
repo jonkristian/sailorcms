@@ -39,8 +39,15 @@
     Code,
     Quote,
     Eye,
-    ImageIcon
+    ImageIcon,
+    Pilcrow,
+    Ellipsis,
+    ChevronDown,
+    Check
   } from '@lucide/svelte';
+  import type { Component } from 'svelte';
+  import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
+  import { Button } from 'sailorcms/components/ui/button/index.js';
   import { cn } from 'sailorcms/utils/shadcn.js';
   import { formatHTML, cleanFormattedHTML, tiptapJsonToHtml } from 'sailorcms/core/content/content';
   import FilePicker from 'sailorcms/components/sailor/files/file-picker.svelte';
@@ -422,13 +429,102 @@
     showLinkDialog = false;
   }
 
-  function setHeading(level: 1 | 2 | 3 | 4 | 5 | 6) {
-    editor?.chain().focus().toggleHeading({ level }).run();
-  }
-
   function setParagraph() {
     editor?.chain().focus().setParagraph().run();
   }
+
+  // Text style, lists and alignment are each one menu in the toolbar, its button showing
+  // what's chosen where the cursor is
+  type ToolOption = { label: string; icon: Component; active: boolean; run: () => void };
+
+  const headingIcons = [Heading1, Heading2, Heading3, Heading4, Heading5, Heading6];
+  const headingLabels = [
+    m.wysiwyg_tooltip_h1,
+    m.wysiwyg_tooltip_h2,
+    m.wysiwyg_tooltip_h3,
+    m.wysiwyg_tooltip_h4,
+    m.wysiwyg_tooltip_h5,
+    m.wysiwyg_tooltip_h6
+  ];
+  const textStyles = $derived<ToolOption[]>([
+    {
+      label: m.wysiwyg_paragraph(),
+      icon: Pilcrow,
+      active: !isActive('heading'),
+      run: setParagraph
+    },
+    ...([1, 2, 3, 4, 5, 6] as const)
+      .filter((level) => mode === 'full' || (level >= 2 && level <= 4))
+      .map((level) => ({
+        label: headingLabels[level - 1](),
+        icon: headingIcons[level - 1],
+        active: isActive('heading', { level }),
+        run: () => editor?.chain().focus().setHeading({ level }).run()
+      }))
+  ]);
+
+  // The rarer marks, each on or off; inline code only where the block marks are offered
+  const moreMarks = $derived<ToolOption[]>([
+    {
+      label: m.wysiwyg_tooltip_underline(),
+      icon: UnderlineIcon,
+      active: isActive('underline'),
+      run: toggleUnderline
+    },
+    {
+      label: m.wysiwyg_tooltip_strikethrough(),
+      icon: Strikethrough,
+      active: isActive('strike'),
+      run: toggleStrike
+    },
+    ...(mode !== 'minimal'
+      ? [
+          {
+            label: m.wysiwyg_tooltip_inline_code(),
+            icon: Code,
+            active: isActive('code'),
+            run: toggleCode
+          }
+        ]
+      : [])
+  ]);
+
+  // Picking the list you're in takes it away, as the buttons did
+  const lists = $derived<ToolOption[]>([
+    {
+      label: m.wysiwyg_tooltip_plain_list(),
+      icon: PlainListIcon,
+      active: activeAttributes('bulletList')?.plain === true,
+      run: togglePlainList
+    },
+    {
+      label: m.wysiwyg_tooltip_bullet_list(),
+      icon: List,
+      active: isActive('bulletList') && activeAttributes('bulletList')?.plain !== true,
+      run: toggleBulletList
+    },
+    {
+      label: m.wysiwyg_tooltip_numbered_list(),
+      icon: ListOrdered,
+      active: isActive('orderedList'),
+      run: toggleOrderedList
+    }
+  ]);
+
+  const alignments = $derived<ToolOption[]>(
+    (
+      [
+        ['left', AlignLeft, m.wysiwyg_tooltip_align_left],
+        ['center', AlignCenter, m.wysiwyg_tooltip_align_center],
+        ['right', AlignRight, m.wysiwyg_tooltip_align_right]
+      ] as const
+    ).map(([align, icon, label]) => ({
+      label: label(),
+      icon,
+      active: isActive({ textAlign: align }),
+      run: () => setTextAlign(align)
+    }))
+  );
 
   function toggleSourceView() {
     if (showSource) {
@@ -522,15 +618,65 @@
   }
 </script>
 
+<!-- A toolbar menu: its button shows the chosen option's icon (with `showChosen`), else
+     `fallback`. `marked` fills the button while an option is on (lists, more marks), not
+     for a default (paragraph, left) -->
+{#snippet toolMenu(
+  label: string,
+  options: ToolOption[],
+  fallback: Component,
+  marked: boolean,
+  showChosen = true
+)}
+  {@const chosen = options.find((option) => option.active)}
+  {@const Shown = (showChosen && chosen?.icon) || fallback}
+  <DropdownMenu.Root>
+    <DropdownMenu.Trigger>
+      {#snippet child({ props })}
+        <Button
+          {...props}
+          type="button"
+          variant="ghost"
+          size="sm"
+          class={cn('h-7 gap-0.5 px-1.5', marked && chosen && 'bg-accent')}
+          aria-label={label}
+          title={label}
+        >
+          <Shown class="h-3.5 w-3.5" />
+          <ChevronDown class="h-3 w-3 opacity-60" />
+        </Button>
+      {/snippet}
+    </DropdownMenu.Trigger>
+    <!-- Closing leaves the cursor in the text rather than on this button -->
+    <DropdownMenu.Content
+      align="start"
+      class="w-48"
+      onCloseAutoFocus={(e: Event) => e.preventDefault()}
+    >
+      {#each options as option (option.label)}
+        {@const Icon = option.icon}
+        <DropdownMenu.Item onSelect={option.run}>
+          <Icon class="h-3.5 w-3.5" />
+          <span class="flex-1">{option.label}</span>
+          {#if option.active}<Check class="h-3.5 w-3.5" />{/if}
+        </DropdownMenu.Item>
+      {/each}
+    </DropdownMenu.Content>
+  </DropdownMenu.Root>
+{/snippet}
+
 <Tooltip.Provider delayDuration={200}>
   <div class="flex flex-col gap-2">
     <!-- Unified editor container with border around both toolbar and content -->
     <div
       class="bg-input-bg border-input focus-within:border-ring focus-within:ring-ring/50 rounded-lg border transition-colors focus-within:ring-3"
     >
-      <!-- Static toolbar for basic formatting -->
-      <div class="border-input flex flex-wrap items-center justify-between gap-1 border-b p-2">
-        <div class="flex items-center gap-1">
+      <!-- Static toolbar for basic formatting: one row; where it doesn't fit, the formatting
+           buttons scroll sideways and the source toggle stays put at the end -->
+      <div class="border-input flex items-center gap-1 border-b p-2">
+        <div
+          class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0"
+        >
           <TooltipButton
             type="button"
             variant="ghost"
@@ -551,138 +697,13 @@
           >
             <Italic class="h-3.5 w-3.5" />
           </TooltipButton>
-          <TooltipButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            class={cn('h-7 w-7 p-0', isActive('underline') && 'bg-accent')}
-            onclick={toggleUnderline}
-            tooltip={m.wysiwyg_tooltip_underline()}
-          >
-            <UnderlineIcon class="h-3.5 w-3.5" />
-          </TooltipButton>
-          <TooltipButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            class={cn('h-7 w-7 p-0', isActive('strike') && 'bg-accent')}
-            onclick={toggleStrike}
-            tooltip={m.wysiwyg_tooltip_strikethrough()}
-          >
-            <Strikethrough class="h-3.5 w-3.5" />
-          </TooltipButton>
+          {@render toolMenu(m.wysiwyg_menu_more(), moreMarks, Ellipsis, true, false)}
 
           {#if mode !== 'minimal'}
             <Separator orientation="vertical" class="h-5" />
 
-            {#if mode === 'full'}
-              <TooltipButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                class={cn('h-7 w-7 p-0', isActive('heading', { level: 1 }) && 'bg-accent')}
-                onclick={() => setHeading(1)}
-                tooltip={m.wysiwyg_tooltip_h1()}
-              >
-                <Heading1 class="h-3.5 w-3.5" />
-              </TooltipButton>
-            {/if}
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn('h-7 w-7 p-0', isActive('heading', { level: 2 }) && 'bg-accent')}
-              onclick={() => setHeading(2)}
-              tooltip={m.wysiwyg_tooltip_h2()}
-            >
-              <Heading2 class="h-3.5 w-3.5" />
-            </TooltipButton>
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn('h-7 w-7 p-0', isActive('heading', { level: 3 }) && 'bg-accent')}
-              onclick={() => setHeading(3)}
-              tooltip={m.wysiwyg_tooltip_h3()}
-            >
-              <Heading3 class="h-3.5 w-3.5" />
-            </TooltipButton>
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn('h-7 w-7 p-0', isActive('heading', { level: 4 }) && 'bg-accent')}
-              onclick={() => setHeading(4)}
-              tooltip={m.wysiwyg_tooltip_h4()}
-            >
-              <Heading4 class="h-3.5 w-3.5" />
-            </TooltipButton>
-            {#if mode === 'full'}
-              <TooltipButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                class={cn('h-7 w-7 p-0', isActive('heading', { level: 5 }) && 'bg-accent')}
-                onclick={() => setHeading(5)}
-                tooltip={m.wysiwyg_tooltip_h5()}
-              >
-                <Heading5 class="h-3.5 w-3.5" />
-              </TooltipButton>
-              <TooltipButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                class={cn('h-7 w-7 p-0', isActive('heading', { level: 6 }) && 'bg-accent')}
-                onclick={() => setHeading(6)}
-                tooltip={m.wysiwyg_tooltip_h6()}
-              >
-                <Heading6 class="h-3.5 w-3.5" />
-              </TooltipButton>
-            {/if}
-
-            <Separator orientation="vertical" class="h-5" />
-
-            <!-- First of the list group: plain, then bulleted, then numbered,
-                 fewest markers to most. Clicking outside a list starts one,
-                 like its two siblings do. -->
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn(
-                'h-7 w-7 p-0',
-                activeAttributes('bulletList')?.plain === true && 'bg-accent'
-              )}
-              onclick={togglePlainList}
-              tooltip={m.wysiwyg_tooltip_plain_list()}
-            >
-              <PlainListIcon class="h-3.5 w-3.5" />
-            </TooltipButton>
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn(
-                'h-7 w-7 p-0',
-                isActive('bulletList') &&
-                  activeAttributes('bulletList')?.plain !== true &&
-                  'bg-accent'
-              )}
-              onclick={toggleBulletList}
-              tooltip={m.wysiwyg_tooltip_bullet_list()}
-            >
-              <List class="h-3.5 w-3.5" />
-            </TooltipButton>
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn('h-7 w-7 p-0', isActive('orderedList') && 'bg-accent')}
-              onclick={toggleOrderedList}
-              tooltip={m.wysiwyg_tooltip_numbered_list()}
-            >
-              <ListOrdered class="h-3.5 w-3.5" />
-            </TooltipButton>
+            {@render toolMenu(m.wysiwyg_menu_text(), textStyles, Pilcrow, false)}
+            {@render toolMenu(m.wysiwyg_menu_list(), lists, List, true)}
 
             <Separator orientation="vertical" class="h-5" />
 
@@ -697,18 +718,6 @@
               <Quote class="h-3.5 w-3.5" />
             </TooltipButton>
 
-            <Separator orientation="vertical" class="h-5" />
-
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn('h-7 w-7 p-0', isActive('code') && 'bg-accent')}
-              onclick={toggleCode}
-              tooltip={m.wysiwyg_tooltip_inline_code()}
-            >
-              <Code class="h-3.5 w-3.5" />
-            </TooltipButton>
           {/if}
 
           {#if mode === 'full'}
@@ -727,36 +736,7 @@
 
             <Separator orientation="vertical" class="h-5" />
 
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn('h-7 w-7 p-0', isActive({ textAlign: 'left' }) && 'bg-accent')}
-              onclick={() => setTextAlign('left')}
-              tooltip={m.wysiwyg_tooltip_align_left()}
-            >
-              <AlignLeft class="h-3.5 w-3.5" />
-            </TooltipButton>
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn('h-7 w-7 p-0', isActive({ textAlign: 'center' }) && 'bg-accent')}
-              onclick={() => setTextAlign('center')}
-              tooltip={m.wysiwyg_tooltip_align_center()}
-            >
-              <AlignCenter class="h-3.5 w-3.5" />
-            </TooltipButton>
-            <TooltipButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              class={cn('h-7 w-7 p-0', isActive({ textAlign: 'right' }) && 'bg-accent')}
-              onclick={() => setTextAlign('right')}
-              tooltip={m.wysiwyg_tooltip_align_right()}
-            >
-              <AlignRight class="h-3.5 w-3.5" />
-            </TooltipButton>
+            {@render toolMenu(m.wysiwyg_menu_align(), alignments, AlignLeft, false)}
           {/if}
 
           <Separator orientation="vertical" class="h-5" />
@@ -789,7 +769,7 @@
           type="button"
           variant="ghost"
           size="sm"
-          class={cn('h-7 w-7 p-0', showSource && 'bg-accent')}
+          class={cn('h-7 w-7 shrink-0 p-0', showSource && 'bg-accent')}
           onclick={toggleSourceView}
           tooltip={m.wysiwyg_tooltip_source_view()}
         >

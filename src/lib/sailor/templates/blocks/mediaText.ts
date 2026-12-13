@@ -15,7 +15,8 @@ export const mediaTextBlock = {
     },
     subtitle: {
       type: 'string',
-      label: 'Subtitle'
+      label: 'Subtitle',
+      description: 'Small line above the title'
     },
     content: {
       type: 'wysiwyg',
@@ -31,6 +32,7 @@ export const mediaTextBlock = {
     image_position: {
       type: 'select',
       label: 'Image Position',
+      description: 'Which side the image sits on wide screens',
       options: [
         { label: 'Left', value: 'left' },
         { label: 'Right', value: 'right' }

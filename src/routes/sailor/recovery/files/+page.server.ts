@@ -24,7 +24,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     const fileRows = await db
       .select({
         id: schema.files.id,
-        title: schema.files.name,
+        title: schema.files.title,
+        name: schema.files.name,
+        size: schema.files.size,
         deleted_at: schema.files.deleted_at,
         deleted_by: schema.files.deleted_by,
         deleted_by_name: schema.users.name,
@@ -43,7 +45,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     const files = await Promise.all(
       fileRows.map(async (f: (typeof fileRows)[number]) => ({
         id: f.id,
-        title: f.title,
+        // The purge dialog names files by `title`, so it falls back to the file name
+        title: f.title || f.name,
+        name: f.name,
+        size: f.size,
         deleted_at: f.deleted_at,
         deleted_by: f.deleted_by,
         deleted_by_name: f.deleted_by_name,

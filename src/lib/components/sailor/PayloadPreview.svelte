@@ -1,5 +1,6 @@
 <script lang="ts">
   import HeaderActionButton from './HeaderActionButton.svelte';
+  import { inHeaderMenu } from './header-buttons';
   import './PayloadPreview.css';
   import {
     Sheet,
@@ -178,8 +179,13 @@
     open = next;
     if (next) fetchPayload();
   }
+
+  const inMenu = inHeaderMenu();
 </script>
 
+<!-- Not in the header's phone menu: the menu unmounts when it closes, and the sheet with
+     it; a developer's view the phone can do without -->
+{#if !inMenu}
 <Sheet {open} onOpenChange={handleOpenChange}>
   <SheetTrigger>
     {#snippet child({ props })}
@@ -216,3 +222,4 @@
     </div>
   </SheetContent>
 </Sheet>
+{/if}

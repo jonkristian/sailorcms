@@ -10,7 +10,7 @@
     oninput,
     class: className = '',
     ...rest
-  }: Omit<HTMLInputAttributes, 'value' | 'class' | 'oninput'> & {
+  }: Omit<HTMLInputAttributes, 'value' | 'class' | 'oninput' | 'type' | 'files'> & {
     value?: string;
     /** Also the field's label. */
     placeholder: string;
@@ -21,5 +21,12 @@
 
 <InputGroup.Root class={className}>
   <InputGroup.Addon><Search /></InputGroup.Addon>
-  <InputGroup.Input type="search" bind:value {oninput} {placeholder} aria-label={placeholder} {...rest} />
+  <InputGroup.Input
+    type="search"
+    bind:value
+    {oninput}
+    {placeholder}
+    aria-label={placeholder}
+    {...rest}
+  />
 </InputGroup.Root>

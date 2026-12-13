@@ -270,7 +270,7 @@
       <MediaFilters counts={data.counts} tags={data.tags} filters={data.filters} />
     </aside>
 
-    <main class="flex min-w-0 flex-1 flex-col gap-4 px-6 pt-4 pb-8">
+    <main class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-8 sm:px-6">
       <BulkActionsBar
         selectedCount={selection.selectedCount}
         totalCount={selection.totalCount}
@@ -322,9 +322,10 @@
         {/snippet}
       </BulkActionsBar>
 
+      <!-- Not on touch screens (phones, tablets), where there's nothing to drag files from -->
       {#if !dense && data.counts.all > 0}
         <p
-          class="text-muted-foreground text-hint flex items-center justify-center gap-2 rounded-xl border-2 border-dashed py-3"
+          class="text-muted-foreground text-hint flex items-center justify-center gap-2 rounded-xl border-2 border-dashed py-3 pointer-coarse:hidden"
         >
           <UploadCloud class="size-4" />{m.media_drop_hint()}
         </p>

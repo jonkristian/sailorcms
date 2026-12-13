@@ -18,7 +18,7 @@
   pagination={data.pagination}
   titleColumnLabel={m.recovery_files_column_name()}
   labels={{ singular: m.common_file_singular(), plural: m.common_file_plural() }}
-  showPreview
+  files
   items={data.files}
   canRestore={data.permissions.restoreFiles}
   canPurge={data.permissions.purgeFiles}

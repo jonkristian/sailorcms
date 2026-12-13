@@ -141,30 +141,20 @@
 {#if mode === 'read'}
   <ReadField {field} {value} {fieldKey} variant={variant === 'sidebar' ? 'sidebar' : 'default'} />
 {:else}
+  <!-- Its own hint shows only while this field is in use (a nested field's doesn't) -->
   <div
-    class={['flex flex-col', variant === 'main' ? 'gap-3' : 'gap-2']}
+    class={['flex flex-col gap-2', !hintBelow && '[&:not(:focus-within)>[data-hint]]:hidden']}
     role={composite ? 'group' : undefined}
     aria-labelledby={composite ? labelId : undefined}
     aria-describedby={composite ? describedBy : undefined}
   >
-    {#if field.showLabel !== false || (description && !hintBelow)}
-      <div class="flex flex-col gap-1">
-        {#if field.showLabel !== false}
-          <Label
-            id={labelId}
-            for={composite || showingValue ? undefined : inputId}
-            class={variant === 'main' ? 'text-lg font-semibold' : ''}
-          >
-            {fieldLabel(fieldKey, field)}
-            {#if field.required}
-              <span class="text-primary" aria-hidden="true">*</span>
-            {/if}
-          </Label>
+    {#if field.showLabel !== false}
+      <Label id={labelId} for={composite || showingValue ? undefined : inputId}>
+        {fieldLabel(fieldKey, field)}
+        {#if field.required}
+          <span class="text-primary" aria-hidden="true">*</span>
         {/if}
-        {#if description && !hintBelow}
-          <p id={descriptionId} class="text-muted-foreground text-hint">{description}</p>
-        {/if}
-      </div>
+      </Label>
     {/if}
 
     {#if showingValue}
@@ -348,8 +338,8 @@
         onChange={updateValue}
       />
     {/if}
-    {#if description && hintBelow}
-      <p id={descriptionId} class="text-muted-foreground text-hint">{description}</p>
+    {#if description}
+      <p id={descriptionId} data-hint class="text-muted-foreground text-hint">{description}</p>
     {/if}
   </div>
 {/if}

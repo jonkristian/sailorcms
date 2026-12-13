@@ -31,7 +31,8 @@
    * One file, as a thumbnail that fills its parent: the parent sets the size
    * and shape. Images come through the transform endpoint by id, so edits and
    * the focal point apply; other files show their kind; a file that's gone
-   * shows as missing. Controls appear on hover, or always while selecting.
+   * shows as missing. Controls appear on hover, or always while selecting or on touch.
+   * With `onOpen` the tile itself is a button, e.g. to pick another file.
    */
   let {
     file,
@@ -47,6 +48,8 @@
     onReplace,
     onCopy,
     onRestore,
+    onOpen,
+    openLabel = '',
     dragHandleAttributes = {},
     class: className = '',
     children
@@ -69,6 +72,9 @@
     onReplace?: () => void;
     onCopy?: (name: string) => void;
     onRestore?: () => void;
+    /** Clicking the tile, under its controls. */
+    onOpen?: () => void;
+    openLabel?: string;
     dragHandleAttributes?: Record<string, unknown>;
     class?: string;
     /** Overlay, e.g. a badge; positioned by the caller. */
@@ -138,6 +144,16 @@
     )}
   {/if}
 
+  {#if onOpen}
+    <button
+      type="button"
+      class="focus-visible:ring-ring absolute inset-0 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+      aria-label={openLabel}
+      title={openLabel}
+      onclick={onOpen}
+    ></button>
+  {/if}
+
   {@render children?.()}
 
   {#if deleted}
@@ -170,7 +186,9 @@
     <label
       class={[
         'absolute top-2 left-2 flex cursor-pointer items-center rounded-md bg-black/70 p-2 transition-opacity',
-        showControls ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+        showControls
+          ? 'opacity-100'
+          : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'
       ]}
       onclick={(e) => {
         stop(e);
@@ -180,7 +198,7 @@
       <Checkbox
         checked={selected}
         aria-label={m.file_controls_select_image()}
-        class="data-checked:border-white data-checked:bg-white data-checked:text-black dark:data-checked:bg-white pointer-events-none size-4 border-white bg-transparent dark:bg-transparent"
+        class="pointer-events-none size-4 border-white bg-transparent data-checked:border-white data-checked:bg-white data-checked:text-black dark:bg-transparent dark:data-checked:bg-white"
       />
     </label>
   {/if}
@@ -189,12 +207,14 @@
     <div
       class={[
         'absolute top-2 right-2 flex items-center gap-1 rounded-md bg-black/70 p-1 transition-opacity',
-        showControls ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+        showControls
+          ? 'opacity-100'
+          : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'
       ]}
     >
       {#if controls.includes('drag') && file}
         <span
-          class="flex cursor-grab rounded p-1 text-white hover:bg-white/20"
+          class="flex cursor-grab rounded p-1 text-white hover:bg-white/20 pointer-coarse:p-2"
           role="button"
           tabindex="0"
           aria-label={m.file_controls_drag_handle()}

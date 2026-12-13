@@ -157,7 +157,7 @@
               <span class="text-muted-foreground truncate text-xs">{command.hint}</span>
             {/if}
             {#if command.keys}
-              <Command.Shortcut><Kbd keys={command.keys} /></Command.Shortcut>
+              <Command.Shortcut><Kbd keys={command.keys} class="max-sm:hidden" /></Command.Shortcut>
             {/if}
           </Command.Item>
         {/each}

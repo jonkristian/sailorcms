@@ -15,7 +15,8 @@ export const featuresBlock = {
     },
     subtitle: {
       type: 'string',
-      label: 'Section Subtitle'
+      label: 'Section Subtitle',
+      description: 'One sentence under the section title'
     },
     features: {
       type: 'array',

@@ -1,5 +1,6 @@
 <script lang="ts">
   import RoleBadge from 'sailorcms/components/sailor/RoleBadge.svelte';
+  import { headerMainDark } from 'sailorcms/components/sailor/header-buttons';
   import CopyValue from 'sailorcms/components/sailor/CopyValue.svelte';
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import { untrack } from 'svelte';
@@ -195,7 +196,7 @@
             type="submit"
             form="user-form"
             size="lg"
-            class="px-4 font-semibold"
+            class={['px-4 font-semibold', headerMainDark]}
             disabled={saving}
           >
             {#if saving}<WakeLoader label={m.common_creating()} />{:else}<UserPlus />{/if}

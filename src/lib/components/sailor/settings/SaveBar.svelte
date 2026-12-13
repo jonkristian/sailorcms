@@ -55,7 +55,7 @@
       {m.common_save()}
       <Kbd
         keys="Ctrl S"
-        class="bg-primary-foreground/15 border-primary-foreground/30 text-primary-foreground"
+        class="bg-primary-foreground/15 border-primary-foreground/30 text-primary-foreground max-sm:hidden"
       />
     </button>
   </FloatingBar>

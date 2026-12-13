@@ -7,7 +7,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { m } from '$sailor/i18n';
   import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
-  import FileTile from 'sailorcms/components/sailor/files/FileTile.svelte';
+  import FileNameCell from 'sailorcms/components/sailor/files/FileNameCell.svelte';
   import { formatRelativeTime } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { getFileTypeLabel } from 'sailorcms/core/ui/file-type-badge';
@@ -64,24 +64,7 @@
 >
   {#snippet cellRenderer(item: Row, column: { key: string })}
     {#if column.key === 'name'}
-      {@const image = item.mime_type?.startsWith('image/')}
-      <span class="flex min-w-0 items-center gap-3">
-        <span
-          class={[
-            'bg-muted flex shrink-0 items-center justify-center overflow-hidden rounded',
-            dense ? 'size-7' : 'size-10',
-            item.id === currentId && 'ring-primary ring-2'
-          ]}
-        >
-          <FileTile file={item} width={80} label={false} class="rounded-none" />
-        </span>
-        <span class="flex min-w-0 flex-col">
-          <span class="truncate font-medium" title={item.name}>{item.title || item.name}</span>
-          {#if image && !item.alt?.trim()}
-            <span class="text-warning text-xs font-semibold">{m.media_no_alt()}</span>
-          {/if}
-        </span>
-      </span>
+      <FileNameCell file={item} {dense} current={item.id === currentId} checkAlt />
     {:else if column.key === 'type'}
       <span class="text-muted-foreground text-hint">{getFileTypeLabel(item.mime_type)}</span>
     {:else if column.key === 'size'}

@@ -15,6 +15,7 @@
   import FloatingBar from './FloatingBar.svelte';
   import { barButton } from './floating-bar';
   import { confirm } from 'sailorcms/core/ui/confirm.svelte';
+  import { headerMainDark } from './header-buttons';
 
   /**
    * The save button for an editor, with Ctrl+S (Cmd+S): one split button. Without a
@@ -121,12 +122,12 @@
   {action.label}
 {/snippet}
 
-<!-- Filled like the header's other main buttons, the halves parted by a faint rule; the
-     border clip keeps the transparent borders from showing the page between them -->
+<!-- Filled like the header's other main buttons, one piece: each half lights on its own
+     hover. The border clip keeps the transparent borders from showing the page between them -->
 <ButtonGroup.Root>
   <Button
     size="lg"
-    class="bg-clip-border px-4 font-semibold"
+    class={['bg-clip-border px-4 font-semibold', headerMainDark]}
     disabled={submitting}
     aria-keyshortcuts={main === keep ? 'Control+S Meta+S' : undefined}
     title={main === keep ? `${main.label} (${keyLabel('Ctrl S')})` : undefined}
@@ -136,19 +137,18 @@
     {#if hints && main === keep}
       <Kbd
         keys="Ctrl S"
-        class="bg-primary-foreground/15 border-primary-foreground/30 text-primary-foreground"
+        class="bg-primary-foreground/15 border-primary-foreground/30 text-primary-foreground max-sm:hidden"
       />
     {/if}
   </Button>
   {#if saveAs.length || canDiscard}
-    <ButtonGroup.Separator class="bg-primary-foreground/25" />
     <DropdownMenu.Root>
       <DropdownMenu.Trigger disabled={submitting}>
         {#snippet child({ props })}
           <Button
             {...props}
             size="icon-lg"
-            class="bg-clip-border"
+            class={['bg-clip-border', headerMainDark]}
             aria-label={m.save_more()}
             title={m.save_more()}
           >
@@ -203,7 +203,7 @@
       {#if hints}
         <Kbd
           keys="Ctrl S"
-          class="bg-primary-foreground/15 border-primary-foreground/30 text-primary-foreground"
+          class="bg-primary-foreground/15 border-primary-foreground/30 text-primary-foreground max-sm:hidden"
         />
       {/if}
     </button>

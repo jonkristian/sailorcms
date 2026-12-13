@@ -60,9 +60,14 @@ export function getDisplayTitle(item: any, template: any): string {
   if (titleField && item[titleField]) {
     const value = item[titleField];
 
-    // For rich text fields, strip HTML and limit length
+    // Rich text reads as its first heading or paragraph, so a heading doesn't run into
+    // the text under it
     if (typeof value === 'string' && value.includes('<')) {
-      const stripped = stripHtml(value);
+      const stripped =
+        value
+          .split(/<\/(?:p|h[1-6]|li|blockquote|div|pre)>/i)
+          .map((part) => plainTitle(part))
+          .find(Boolean) ?? '';
       return stripped.length > 50 ? stripped.substring(0, 50) + '...' : stripped;
     }
 

@@ -9,7 +9,9 @@
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import Pagination from 'sailorcms/components/sailor/Pagination.svelte';
   import EditorEyebrow from 'sailorcms/components/sailor/editor/EditorEyebrow.svelte';
-  import FileTile from 'sailorcms/components/sailor/files/FileTile.svelte';
+  import FileNameCell from 'sailorcms/components/sailor/files/FileNameCell.svelte';
+  import { getFileTypeLabel } from 'sailorcms/core/ui/file-type-badge';
+  import { formatFileSize } from 'sailorcms/core/files/file';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -24,7 +26,10 @@
     title: string;
     deleted_at: any;
     deleted_by_name: string | null;
+    /** Files only: what the shared file cell and the type and size columns show. */
+    name?: string | null;
     mime_type?: string | null;
+    size?: number | null;
     url?: string;
   };
 
@@ -53,7 +58,7 @@
     items,
     canRestore,
     canPurge,
-    showPreview = false,
+    files = false,
     restore,
     purge
   }: {
@@ -65,7 +70,8 @@
     items: Item[];
     canRestore: boolean;
     canPurge: boolean;
-    showPreview?: boolean;
+    /** The items are files: shown as in the media library, with their type and size. */
+    files?: boolean;
     restore: (id: string) => Promise<Result>;
     purge: (id: string) => Promise<Result>;
   } = $props();
@@ -122,13 +128,17 @@
   // — opt into pathname-based selection reset so switching `[slug]` clears.
   const selection = useBulkSelection(() => items, { resetOnPathnameChange: true });
 
+  type Column = { key: string; label: string; width?: number };
   const columns = $derived(
-    [
-      showPreview ? { key: 'preview', label: '', width: 80 } : null,
-      { key: 'title', label: titleColumnLabel },
-      { key: 'deleted_at', label: m.recovery_col_deleted_at(), width: 192 },
-      { key: 'deleted_by_name', label: m.recovery_col_deleted_by(), width: 160 }
-    ].filter((c): c is { key: string; label: string; width?: number } => c !== null)
+    (
+      [
+        { key: 'title', label: titleColumnLabel },
+        files ? { key: 'type', label: m.media_col_type(), width: 110 } : null,
+        files ? { key: 'size', label: m.media_col_size(), width: 100 } : null,
+        { key: 'deleted_at', label: m.recovery_col_deleted_at(), width: 192 },
+        { key: 'deleted_by_name', label: m.recovery_col_deleted_by(), width: 160 }
+      ] as (Column | null)[]
+    ).filter((c): c is Column => c !== null)
   );
 
   async function handleBulkRestore() {
@@ -186,14 +196,19 @@
     onSelectAll={selection.handleSelectAll}
   >
     {#snippet cellRenderer(item: Item, column: { key: string })}
-      {#if column.key === 'preview'}
-        <div class="h-16 w-16 shrink-0 overflow-hidden">
-          <FileTile file={{ ...item, deleted_at: null }} width={128} label={false} />
-        </div>
+      {#if column.key === 'title' && files}
+        <!-- Shown as it was in the library, not as a deleted tile -->
+        <FileNameCell file={{ ...item, deleted_at: null }} />
       {:else if column.key === 'title'}
         <span class="font-medium">{plainTitle(item.title) || item.id}</span>
+      {:else if column.key === 'type'}
+        <span class="text-muted-foreground text-hint">{getFileTypeLabel(item.mime_type)}</span>
+      {:else if column.key === 'size'}
+        <span class="text-sm tabular-nums">{formatFileSize(item.size ?? 0)}</span>
       {:else if column.key === 'deleted_at'}
-        <span class="text-muted-foreground text-hint whitespace-nowrap">{formatTableDate(item.deleted_at, getUserLocale())}</span>
+        <span class="text-muted-foreground text-hint whitespace-nowrap">
+          {formatTableDate(item.deleted_at, getUserLocale())}
+        </span>
       {:else if column.key === 'deleted_by_name'}
         {item.deleted_by_name || '-'}
       {/if}

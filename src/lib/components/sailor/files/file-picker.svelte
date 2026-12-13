@@ -21,10 +21,12 @@
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { m } from '$sailor/i18n';
+  import { MediaQuery } from 'svelte/reactivity';
 
   /**
    * Picks files from the library in a bottom sheet: the picked ones on the left (drag to
-   * order them), the library in the middle, the one in focus previewed on the right.
+   * order them), the library in the middle, the one in focus previewed on the right. On
+   * phones it's the library alone, and picking the one file a field takes closes it.
    * Uploading here adds to the library, and picks the file when only one can be.
    */
   let {
@@ -44,6 +46,7 @@
   } = $props();
 
   let previewFile: FileType | null = $state(null);
+  const phone = new MediaQuery('max-width: 767px', false);
   const uploads = new UploadTracker();
   const picking = new FilePicking(() => ({ fileType, multiple, value }));
 
@@ -57,7 +60,9 @@
   );
 
   function handleSelect(id: string) {
-    onSelect?.(picking.toggle(id));
+    const next = picking.toggle(id);
+    onSelect?.(next);
+    if (phone.current && !multiple && next) onOpenChange(false);
   }
 
   function goTo(next: number) {
@@ -117,24 +122,34 @@
   <Sheet.Root {open} {onOpenChange}>
     <Sheet.Content
       side="bottom"
-      class="flex flex-col gap-0 p-0 data-[side=bottom]:h-[65vh] data-[side=bottom]:max-h-[65vh] data-[side=bottom]:min-h-[65vh]"
+      class="flex flex-col gap-0 p-0 data-[side=bottom]:h-[85dvh] data-[side=bottom]:max-h-[85dvh] data-[side=bottom]:min-h-[85dvh] md:data-[side=bottom]:h-[65vh] md:data-[side=bottom]:max-h-[65vh] md:data-[side=bottom]:min-h-[65vh]"
     >
-      <Sheet.Header class="flex-row flex-wrap items-center gap-3 border-b p-4">
+      <!-- Clear of the sheet's close button on the right -->
+      <Sheet.Header class="flex-row items-center gap-3 border-b p-4 pr-14">
         <SearchField
           bind:value={picking.search}
           oninput={() => picking.runSearch(picking.search)}
           placeholder={m.file_picker_search_placeholder()}
-          class="w-full sm:w-72"
+          class="min-w-0 flex-1 sm:w-72 sm:flex-none"
         />
-        <Button variant="outline" disabled={uploads.busy} onclick={pickToUpload}>
+        {@const uploadLabel = multiple ? m.file_picker_upload_many() : m.file_picker_upload_one()}
+        <Button
+          variant="outline"
+          disabled={uploads.busy}
+          onclick={pickToUpload}
+          title={uploadLabel}
+          class="max-sm:w-9 max-sm:px-0"
+        >
           {#if uploads.busy}<WakeLoader label={m.overlay_loading()} />{:else}<Upload />{/if}
-          {multiple ? m.file_picker_upload_many() : m.file_picker_upload_one()}
+          <span class="max-sm:sr-only">{uploadLabel}</span>
         </Button>
       </Sheet.Header>
 
       <div class="flex min-h-0 flex-1">
         <!-- What's picked, in order -->
-        <aside class="bg-muted/30 flex w-44 shrink-0 flex-col gap-3 overflow-auto border-r p-4">
+        <aside
+          class="bg-muted/30 hidden w-44 shrink-0 flex-col gap-3 overflow-auto border-r p-4 md:flex"
+        >
           <h4 class="text-sm font-semibold">{m.file_picker_selected_files()}</h4>
           {#if selectedFiles.length > 0}
             <VerticalList
@@ -182,13 +197,15 @@
               <Table.Root>
                 <Table.Header class="bg-background sticky top-0 z-10">
                   <Table.Row>
-                    <Table.Head class="w-10 px-4"
-                      ><span class="sr-only">{m.file_picker_select_file()}</span></Table.Head
-                    >
+                    <Table.Head class="w-10 px-4">
+                      <span class="sr-only">{m.file_picker_select_file()}</span>
+                    </Table.Head>
                     <Table.Head class="w-14"></Table.Head>
                     <Table.Head>{m.file_picker_filename()}</Table.Head>
-                    <Table.Head class="text-right">{m.file_picker_size()}</Table.Head>
-                    <Table.Head class="px-4 text-right">{m.file_picker_date()}</Table.Head>
+                    <Table.Head class="text-right max-sm:hidden">{m.file_picker_size()}</Table.Head>
+                    <Table.Head class="px-4 text-right max-sm:hidden">
+                      {m.file_picker_date()}
+                    </Table.Head>
                   </Table.Row>
                 </Table.Header>
                 <Table.Body>
@@ -229,13 +246,15 @@
                           <FileTile {file} width={80} label={false} class="rounded-none" />
                         </div>
                       </Table.Cell>
-                      <Table.Cell class="max-w-xs truncate font-medium" title={file.name}>
+                      <Table.Cell class="w-full max-w-0 truncate font-medium" title={file.name}>
                         {file.name}
                       </Table.Cell>
-                      <Table.Cell class="text-muted-foreground text-right tabular-nums">
+                      <Table.Cell
+                        class="text-muted-foreground text-right tabular-nums max-sm:hidden"
+                      >
                         {formatFileSize(file.size ?? 0)}
                       </Table.Cell>
-                      <Table.Cell class="text-muted-foreground px-4 text-right">
+                      <Table.Cell class="text-muted-foreground px-4 text-right max-sm:hidden">
                         {file.created_at ? formatDate(file.created_at, getUserLocale()) : '—'}
                       </Table.Cell>
                     </Table.Row>
@@ -262,7 +281,9 @@
 
         <!-- The file in focus -->
         {#if previewFile}
-          <aside class="bg-muted/30 flex w-72 shrink-0 flex-col gap-4 overflow-auto border-l p-4">
+          <aside
+            class="bg-muted/30 hidden w-72 shrink-0 flex-col gap-4 overflow-auto border-l p-4 md:flex"
+          >
             <div class="flex items-center justify-between">
               <h4 class="text-sm font-semibold">{m.file_picker_preview()}</h4>
               <IconAction icon={X} label={m.common_close()} onclick={() => (previewFile = null)} />

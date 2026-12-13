@@ -153,6 +153,8 @@
         height={480}
         controls={editable ? [...(onAdd ? (['replace'] as const) : []), 'copy', 'remove'] : []}
         onReplace={onAdd}
+        onOpen={onAdd}
+        openLabel={m.file_controls_replace()}
         onRemove={() => remove(picked[0].id)}
         onRestore={() => restore(picked[0].id)}
       />
@@ -160,24 +162,14 @@
   {:else}
     {#if bulk && selected.size > 0}
       <div class="flex items-center gap-2 text-sm">
-        <Button
-          type="button"
-          variant="destructive"
-          size="sm"
-          onclick={removeSelected}
-        >
+        <Button type="button" variant="destructive" size="sm" onclick={removeSelected}>
           <Trash2 />
           {m.file_field_delete_count({ count: selected.size })}
         </Button>
         <Button type="button" variant="outline" size="sm" onclick={selectAll}>
           {m.file_field_select_all()}
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onclick={() => selected.clear()}
-        >
+        <Button type="button" variant="ghost" size="sm" onclick={() => selected.clear()}>
           {m.file_field_cancel()}
         </Button>
       </div>
@@ -209,6 +201,8 @@
             onSelect={(on) => toggle(item.id, on)}
             onRemove={() => remove(item.id)}
             onRestore={() => restore(item.id)}
+            onOpen={onAdd}
+            openLabel={addLabel}
             {dragHandleAttributes}
           />
         </div>

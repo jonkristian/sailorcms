@@ -103,7 +103,7 @@
     >
       <Search class="size-4 shrink-0" />
       <span class="flex-1 truncate text-left">{m.omnibar_placeholder()}</span>
-      <Kbd keys="Ctrl K" />
+      <Kbd keys="Ctrl K" class="max-sm:hidden" />
     </button>
     <div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
       <NavList {nav} {alerts} />

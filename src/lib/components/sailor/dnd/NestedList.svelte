@@ -7,6 +7,7 @@
   import { toggleSelection } from 'sailorcms/composables/useBulkSelection.svelte';
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import { m } from '$sailor/i18n';
+  import { touchHandle } from './touch-drag';
 
   // Custom vertical-only animation
   function verticalFlip(node: Element, { from, to }: { from: DOMRect; to: DOMRect }, params = {}) {
@@ -390,9 +391,41 @@
     resetDragState();
   }
 
-  function handleDragOver(event: DragEvent, index: number) {
+  /** What the drag handlers read of an event; touch drags pass their own. */
+  type DragLike = Pick<DragEvent, 'preventDefault' | 'currentTarget' | 'clientY'> & {
+    dataTransfer?: DataTransfer | null;
+  };
+
+  /** Dragging row `index` by touch drives the same handlers as a mouse. */
+  function touchFor(index: number) {
+    return touchHandle({
+      start() {
+        draggedIndex = index;
+        draggedId = treeNodes[index]?.node?.id ?? null;
+        measureRowReach();
+        isDragging = true;
+      },
+      over(el, _x, y) {
+        const target = el?.closest<HTMLElement>('[data-drop-index]');
+        if (!target || !listEl?.contains(target)) return;
+        handleDragOver(
+          { preventDefault() {}, currentTarget: target, clientY: y },
+          Number(target.dataset.dropIndex)
+        );
+      },
+      drop() {
+        if (dragOverIndex !== -1) {
+          handleDrop({ preventDefault() {}, currentTarget: null, clientY: 0 }, dragOverIndex);
+        }
+        resetDragState();
+      },
+      cancel: resetDragState
+    });
+  }
+
+  function handleDragOver(event: DragLike, index: number) {
     event.preventDefault();
-    event.dataTransfer!.dropEffect = 'move';
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 
     if (draggedIndex !== -1 && draggedIndex !== index) {
       dragOverIndex = index;
@@ -612,7 +645,7 @@
     }
   }
 
-  function handleDrop(event: DragEvent, dropIndex: number) {
+  function handleDrop(event: DragLike, dropIndex: number) {
     event.preventDefault();
 
     if (draggedIndex === -1) {
@@ -853,6 +886,7 @@
     {#if isDragging}
       <div
         class="pointer-events-auto absolute -top-2.5 right-0 left-0 z-10 h-4"
+        data-drop-index="0"
         role="presentation"
         ondragover={(e) => handleDragOver(e, 0)}
         ondrop={(e) => handleDrop(e, 0)}
@@ -872,6 +906,7 @@
         class:opacity-40={draggedId === node.id}
         data-drag-item
         data-item-id={node.id}
+        data-drop-index={index}
         role="presentation"
         ondragover={(e) => handleDragOver(e, index)}
         ondragleave={handleDragLeave}
@@ -893,6 +928,7 @@
           <div
             class="absolute inset-x-0 z-20"
             style="top: -{reachTop}px; bottom: -{reachBottom}px;"
+            data-drop-index={index}
             role="presentation"
             ondragover={(e) => handleDragOver(e, index)}
             ondragleave={handleDragLeave}
@@ -942,7 +978,8 @@
             draggable: 'true',
             ondragstart: (e: DragEvent) => handleDragStart(e, index),
             ondragend: handleDragEnd,
-            style: 'cursor: grab;'
+            ...touchFor(index),
+            style: 'cursor: grab; touch-action: none;'
           },
           isDragging: draggedIndex === index,
           showSelection,

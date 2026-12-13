@@ -1,5 +1,6 @@
 <script lang="ts">
   import Card from 'sailorcms/components/sailor/Card.svelte';
+  import { headerMainDark } from 'sailorcms/components/sailor/header-buttons';
   import EditorLayout from 'sailorcms/components/sailor/editor/EditorLayout.svelte';
   import EmptyState from 'sailorcms/components/sailor/EmptyState.svelte';
   import { untrack } from 'svelte';
@@ -178,13 +179,17 @@
   {description}
   contained={false}
   {submitting}
-  eyebrow={values.status || (locale.localized && locale.availableLocales.length > 1)
+  eyebrow={values.status || (locale.localized && (locale.availableLocales?.length ?? 0) > 1)
     ? about
     : undefined}
 >
   {#snippet primary()}
     {#if readonly}{:else if !editing}
-      <Button size="lg" class="px-4 font-semibold" onclick={() => (mode = 'edit')}>
+      <Button
+        size="lg"
+        class={['px-4 font-semibold', headerMainDark]}
+        onclick={() => (mode = 'edit')}
+      >
         <Pencil />{m.global_edit_button({ label: global.name.singular })}
       </Button>
     {:else}
@@ -211,7 +216,7 @@
   <ItemHistory {item} />
 {/snippet}
 
-<EditorLayout wide={power} settings={!power && sidebarFields.length ? settingsPanel : undefined}>
+<EditorLayout settings={!power && sidebarFields.length ? settingsPanel : undefined}>
   <PrefillNotice from={item?._localePrefilledFrom} locale={locale.currentLocale ?? null} />
   {#if power}
     <Card element="section" class="flex flex-col gap-3 p-4">

@@ -14,6 +14,13 @@
   import HeaderActions from './HeaderActions.svelte';
   import Kbd from './Kbd.svelte';
   import { inDialog, isPower, isTyping } from './editor/editor-layout.svelte';
+  import { headerMainDark } from './header-buttons';
+  import HeaderMenuScope from './HeaderMenuScope.svelte';
+  import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { page } from '$app/state';
+  import { headerRevisions } from 'sailorcms/core/ui/header-revisions.svelte';
 
   /**
    * The page header for every admin screen: the way back, title, count and description,
@@ -56,7 +63,7 @@
     /** Whether everything is open now, so the button offers to close it. */
     expanded?: boolean;
     submitting?: boolean;
-    /** Match a page wrapped in `container mx-auto px-6`; false for full-width pages. */
+    /** Match a page wrapped in `container mx-auto px-4 sm:px-6`; false for full-width pages. */
     contained?: boolean;
     /**
      * One slim row: the title, then the eyebrow beside it. The way back is the sidebar's,
@@ -76,6 +83,15 @@
     primary?: Snippet;
   } = $props();
 
+  // Below md the icon actions fold into one menu
+  const phone = new MediaQuery('max-width: 767px', false);
+  // Only with something in it: the page's actions, fold, previews or history
+  const hasIconActions = $derived(
+    !!actions ||
+      showExpandCollapseButton ||
+      !!(page.data.headerActions as unknown[] | undefined)?.length ||
+      !!headerRevisions.openHandler
+  );
   const AddIcon = $derived(addIcon);
   const slim = $derived(compact ?? isPower());
 
@@ -123,8 +139,30 @@
   <a href={link.href} class="hover:text-foreground">{link.label}</a>
 {/snippet}
 
+<!-- The page's icon buttons: a row, or items in the phone menu (see HeaderActionButton) -->
+{#snippet iconActions()}
+  {@render actions?.()}
+  {#if showExpandCollapseButton}
+    <!-- The same icon as the editor's open or close all blocks -->
+    <HeaderActionButton
+      icon={expanded ? ChevronsDownUp : ChevronsUpDown}
+      title={expanded ? m.header_collapse_all_aria() : m.header_expand_all_aria()}
+      onclick={handleExpandCollapse}
+    />
+  {/if}
+  <HeaderActions />
+{/snippet}
+
 {#snippet content()}
-  <div class={['flex flex-wrap gap-x-6 gap-y-3', slim ? 'items-center' : 'items-end']}>
+  <!-- Standard: on small screens a grid, the actions right of the title and the description
+       full width below; from md the text column with the actions at its foot on the right -->
+  <div
+    class={[
+      slim
+        ? 'flex flex-wrap items-center gap-x-6 gap-y-3'
+        : 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 md:flex md:flex-wrap md:items-end md:gap-x-6 md:gap-y-3'
+    ]}
+  >
     {#if slim}
       <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
         <!-- The sidebar is the way back, so it only leads the title on small screens -->
@@ -135,8 +173,10 @@
         {:else if !eyebrow}
           <div class="md:hidden"><Breadcrumbs parentsOnly /></div>
         {/if}
-        <div class="flex items-center gap-3">
-          <h1 class="text-lg font-bold" title={description || undefined}>{title}</h1>
+        <div class="flex min-w-0 items-center gap-3">
+          <h1 class="truncate text-lg font-bold" title={description || title || undefined}>
+            {title}
+          </h1>
           {@render count()}
         </div>
         {#if eyebrow}
@@ -149,49 +189,86 @@
         {@render meta?.()}
       </div>
     {:else}
-      <div class="flex min-w-0 flex-1 flex-col gap-1">
+      <div class="contents md:flex md:min-w-0 md:flex-1 md:flex-col md:gap-1">
+        <!-- As in the slim row: the sidebar is the way back, so the parent link or
+             breadcrumb only leads the title on small screens, where it's tucked away -->
         {#if back || eyebrow}
-          <div class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-2 gap-y-1">
-            {#if back}{@render backLink(back)}{/if}
-            {#if back && eyebrow}<span aria-hidden="true">/</span>{/if}
+          <div
+            class={[
+              'text-muted-foreground text-hint col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1',
+              !eyebrow && 'md:hidden'
+            ]}
+          >
+            {#if back}
+              <span class="flex items-center gap-2 md:hidden">
+                {@render backLink(back)}
+                {#if eyebrow}<span aria-hidden="true">/</span>{/if}
+              </span>
+            {/if}
             {@render eyebrow?.()}
           </div>
         {:else}
-          <Breadcrumbs parentsOnly />
+          <div class="col-span-2 md:hidden"><Breadcrumbs parentsOnly /></div>
         {/if}
-        <div class="flex flex-wrap items-center gap-3">
-          <h1 class="text-[28px] leading-tight font-extrabold tracking-tight">{title}</h1>
-          {@render count()}
+        <!-- One line: a long title ends in an ellipsis (the whole of it is the tooltip),
+             the count stays in view after it -->
+        <div class="col-start-1 row-start-2 flex min-w-0 items-center gap-3 self-center md:self-auto">
+          <h1
+            class="truncate text-[22px] leading-tight font-extrabold tracking-tight sm:text-[28px]"
+            title={title || undefined}
+          >
+            {title}
+          </h1>
+          {#if showCountBadge}<span class="flex shrink-0">{@render count()}</span>{/if}
         </div>
-        {#if description}<p class="text-muted-foreground">{description}</p>{/if}
-        {@render meta?.()}
+        {#if description}<p class="text-muted-foreground col-span-2">{description}</p>{/if}
+        {#if meta}<div class="col-span-2">{@render meta()}</div>{/if}
       </div>
     {/if}
 
-    <div class="flex flex-wrap items-center gap-2">
-      {@render actions?.()}
-      {#if showExpandCollapseButton}
-        <!-- The same icon as the editor's open or close all blocks -->
-        <HeaderActionButton
-          icon={expanded ? ChevronsDownUp : ChevronsUpDown}
-          title={expanded ? m.header_collapse_all_aria() : m.header_expand_all_aria()}
-          onclick={handleExpandCollapse}
-        />
+    <div
+      class={[
+        'flex flex-wrap items-center gap-2',
+        !slim && 'col-start-2 row-start-2 justify-end self-center md:justify-start md:self-auto'
+      ]}
+    >
+      <!-- On phones the icon actions fold into one menu, beside the main buttons -->
+      {#if phone.current && hasIconActions}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                variant="ghost"
+                size="icon"
+                aria-label={m.header_more_actions()}
+                title={m.header_more_actions()}
+              >
+                <Ellipsis />
+              </Button>
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" class="w-60">
+            <HeaderMenuScope>{@render iconActions()}</HeaderMenuScope>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+      {:else}
+        {@render iconActions()}
       {/if}
-      <HeaderActions />
       {@render primary?.()}
       {#if showAddButton}
+        <!-- Just the + on phones, where the label and key would crowd the title -->
         <Button
           size="lg"
-          class="px-4 font-semibold"
+          class={['px-4 font-semibold max-sm:w-9 max-sm:px-0', headerMainDark]}
           onclick={addButtonAction}
           disabled={submitting}
           aria-keyshortcuts={addKey}
         >
-          <AddIcon />{addLabel ?? m.header_add_button()}
+          <AddIcon /><span class="max-sm:sr-only">{addLabel ?? m.header_add_button()}</span>
           <Kbd
             keys={addKey}
-            class="bg-primary-foreground/15 border-primary-foreground/30 text-primary-foreground"
+            class="bg-primary-foreground/15 border-primary-foreground/30 text-primary-foreground max-sm:hidden"
           />
         </Button>
       {/if}
@@ -206,7 +283,7 @@
   saveState={submitting ? 'saving' : 'idle'}
   compact={slim}
   class={slim ? 'mx-[calc(50%-50cqw)] mb-4' : 'mx-[calc(50%-50cqw)] mb-6'}
-  inner={contained ? 'container mx-auto px-6' : 'px-6'}
+  inner={contained ? 'container mx-auto px-4 sm:px-6' : 'px-4 sm:px-6'}
 >
   {@render content()}
 </WaveHeader>

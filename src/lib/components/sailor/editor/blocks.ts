@@ -9,7 +9,8 @@ export interface BlockOption {
   slug: string;
   name: string;
   description?: string | null;
-  icon?: string | null;
+  /** A Lucide name from the template, or a component for options the editor adds. */
+  icon?: string | Component | null;
   category?: string | null;
   options?: { titleField?: string };
   fields: Record<string, any>;
@@ -20,13 +21,17 @@ export interface RouteStop {
   id: string;
   name: string;
   summary: string;
+  /** The block type's icon. */
+  icon?: Component;
   /** The block group it sits in, if any. */
   group: string | null;
 }
 
 /** The template's icon, or a plain box when it doesn't declare one. */
 export function blockIcon(option: Pick<BlockOption, 'icon'> | undefined | null): Component {
-  return getLucideIcon(option?.icon) ?? (Box as unknown as Component);
+  const icon = option?.icon;
+  if (typeof icon === 'function') return icon;
+  return getLucideIcon(icon) ?? (Box as unknown as Component);
 }
 
 /** Labels of the fields an editor fills in, skipping hidden ones. */
