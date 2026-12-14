@@ -3,21 +3,13 @@
   Sailor's own stylesheet: it looks the way it does in the admin on any site,
   and neither the site's styles nor ours cross over.
 -->
-<script lang="ts" generics="P extends Record<string, unknown>">
-  import { mount, unmount, untrack, type Component } from 'svelte';
+<script lang="ts" module>
   import sailorCss from 'sailorcms/styles/sailor.css?inline';
-  import ShadowContent from './ShadowContent.svelte';
-
-  type Props = {
-    component: Component<P>;
-    props: P;
-  };
-
-  let { component, props }: Props = $props();
 
   // Variables the theme sets on the page root are set on the shadow root, and
   // fonts are declared on the page: a shadow root's `@font-face` rules load nothing
   const FONT_FACE = /@font-face\s*{[^}]*}/g;
+  const fontCss = (sailorCss.match(FONT_FACE) ?? []).join('\n');
 
   // A shadow root ignores `@property`, which Tailwind registers its own
   // variables with (`--tw-border-style: solid` and the like): without them
@@ -38,7 +30,7 @@
     if (document.getElementById('sailor-ui-fonts')) return;
     const style = document.createElement('style');
     style.id = 'sailor-ui-fonts';
-    style.textContent = (sailorCss.match(FONT_FACE) ?? []).join('\n');
+    style.textContent = fontCss;
     document.head.append(style);
   }
 
@@ -48,6 +40,18 @@
     if (chosen === 'dark' || chosen === 'light') return chosen === 'dark';
     return matchMedia('(prefers-color-scheme: dark)').matches;
   }
+</script>
+
+<script lang="ts" generics="P extends Record<string, unknown>">
+  import { mount, unmount, untrack, type Component } from 'svelte';
+  import ShadowContent from './ShadowContent.svelte';
+
+  type Props = {
+    component: Component<P>;
+    props: P;
+  };
+
+  let { component, props }: Props = $props();
 
   // Set up once: the component reads the props through getters, not the attachment
   const host = (element: HTMLElement) => untrack(() => attach(element));

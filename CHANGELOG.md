@@ -2,6 +2,38 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.6.0] - 14 December 2026
+
+### Upgrading
+
+- Run `npx sailor core:update` for the new and changed admin messages.
+
+### Added
+
+- Touch dragging for every sortable list (blocks, page route, arrays, repeatables, relations, images, sortable tables), with scrolling at the edges.
+- Grips in place of block numbers on touch screens.
+- Clicking an image in a field opens the file picker.
+- Add a block straight into an empty group; Group is offered in the block picker.
+
+### Changed
+
+- The page route is an outline: an insert line with + follows the pointer, rows drag to reorder, focus dims the other rows.
+- Block cards are leaner: tools fade in on hover, blocks without fields don't fold.
+- Phones: the editor opens folded, header icon actions move into a ⋯ menu, tighter padding, titles truncate.
+- Settings navigation is a scrollable row of tabs below the header on smaller screens.
+- The file picker fits phones: the library alone, a taller sheet, and picking a single file closes it.
+- The rich text toolbar fits on one row, with menus for text style, lists, alignment and more formatting.
+- Field hints sit below the field and show while it's focused.
+- The settings panel sits beside the content from 1024px, below it on smaller screens.
+- The recovery files table shows name, type and size like the media library.
+- The drag lists' `dragHandleAttributes` now carry touch dragging (`touch-action: none`); spread them on a grip, not a whole row.
+
+### Fixed
+
+- On-page editing broke sites built with Vite 8.4's minifier (rolldown 1.4).
+- Horizontal overflow on phones on the dashboard and in the editor.
+- The floating save bar spans the width on phones.
+
 ## [2.5.0] - 12 December 2026
 
 ### Upgrading
