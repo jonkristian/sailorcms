@@ -6,14 +6,12 @@
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
-  import {
-    Maximize2,
-    GripVertical,
-    X,
-    ChevronLeft,
-    ChevronRight,
-    ExternalLink
-  } from '@lucide/svelte';
+  import Maximize2 from '@lucide/svelte/icons/maximize-2';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
+  import X from '@lucide/svelte/icons/x';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
   import {
     searchRelationOptions,
     resolveRelationTitles

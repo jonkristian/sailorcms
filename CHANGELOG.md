@@ -2,6 +2,20 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.6.2] - 14 December 2026
+
+### Upgrading
+
+- Run `npx sailor db:update` so the generated template icons use single-file imports.
+
+### Fixed
+
+- Opening admin screens in dev no longer re-bundles and reloads the page: `sailor()` tells Vite what the admin imports, so it is bundled at startup.
+
+### Changed
+
+- Admin icons are imported one file each, including the generated template icons, so dev no longer bundles all of Lucide.
+
 ## [2.6.1] - 14 December 2026
 
 ### Upgrading

@@ -2,7 +2,7 @@
   import ClearButton from 'sailorcms/components/sailor/ClearButton.svelte';
   import { Calendar } from 'sailorcms/components/ui/calendar/index.js';
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
-  import { Calendar as CalendarIcon } from '@lucide/svelte';
+  import CalendarIcon from '@lucide/svelte/icons/calendar';
   import {
     CalendarDate,
     type DateValue,
@@ -75,9 +75,7 @@
     <Popover.Trigger
       {id}
       aria-describedby={describedBy}
-      class="{selectTrigger} w-full text-left {calendarValue
-        ? 'pr-9'
-        : ''}"
+      class="{selectTrigger} w-full text-left {calendarValue ? 'pr-9' : ''}"
       aria-required={required}
     >
       <CalendarIcon class="text-muted-foreground size-4 shrink-0" />

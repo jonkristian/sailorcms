@@ -4,7 +4,10 @@
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
-  import { Save, Copy, ExternalLink, CopyPlus } from '@lucide/svelte';
+  import Save from '@lucide/svelte/icons/save';
+  import Copy from '@lucide/svelte/icons/copy';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import CopyPlus from '@lucide/svelte/icons/copy-plus';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { getFileTypeLabel } from 'sailorcms/core/ui/file-type-badge';
   import ImageEditor from 'sailorcms/components/sailor/files/ImageEditor.svelte';
@@ -165,7 +168,9 @@
         <div class="text-muted-foreground flex items-center gap-1 text-xs">
           <span>{getFileTypeLabel(file.mime_type)}, {formatFileSize(file.size)}</span>
           {#if file.edits}
-            <span class="bg-muted rounded px-2 py-0.5 text-xs font-medium">{m.image_editor_edited()}</span>
+            <span class="bg-muted rounded px-2 py-0.5 text-xs font-medium">
+              {m.image_editor_edited()}
+            </span>
           {/if}
           <IconAction icon={Copy} label={m.media_edit_copy_filename_title()} onclick={copyName} />
           <IconAction

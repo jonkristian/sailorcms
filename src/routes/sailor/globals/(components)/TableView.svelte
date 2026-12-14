@@ -3,7 +3,8 @@
   import { deleteItems } from './delete-items';
   import type { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import { Badge } from 'sailorcms/components/ui/badge/index.js';
-  import { Pencil, Trash2 } from '@lucide/svelte';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import { goto } from '$app/navigation';
   import DataTable from 'sailorcms/components/sailor/table/DataTable.svelte';
@@ -219,7 +220,9 @@
             {item[column.key] || '-'}
           {/if}
         {:else if column.key === 'updated_at' || column.key === 'created_at'}
-          <span class="text-muted-foreground text-hint whitespace-nowrap">{formatTableDate(item[column.key], getUserLocale())}</span>
+          <span class="text-muted-foreground text-hint whitespace-nowrap">
+            {formatTableDate(item[column.key], getUserLocale())}
+          </span>
         {:else}
           {item[column.key] || '-'}
         {/if}

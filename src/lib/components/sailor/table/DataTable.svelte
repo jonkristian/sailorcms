@@ -4,7 +4,10 @@
   import Card from '../Card.svelte';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import { FoldState, parentIds } from '../fold-state.svelte';
-  import { GripVertical, ChevronUp, ChevronDown, ChevronRight } from '@lucide/svelte';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
+  import ChevronUp from '@lucide/svelte/icons/chevron-up';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import {
     Table,
     TableBody,

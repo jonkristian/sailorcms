@@ -2,7 +2,11 @@
   import AddTile from '../AddTile.svelte';
   import FileTile, { type TileFile } from 'sailorcms/components/sailor/files/FileTile.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Trash2, X, Plus, ImagePlus, FilePlus } from '@lucide/svelte';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import X from '@lucide/svelte/icons/x';
+  import Plus from '@lucide/svelte/icons/plus';
+  import ImagePlus from '@lucide/svelte/icons/image-plus';
+  import FilePlus from '@lucide/svelte/icons/file-plus';
   import Grid from 'sailorcms/components/sailor/dnd/Grid.svelte';
   import { getFiles, restoreFile } from 'sailorcms/remote/files.remote.js';
   import { toast, toastResult } from 'sailorcms/core/ui/toast';

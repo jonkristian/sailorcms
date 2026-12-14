@@ -1,7 +1,7 @@
 <script lang="ts">
   import { plainTitle } from 'sailorcms/core/content/display';
   import StatusDot from 'sailorcms/components/sailor/StatusDot.svelte';
-  import { Inbox } from '@lucide/svelte';
+  import Inbox from '@lucide/svelte/icons/inbox';
   import { m } from '$sailor/i18n';
 
   interface Props {
@@ -34,7 +34,9 @@
 
 <div class="border-input bg-input-bg overflow-hidden rounded-lg border">
   {#if items.length === 0}
-    <div class="text-muted-foreground text-hint flex flex-col items-center justify-center gap-2 p-6">
+    <div
+      class="text-muted-foreground text-hint flex flex-col items-center justify-center gap-2 p-6"
+    >
       <Inbox class="size-5" aria-hidden="true" />
       <span>{m.relation_browser_empty()}</span>
     </div>
@@ -54,7 +56,9 @@
             <span class="min-w-0 flex-1 truncate">{plainTitle(item.title) || item.id}</span>
           {/if}
           {#if item.status && item.status !== 'published'}
-            <span class="text-muted-foreground text-hint shrink-0"><StatusDot status={item.status} /></span>
+            <span class="text-muted-foreground text-hint shrink-0">
+              <StatusDot status={item.status} />
+            </span>
           {/if}
         </div>
       {/each}

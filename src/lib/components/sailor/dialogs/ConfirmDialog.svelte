@@ -2,7 +2,7 @@
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
-  import { TriangleAlert } from '@lucide/svelte';
+  import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import { m } from '$sailor/i18n';
   import type { Snippet } from 'svelte';
 

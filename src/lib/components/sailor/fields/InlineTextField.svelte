@@ -6,7 +6,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Editor } from '@tiptap/core';
-  import { Bold, Italic, Underline } from '@lucide/svelte';
+  import Bold from '@lucide/svelte/icons/bold';
+  import Italic from '@lucide/svelte/icons/italic';
+  import Underline from '@lucide/svelte/icons/underline';
   import { buttonVariants } from 'sailorcms/components/ui/button/index.js';
   import {
     inlineExtensions,

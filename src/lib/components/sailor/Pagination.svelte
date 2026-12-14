@@ -4,7 +4,10 @@
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Label } from 'sailorcms/components/ui/label/index.js';
   import * as Select from 'sailorcms/components/ui/select/index.js';
-  import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from '@lucide/svelte';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ChevronsLeft from '@lucide/svelte/icons/chevrons-left';
+  import ChevronsRight from '@lucide/svelte/icons/chevrons-right';
   import { m } from '$sailor/i18n';
 
   const {
@@ -95,9 +98,9 @@
   {/if}
   <div class="ml-auto flex items-center gap-2">
     {#if showPageSizeSelector}
-      <Label for="rows-per-page" class="text-muted-foreground text-hint font-normal"
-        >{m.pagination_rows_per_page()}</Label
-      >
+      <Label for="rows-per-page" class="text-muted-foreground text-hint font-normal">
+        {m.pagination_rows_per_page()}
+      </Label>
       <Select.Root
         type="single"
         value={pageSize.toString()}

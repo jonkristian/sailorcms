@@ -9,7 +9,11 @@
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import { Separator } from 'sailorcms/components/ui/separator/index.js';
   import { Switch } from 'sailorcms/components/ui/switch/index.js';
-  import { LayoutDashboard, LogOut, PencilLine, UserRound, X } from '@lucide/svelte';
+  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
+  import LogOut from '@lucide/svelte/icons/log-out';
+  import PencilLine from '@lucide/svelte/icons/pencil-line';
+  import UserRound from '@lucide/svelte/icons/user-round';
+  import X from '@lucide/svelte/icons/x';
   import { m } from '$sailor/i18n';
 
   type Props = {

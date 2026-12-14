@@ -45,6 +45,77 @@ function twAnimateAlias(dirs) {
   return [];
 }
 
+/** Imports Vite's own handling covers, or that never reach the browser. */
+const NOT_PREBUNDLED = /^(?:sailorcms|svelte|@sveltejs\/kit|\$|node:|#)/;
+
+/** Plain modules under src/lib that run in the browser, besides components/. */
+const CLIENT_MODULES = [
+  path.join('sailor', 'core', 'editor') + path.sep,
+  path.join('sailor', 'core', 'ui') + path.sep,
+  path.join('sailor', 'core', 'auth.ts'),
+  path.join('sailor', 'utils', 'shadcn.ts')
+];
+
+/**
+ * Whether a file under src/lib runs in the browser: components and rune
+ * modules, everything under components/, and CLIENT_MODULES. Other plain
+ * modules also import server-only packages, which can't be bundled for it.
+ * @param {string} file
+ */
+const clientSide = (file) =>
+  file.endsWith('.svelte') ||
+  file.endsWith('.svelte.ts') ||
+  (/\.[jt]s$/.test(file) &&
+    [`components${path.sep}`, ...CLIENT_MODULES].some((prefix) => file.startsWith(prefix)));
+
+/**
+ * What the admin's browser code imports from other packages, as
+ * `sailorcms > <id>` for `optimizeDeps.include`. Sailor itself is excluded
+ * from prebundling, so Vite's startup scan never sees these; left to be found
+ * as screens are opened, each one re-bundles and reloads the page. Also reads
+ * the project's generated icons, which sailor's code reaches through `$sailor`.
+ * What the project's own copy of the admin routes imports is left out: Vite's
+ * scan finds that under its plain name, and listing it again bundles it twice.
+ * @param {string} pkg
+ * @param {string} root
+ */
+function adminClientDeps(pkg, root) {
+  const ids = new Set();
+  const own = new Set();
+  const imports = /^\s*import\s+(?!type\s)(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
+  /** @param {string} file @param {Set<string>} [into] */
+  const read = (file, into = ids) => {
+    try {
+      for (const [, id] of fs.readFileSync(file, 'utf8').matchAll(imports)) {
+        if (!id.startsWith('.') && !NOT_PREBUNDLED.test(id)) into.add(id);
+      }
+    } catch {
+      // Not there (yet): nothing to add
+    }
+  };
+  const src = path.join(pkg, 'src', 'lib');
+  let files = [];
+  try {
+    files = fs.readdirSync(src, { recursive: true, encoding: 'utf8' });
+  } catch {
+    return [];
+  }
+  for (const file of files) if (clientSide(file)) read(path.join(src, file));
+  read(path.join(root, 'src', 'lib', 'sailor', 'generated', 'icons.ts'));
+  const routes = path.join(root, 'src', 'routes', 'sailor');
+  try {
+    for (const file of fs.readdirSync(routes, { recursive: true, encoding: 'utf8' })) {
+      if (/\.(svelte|[jt]s)$/.test(file)) read(path.join(routes, file), own);
+    }
+  } catch {
+    // No admin routes in the project (yet)
+  }
+  return [...ids]
+    .filter((id) => !own.has(id))
+    .sort()
+    .map((id) => `sailorcms > ${id}`);
+}
+
 /**
  * @returns {import('vite').PluginOption[]}
  */
@@ -104,9 +175,9 @@ export function sailor() {
           optimizeDeps: {
             // esbuild prebundling knows neither the aliases nor rune files.
             exclude: ['sailorcms'],
-            // ESM entry points and CJS-only transitives that excluding
-            // sailorcms would otherwise leave unbundled.
-            include: ['highlight.js/lib/core', 'highlight.js/lib/languages/json', 'style-to-object']
+            // What the admin imports, so opening a screen doesn't re-bundle
+            // and reload, and a CJS-only transitive the scan can't see
+            include: ['style-to-object', ...adminClientDeps(pkg, root)]
           }
         };
       },

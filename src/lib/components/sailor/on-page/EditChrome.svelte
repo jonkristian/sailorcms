@@ -37,21 +37,19 @@
   import { Calendar } from 'sailorcms/components/ui/calendar/index.js';
   import { parseDate, type DateValue } from '@internationalized/date';
   import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
-  import {
-    Bold,
-    Check,
-    ChevronDown,
-    ExternalLink,
-    GripVertical,
-    Heading2,
-    Heading3,
-    Italic,
-    Link,
-    List,
-    PencilLine,
-    Plus,
-    Underline
-  } from '@lucide/svelte';
+  import Bold from '@lucide/svelte/icons/bold';
+  import Check from '@lucide/svelte/icons/check';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
+  import Heading2 from '@lucide/svelte/icons/heading-2';
+  import Heading3 from '@lucide/svelte/icons/heading-3';
+  import Italic from '@lucide/svelte/icons/italic';
+  import Link from '@lucide/svelte/icons/link';
+  import List from '@lucide/svelte/icons/list';
+  import PencilLine from '@lucide/svelte/icons/pencil-line';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Underline from '@lucide/svelte/icons/underline';
   import { m } from '$sailor/i18n';
 
   type Props = {

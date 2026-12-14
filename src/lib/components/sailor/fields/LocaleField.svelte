@@ -3,7 +3,8 @@
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { ChevronDown, Check } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Check from '@lucide/svelte/icons/check';
   import { selectButton } from 'sailorcms/core/ui/control-styles';
   import { m } from '$sailor/i18n';
 
@@ -143,9 +144,7 @@
           <Command.Group>
             {#each matches as code (code)}
               <Command.Item value={code} onSelect={() => choose(code)}>
-                <Check
-                  class="size-4 shrink-0 {value === code ? 'opacity-100' : 'opacity-0'}"
-                />
+                <Check class="size-4 shrink-0 {value === code ? 'opacity-100' : 'opacity-0'}" />
                 <!-- Each row is its own flex box, so `ml-auto` cannot line the
                      codes up with each other — only within one row. A fixed
                      column does. `min-w-0` lets the name truncate instead of

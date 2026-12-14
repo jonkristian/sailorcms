@@ -9,7 +9,9 @@
   import SaveActions from 'sailorcms/components/sailor/SaveActions.svelte';
   import EditorEyebrow from 'sailorcms/components/sailor/editor/EditorEyebrow.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { ChevronRight, Plus, Puzzle } from '@lucide/svelte';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Plus from '@lucide/svelte/icons/plus';
+  import Puzzle from '@lucide/svelte/icons/puzzle';
   import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -76,7 +78,8 @@
   import { revisionsKeep } from 'sailorcms/core/content/revision-policy';
   import { restoreCollectionItem } from '../../data.remote.js';
   import { goto, refreshAll } from '$app/navigation';
-  import { AlertTriangle, RotateCcw } from '@lucide/svelte';
+  import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { getDisplayTitle, fieldLabel, plainTitle } from 'sailorcms/core/content/display';
   import { MediaQuery, SvelteMap } from 'svelte/reactivity';

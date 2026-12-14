@@ -31,7 +31,7 @@
   import { Input } from 'sailorcms/components/ui/input/index.js';
   import * as InputGroup from 'sailorcms/components/ui/input-group/index.js';
   import { Label } from 'sailorcms/components/ui/label/index.js';
-  import { RefreshCw } from '@lucide/svelte';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { slugify } from 'sailorcms/core/utils/common';
   import { toast } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';

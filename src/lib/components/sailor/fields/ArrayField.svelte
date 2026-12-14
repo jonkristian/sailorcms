@@ -4,7 +4,7 @@
   import type { FlatItem, RowMoves } from 'sailorcms/components/sailor/dnd/types.ts';
   import ArrayFieldModal from './ArrayFieldModal.svelte';
   import DraggableCard from 'sailorcms/components/sailor/DraggableCard.svelte';
-  import { Plus } from '@lucide/svelte';
+  import Plus from '@lucide/svelte/icons/plus';
   import { m } from '$sailor/i18n';
 
   const {

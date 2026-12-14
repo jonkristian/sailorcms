@@ -6,7 +6,8 @@
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { ChevronDown, Check } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Check from '@lucide/svelte/icons/check';
   import { searchRelationOptions } from 'sailorcms/remote/relations.remote.js';
   import { m } from '$sailor/i18n';
   import { selectButton } from 'sailorcms/core/ui/control-styles';
@@ -111,11 +112,7 @@
       <Popover.Trigger>
         {#snippet child({ props })}
           <!-- Looks like a select, since it picks a value like one -->
-          <Button
-            {...props}
-            variant="outline"
-            class={selectButton}
-          >
+          <Button {...props} variant="outline" class={selectButton}>
             <span class={['truncate', !activeLabel && 'text-muted-foreground']}>
               {activeLabel ?? m.collections_filter_relation_trigger()}
             </span>

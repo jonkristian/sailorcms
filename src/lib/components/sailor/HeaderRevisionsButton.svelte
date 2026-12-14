@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { History } from '@lucide/svelte';
+  import History from '@lucide/svelte/icons/history';
   import HeaderActionButton from './HeaderActionButton.svelte';
   import { headerRevisions } from 'sailorcms/core/ui/header-revisions.svelte';
   import { m } from '$sailor/i18n';

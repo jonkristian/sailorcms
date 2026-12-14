@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ChevronRight, ChevronDown } from '@lucide/svelte';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import { formatJson } from 'sailorcms/core/ui/syntax-highlighting';
 
   let {
@@ -71,9 +72,9 @@
           <ChevronRight class="text-muted-foreground h-3 w-3" />
         {/if}
         <span class="text-primary font-medium">"{category}"</span>
-        <span class="text-muted-foreground text-xs"
-          >({Object.keys((categoryData as Record<string, any>) || {}).length})</span
-        >
+        <span class="text-muted-foreground text-xs">
+          ({Object.keys((categoryData as Record<string, any>) || {}).length})
+        </span>
       </button>
 
       <!-- Category content -->

@@ -22,7 +22,7 @@
 
 <script lang="ts">
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { RefreshCw } from '@lucide/svelte';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import FieldRenderer from 'sailorcms/components/sailor/fields/FieldRenderer.svelte';
   import { m } from '$sailor/i18n';
 

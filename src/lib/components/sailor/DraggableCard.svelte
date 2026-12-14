@@ -1,17 +1,15 @@
 <script lang="ts">
   import TagChip from './TagChip.svelte';
-  import {
-    ChevronRight,
-    Ellipsis,
-    Trash2,
-    GripVertical,
-    Pencil,
-    Group,
-    ArrowUp,
-    ArrowDown,
-    IndentIncrease,
-    IndentDecrease
-  } from '@lucide/svelte';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Group from '@lucide/svelte/icons/group';
+  import ArrowUp from '@lucide/svelte/icons/arrow-up';
+  import ArrowDown from '@lucide/svelte/icons/arrow-down';
+  import IndentIncrease from '@lucide/svelte/icons/indent-increase';
+  import IndentDecrease from '@lucide/svelte/icons/indent-decrease';
   import type { MoveDirection, RowMoves } from './dnd/types';
   import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';

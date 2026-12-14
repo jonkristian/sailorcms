@@ -381,10 +381,28 @@ export const blockGroupColumns = Object.keys(blockGroupFields);
 }
 
 /**
+ * The file under `@lucide/svelte/icons/` for an icon's component name
+ * (`Trash2` → `trash-2`, `Grid2x2` → `grid-2x2`), or null when none is installed.
+ */
+function lucideIconFile(targetDir, name) {
+  const dir = path.join(targetDir, 'node_modules', '@lucide', 'svelte', 'dist', 'icons');
+  const kebab = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
+    .replace(/([a-zA-Z])(\d)/g, '$1-$2')
+    .toLowerCase();
+  for (const file of [kebab, kebab.replace(/-x-/g, 'x')]) {
+    if (['.svelte', '.js'].some((ext) => fs.existsSync(path.join(dir, file + ext)))) return file;
+  }
+  return null;
+}
+
+/**
  * Scan all template definitions for `icon: 'Name'` declarations and emit
- * `generated/icons.ts` with explicit named imports from `@lucide/svelte`.
- * Only icons templates actually use get bundled, so consumers don't pay the
- * ~120KB cost of bundling the full Lucide barrel.
+ * `generated/icons.ts` importing each one from its own file, as Lucide
+ * recommends: only the icons templates use get bundled, and the dev server
+ * doesn't prebundle the whole barrel. A name with no file found keeps the
+ * barrel import, so it still resolves.
  */
 function generateIcons(targetDir, { globalDefinitions, collectionDefinitions, blockDefinitions }) {
   const iconNames = new Set();
@@ -409,7 +427,15 @@ function generateIcons(targetDir, { globalDefinitions, collectionDefinitions, bl
     ''
   ];
   if (sorted.length > 0) {
-    lines.push(`import { ${sorted.join(', ')} } from '@lucide/svelte';`);
+    const viaBarrel = [];
+    for (const name of sorted) {
+      const file = lucideIconFile(targetDir, name);
+      if (file) lines.push(`import ${name} from '@lucide/svelte/icons/${file}';`);
+      else viaBarrel.push(name);
+    }
+    if (viaBarrel.length > 0) {
+      lines.push(`import { ${viaBarrel.join(', ')} } from '@lucide/svelte';`);
+    }
     lines.push('');
     lines.push('export const templateIcons: Record<string, any> = {');
     for (const name of sorted) lines.push(`  ${name},`);

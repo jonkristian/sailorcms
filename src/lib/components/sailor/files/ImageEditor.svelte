@@ -1,15 +1,13 @@
 <script lang="ts">
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import {
-    Crop,
-    Focus,
-    RotateCcw,
-    RotateCw,
-    FlipHorizontal2,
-    FlipVertical2,
-    Undo2
-  } from '@lucide/svelte';
+  import Crop from '@lucide/svelte/icons/crop';
+  import Focus from '@lucide/svelte/icons/focus';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
+  import FlipHorizontal2 from '@lucide/svelte/icons/flip-horizontal-2';
+  import FlipVertical2 from '@lucide/svelte/icons/flip-vertical-2';
+  import Undo2 from '@lucide/svelte/icons/undo-2';
   import type { ImageEditRect } from 'sailorcms/core/files/image-edits';
   import { FULL_CROP, type ImageEditState } from './image-edit-state.svelte';
   import { m } from '$sailor/i18n';

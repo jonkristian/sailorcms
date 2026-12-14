@@ -3,7 +3,8 @@
   import ClearButton from 'sailorcms/components/sailor/ClearButton.svelte';
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import * as Command from 'sailorcms/components/ui/command/index.js';
-  import { ChevronDown, Check } from '@lucide/svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Check from '@lucide/svelte/icons/check';
   import { selectTrigger } from 'sailorcms/core/ui/control-styles';
   import { cn } from 'sailorcms/utils/shadcn.js';
   import {
@@ -224,9 +225,7 @@
                 }}
                 class="cursor-pointer"
               >
-                <Check
-                  class={cn('size-4', isSelected(item.id) ? 'opacity-100' : 'opacity-0')}
-                />
+                <Check class={cn('size-4', isSelected(item.id) ? 'opacity-100' : 'opacity-0')} />
                 <span class="truncate">{plainTitle(item.title)}</span>
               </Command.Item>
             {/each}

@@ -17,34 +17,32 @@
   import TooltipButton from 'sailorcms/components/sailor/TooltipButton.svelte';
   import { Separator } from 'sailorcms/components/ui/separator/index.js';
   import LinkDialog from 'sailorcms/components/sailor/dialogs/LinkDialog.svelte';
-  import {
-    Bold,
-    Italic,
-    Underline as UnderlineIcon,
-    Strikethrough,
-    List,
-    ListOrdered,
-    Menu as PlainListIcon,
-    AlignLeft,
-    AlignCenter,
-    AlignRight,
-    Link as LinkIcon,
-    Link2,
-    Heading1,
-    Heading2,
-    Heading3,
-    Heading4,
-    Heading5,
-    Heading6,
-    Code,
-    Quote,
-    Eye,
-    ImageIcon,
-    Pilcrow,
-    Ellipsis,
-    ChevronDown,
-    Check
-  } from '@lucide/svelte';
+  import Bold from '@lucide/svelte/icons/bold';
+  import Italic from '@lucide/svelte/icons/italic';
+  import UnderlineIcon from '@lucide/svelte/icons/underline';
+  import Strikethrough from '@lucide/svelte/icons/strikethrough';
+  import List from '@lucide/svelte/icons/list';
+  import ListOrdered from '@lucide/svelte/icons/list-ordered';
+  import PlainListIcon from '@lucide/svelte/icons/menu';
+  import AlignLeft from '@lucide/svelte/icons/align-left';
+  import AlignCenter from '@lucide/svelte/icons/align-center';
+  import AlignRight from '@lucide/svelte/icons/align-right';
+  import LinkIcon from '@lucide/svelte/icons/link';
+  import Link2 from '@lucide/svelte/icons/link-2';
+  import Heading1 from '@lucide/svelte/icons/heading-1';
+  import Heading2 from '@lucide/svelte/icons/heading-2';
+  import Heading3 from '@lucide/svelte/icons/heading-3';
+  import Heading4 from '@lucide/svelte/icons/heading-4';
+  import Heading5 from '@lucide/svelte/icons/heading-5';
+  import Heading6 from '@lucide/svelte/icons/heading-6';
+  import Code from '@lucide/svelte/icons/code';
+  import Quote from '@lucide/svelte/icons/quote';
+  import Eye from '@lucide/svelte/icons/eye';
+  import ImageIcon from '@lucide/svelte/icons/image';
+  import Pilcrow from '@lucide/svelte/icons/pilcrow';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Check from '@lucide/svelte/icons/check';
   import type { Component } from 'svelte';
   import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
@@ -675,7 +673,7 @@
            buttons scroll sideways and the source toggle stays put at the end -->
       <div class="border-input flex items-center gap-1 border-b p-2">
         <div
-          class="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&>*]:shrink-0"
+          class="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1 overflow-x-auto [&>*]:shrink-0"
         >
           <TooltipButton
             type="button"
@@ -717,7 +715,6 @@
             >
               <Quote class="h-3.5 w-3.5" />
             </TooltipButton>
-
           {/if}
 
           {#if mode === 'full'}

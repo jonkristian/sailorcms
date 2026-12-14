@@ -3,7 +3,8 @@
   import { Alert, AlertDescription } from 'sailorcms/components/ui/alert/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import SailLogo from 'sailorcms/components/sailor/harbour/SailLogo.svelte';
-  import { CircleAlert, CircleCheck } from '@lucide/svelte';
+  import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import { m } from '$sailor/i18n';
   import type { Snippet } from 'svelte';
 
@@ -67,7 +68,9 @@
             </svg>
             {m.auth_oauth_github()}
           </Button>
-          <div class="text-muted-foreground flex items-center gap-3 text-xs font-medium tracking-wide uppercase">
+          <div
+            class="text-muted-foreground flex items-center gap-3 text-xs font-medium tracking-wide uppercase"
+          >
             <hr class="flex-1" />
             {m.auth_oauth_divider()}
             <hr class="flex-1" />

@@ -6,7 +6,8 @@
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import * as Table from 'sailorcms/components/ui/table/index.js';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
-  import { Upload, X } from '@lucide/svelte';
+  import Upload from '@lucide/svelte/icons/upload';
+  import X from '@lucide/svelte/icons/x';
   import { formatDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { formatFileSize, type FileType } from 'sailorcms/core/files/file';

@@ -3,7 +3,10 @@
   import './RevisionsDialog.css';
   import * as Dialog from 'sailorcms/components/ui/dialog/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { History, RotateCcw, ChevronLeft, ChevronRight } from '@lucide/svelte';
+  import History from '@lucide/svelte/icons/history';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { diffLines } from 'diff';
   import { formatRelativeTime, formatTimestamp } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
@@ -198,8 +201,10 @@
                 <span
                   class="bg-muted mr-1 inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold uppercase"
                   data-locale={current.locale}
-                  aria-label={`Locale: ${current.locale}`}>{current.locale}</span
+                  aria-label={`Locale: ${current.locale}`}
                 >
+                  {current.locale}
+                </span>
               {/if}
               {fullTimestamp(current.created_at)} · {formatRelativeTime(
                 current.created_at,
@@ -246,8 +251,10 @@
           {#each diffLinesHtml as line, i (i)}<span
               class="diff-line"
               class:added={line.kind === 'added'}
-              class:removed={line.kind === 'removed'}>{@html line.html}{'\n'}</span
-            >{/each}
+              class:removed={line.kind === 'removed'}
+            >
+              {@html line.html}{'\n'}
+            </span>{/each}
         </div>
       </div>
     {:else}
@@ -260,9 +267,9 @@
       <Button variant="outline" onclick={onClose} disabled={restoring}>{m.common_close()}</Button>
       {#if total > 0 && current && !isLatest}
         {#if restoreLocaleMismatch}
-          <span class="text-muted-foreground text-hint self-center"
-            >{m.revisions_restore_switch_locale({ locale: current.locale ?? '' })}</span
-          >
+          <span class="text-muted-foreground text-hint self-center">
+            {m.revisions_restore_switch_locale({ locale: current.locale ?? '' })}
+          </span>
         {/if}
         <Button onclick={handleRestore} disabled={restoring || restoreLocaleMismatch}>
           {#if restoring}

@@ -12,16 +12,14 @@
 </script>
 
 <script lang="ts">
-  import {
-    GripVertical,
-    Copy,
-    X,
-    ImageOff,
-    FileText,
-    Video,
-    RotateCcw,
-    RefreshCw
-  } from '@lucide/svelte';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
+  import Copy from '@lucide/svelte/icons/copy';
+  import X from '@lucide/svelte/icons/x';
+  import ImageOff from '@lucide/svelte/icons/image-off';
+  import FileText from '@lucide/svelte/icons/file-text';
+  import Video from '@lucide/svelte/icons/video';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import { getImage } from 'sailorcms/core/files/file';
   import { m } from '$sailor/i18n';

@@ -9,7 +9,8 @@
     SheetTrigger
   } from 'sailorcms/components/ui/sheet/index.js';
   import { Button } from 'sailorcms/components/ui/button/index.js';
-  import { Code, Copy } from '@lucide/svelte';
+  import Code from '@lucide/svelte/icons/code';
+  import Copy from '@lucide/svelte/icons/copy';
   import { toast } from 'sailorcms/core/ui/toast';
   import { m } from '$sailor/i18n';
   import { page } from '$app/state';
@@ -186,40 +187,40 @@
 <!-- Not in the header's phone menu: the menu unmounts when it closes, and the sheet with
      it; a developer's view the phone can do without -->
 {#if !inMenu}
-<Sheet {open} onOpenChange={handleOpenChange}>
-  <SheetTrigger>
-    {#snippet child({ props })}
-      <HeaderActionButton {...props} icon={Code} title={m.payload_preview_show()} />
-    {/snippet}
-  </SheetTrigger>
-  <SheetContent class="!w-[50vw] !max-w-[50vw]">
-    <SheetHeader class="flex flex-row items-center justify-between space-y-0 pb-4">
-      <div class="flex items-center gap-2">
-        <Code class="h-4 w-4" />
-        <span class="text-sm font-medium">{title}</span>
+  <Sheet {open} onOpenChange={handleOpenChange}>
+    <SheetTrigger>
+      {#snippet child({ props })}
+        <HeaderActionButton {...props} icon={Code} title={m.payload_preview_show()} />
+      {/snippet}
+    </SheetTrigger>
+    <SheetContent class="!w-[50vw] !max-w-[50vw]">
+      <SheetHeader class="flex flex-row items-center justify-between space-y-0 pb-4">
+        <div class="flex items-center gap-2">
+          <Code class="h-4 w-4" />
+          <span class="text-sm font-medium">{title}</span>
+        </div>
+        <Button type="button" variant="outline" onclick={copyPayload}>
+          <Copy />
+          {m.payload_preview_copy()}
+        </Button>
+      </SheetHeader>
+      <div class="overflow-x-auto rounded">
+        {#if error}
+          <div class="text-destructive">{m.payload_preview_error({ error })}</div>
+        {:else if loading}
+          <div class="text-muted-foreground">{m.payload_preview_loading()}</div>
+        {:else if type === 'settings' && parsedData}
+          <div class="p-4">
+            <CategoryTree data={parsedData || {}} {expandedCategory} />
+          </div>
+        {:else if highlightedPayload}
+          <div class="p-4">
+            {@html highlightedPayload}
+          </div>
+        {:else}
+          <div class="text-muted-foreground text-hint">{m.payload_preview_none()}</div>
+        {/if}
       </div>
-      <Button type="button" variant="outline" onclick={copyPayload}>
-        <Copy />
-        {m.payload_preview_copy()}
-      </Button>
-    </SheetHeader>
-    <div class="overflow-x-auto rounded">
-      {#if error}
-        <div class="text-destructive">{m.payload_preview_error({ error })}</div>
-      {:else if loading}
-        <div class="text-muted-foreground">{m.payload_preview_loading()}</div>
-      {:else if type === 'settings' && parsedData}
-        <div class="p-4">
-          <CategoryTree data={parsedData || {}} {expandedCategory} />
-        </div>
-      {:else if highlightedPayload}
-        <div class="p-4">
-          {@html highlightedPayload}
-        </div>
-      {:else}
-        <div class="text-muted-foreground text-hint">{m.payload_preview_none()}</div>
-      {/if}
-    </div>
-  </SheetContent>
-</Sheet>
+    </SheetContent>
+  </Sheet>
 {/if}
