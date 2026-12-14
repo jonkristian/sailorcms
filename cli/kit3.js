@@ -192,6 +192,43 @@ function sveltekitOptions(content) {
   return { content, objOpen: content.indexOf('{', parenOpen) };
 }
 
+/**
+ * The string entries of `alias` in `sveltekit({...})`, e.g. `[['$lib', 'src/lib']]`.
+ * Entries that aren't plain string literals are left out.
+ */
+export function kitAliases(content) {
+  const options = content ? sveltekitOptions(content) : null;
+  if (!options) return [];
+  const alias = findKey(options.content, options.objOpen, 'alias');
+  if (!alias || options.content[alias.valueStart] !== '{') return [];
+  return (listEntries(options.content, alias.valueStart) ?? []).flatMap((entry) => {
+    const value = /^(['"`])([^'"`]*)\1$/.exec(
+      options.content.slice(entry.valueStart, entry.valueEnd).trim()
+    );
+    return entry.key && value ? [[entry.key, value[2]]] : [];
+  });
+}
+
+/**
+ * The tsconfig `paths` kit generates for `aliases`. The project's own `paths`
+ * replace kit's whole block (TypeScript doesn't merge them across `extends`),
+ * so once sailor writes its paths these have to be written beside them.
+ */
+function aliasPaths(aliases) {
+  const keys = new Set(aliases.map(([key]) => key));
+  return aliases.flatMap(([key, value]) => {
+    const target = `./${value.replace(/^\.\//, '').replace(/\/\*$/, '')}`;
+    if (key.endsWith('/*')) return [[key, `${target}/*`]];
+    const file = /\.\w+$/.test(value);
+    return file || keys.has(`${key}/*`)
+      ? [[key, target]]
+      : [
+          [key, target],
+          [`${key}/*`, `${target}/*`]
+        ];
+  });
+}
+
 const identifiersIn = (src) => new Set(stripComments(src).match(/[A-Za-z_$][\w$]*/g) ?? []);
 
 /**
@@ -333,7 +370,7 @@ export const TSCONFIG_HINT =
  * non-relative specifiers, which `#lib/*.ts` subpath imports need.
  * Text edits rather than JSON.parse, since tsconfig allows comments.
  */
-export function patchTsconfig(content) {
+export function patchTsconfig(content, aliases = []) {
   const applied = [];
   let updated = content;
   const ext = /("extends"\s*:\s*)"([^"]*)"/.exec(updated);
@@ -400,6 +437,24 @@ export function patchTsconfig(content) {
       }
     }
     if (changed) applied.push('paths for $sailor and sailorcms/*');
+
+    // Kit's own, for the project's aliases; a path the project set stays
+    let mirrored = false;
+    for (const [key, target] of aliasPaths(aliases)) {
+      const next = ensurePath(
+        updated,
+        options.valueStart,
+        ['paths', key],
+        JSON.stringify([target]),
+        () => null,
+        { json: true }
+      );
+      if (next && next !== updated) {
+        updated = next;
+        mirrored = true;
+      }
+    }
+    if (mirrored) applied.push(`paths for ${aliases.map(([key]) => key).join(', ')}`);
   }
 
   return { content: updated, applied, manual: false };
@@ -408,7 +463,9 @@ export function patchTsconfig(content) {
 export async function ensureTsconfig(targetDir, { dryRun = false } = {}) {
   const file = path.join(targetDir, 'tsconfig.json');
   if (!(await fs.pathExists(file))) return { applied: [], manual: [] };
-  const { content, applied, manual } = patchTsconfig(await fs.readFile(file, 'utf8'));
+  const vite = findViteConfig(targetDir);
+  const aliases = kitAliases(vite ? await fs.readFile(vite, 'utf8') : '');
+  const { content, applied, manual } = patchTsconfig(await fs.readFile(file, 'utf8'), aliases);
   if (manual) {
     return {
       applied: [],
@@ -552,7 +609,7 @@ function envVarsRead(text) {
 export const STORES_HINT =
   '`$app/stores` is removed in SvelteKit 3. Import `page`, `navigating` or `updated` from `$app/state` and read them without `$` (e.g. `$page.url` → `page.url`).';
 export const LIB_HINT =
-  '`$lib` is removed in SvelteKit 3. Use `#lib` subpath imports (add `"imports": { "#lib/*": "./src/lib/*" }` to package.json; TS imports need the explicit `.ts` extension), or keep `$lib` by adding `\'$lib\': \'src/lib\'` to `alias` in `sveltekit({...})`.';
+  '`$lib` is removed in SvelteKit 3. Use `#lib` subpath imports (add `"imports": { "#lib/*": "./src/lib/*" }` to package.json; TS imports need the explicit `.ts` extension), or keep `$lib` by adding `\'$lib\': \'src/lib\'` to `alias` in `sveltekit({...})` (deprecated in SvelteKit 3; `npx sailor core:update` or `doctor --fix` then adds it to tsconfig `paths`).';
 export const UNDECLARED_ENV_HINT =
   'SvelteKit 3 only exposes env vars declared in src/env.ts; undeclared ones read as undefined at runtime. Add them to `defineEnvVars({...})` there (`public: true` for PUBLIC_ ones).';
 
@@ -583,6 +640,13 @@ export async function scanKit2Leftovers(targetDir, { fix = false } = {}) {
       envRead.set(name, [...(envRead.get(name) ?? []), rel]);
     }
   });
+
+  // `$lib` kept through `alias` works (sailor mirrors it into tsconfig `paths`)
+  const vite = findViteConfig(targetDir);
+  const libAliased = kitAliases(vite ? await fs.readFile(vite, 'utf8') : '').some(
+    ([key]) => key === '$lib'
+  );
+  if (libAliased) lib.length = 0;
 
   const declared = await declaredEnvVars(targetDir);
   const undeclared = [...envRead].filter(([name]) => !declared.has(name));

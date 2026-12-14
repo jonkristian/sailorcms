@@ -765,10 +765,9 @@ function patchSvelteKitOptions(content, applied, manual) {
  * motivations for eventually publishing sailor to npm.
  *
  * The nested copy gets recreated on every `bun install`, so we strip it
- * after every CLI-driven install. Surgical: only removes
- * `node_modules/svelte/node_modules`, which only contains the duplicate
- * acorn anyway. Module resolution falls through to top-level `node_modules`
- * after removal, which is what we want.
+ * after every CLI-driven install. Only packages the top level can stand in
+ * for go: bun also nests a package here when the hoisted copy is too old for
+ * svelte (e.g. `@jridgewell/sourcemap-codec`), and that one svelte needs.
  *
  * Caveat: this only runs from sailor's CLI. CI/PaaS pipelines that just call
  * `bun install` (Coolify/Railpack, Vercel, Netlify, GitHub Actions) skip
@@ -778,13 +777,136 @@ function patchSvelteKitOptions(content, applied, manual) {
  * that runs the same `rm -rf`.
  */
 export async function dedupeNestedSvelteDeps(targetDir) {
-  const nested = path.join(targetDir, 'node_modules', 'svelte', 'node_modules');
-  if (!(await fs.pathExists(nested))) return false;
-  await fs.remove(nested);
-  console.log(
-    'ℹ️  Removed nested node_modules/svelte/node_modules (bun non-registry-install dedup workaround).'
+  const removed = await pruneNested(targetDir, 'svelte');
+  if (removed.length) {
+    console.log(`ℹ️  Removed duplicates nested under svelte: ${removed.join(', ')}.`);
+  }
+  return removed.length > 0;
+}
+
+/** Whether `version` meets `range`: a caret range, an exact version, or nothing else. */
+function satisfies(version, range) {
+  const v = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  const caret = /^\^(\d+)\.(\d+)\.(\d+)$/.exec(range.trim());
+  if (!v || !caret) return version === range.trim();
+  const [a, b, c] = v.slice(1).map(Number);
+  const [x, y, z] = caret.slice(1).map(Number);
+  if (a !== x) return false;
+  if (x === 0 && b !== y) return false;
+  if (x === 0 && y === 0 && c !== z) return false;
+  return b > y || (b === y && c >= z);
+}
+
+async function versionAt(dir) {
+  try {
+    return (await fs.readJson(path.join(dir, 'package.json'))).version ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const GITIGNORE_HEADER = '# Sailor CMS';
+const GITIGNORE_LINES = [
+  'static/cache/',
+  'static/uploads/',
+  'backup/',
+  '*.sqlite',
+  '*.sqlite-wal',
+  '*.sqlite-shm',
+  '*.sqlite.backup-*'
+];
+
+/**
+ * The Sailor section of the project's `.gitignore`: added whole when it's
+ * missing, and topped up with any line a later version added.
+ */
+export async function ensureGitignore(targetDir) {
+  const file = path.join(targetDir, '.gitignore');
+  const content = (await fs.pathExists(file)) ? await fs.readFile(file, 'utf8') : '';
+  const lines = content.split('\n');
+  const header = lines.findIndex((line) => line.trim() === GITIGNORE_HEADER);
+  if (header === -1) {
+    const lead = content === '' || content.endsWith('\n') ? '' : '\n';
+    await fs.writeFile(
+      file,
+      `${content}${lead}\n${GITIGNORE_HEADER}\n${GITIGNORE_LINES.join('\n')}\n`
+    );
+    console.log('✅ Added Sailor CMS patterns to .gitignore');
+    return;
+  }
+  let end = header + 1;
+  while (end < lines.length && lines[end].trim() !== '' && !lines[end].startsWith('#')) end++;
+  const present = new Set(lines.map((line) => line.trim()));
+  const missing = GITIGNORE_LINES.filter((line) => !present.has(line));
+  if (missing.length === 0) return;
+  lines.splice(end, 0, ...missing);
+  await fs.writeFile(file, lines.join('\n'));
+  console.log(`✅ Added to .gitignore: ${missing.join(', ')}`);
+}
+
+/**
+ * When a package nested under an owner may go, given the owner's ranges for
+ * it and both versions. svelte keeps what the top level is too old for.
+ * sailorcms drops its dev dependencies (not needed at run time) and its peers
+ * (the project's copy must be the one), and keeps a dependency the top level
+ * is too old for.
+ */
+const NESTED_RULES = {
+  svelte: (ranges, nested, hoisted) =>
+    ranges.dependencies ? satisfies(hoisted, ranges.dependencies) : hoisted === nested,
+  sailorcms: (ranges, nested, hoisted) => {
+    if (ranges.peerDependencies) return true;
+    if (ranges.dependencies) return satisfies(hoisted, ranges.dependencies);
+    if (ranges.devDependencies) return true;
+    return hoisted === nested;
+  }
+};
+
+/**
+ * Remove the packages nested under `node_modules/<owner>/node_modules` that
+ * its rule lets go, and only where a hoisted copy exists to resolve to
+ * instead. With `dryRun`, only says what would go. Returns those names.
+ */
+export async function pruneNested(targetDir, owner, { dryRun = false } = {}) {
+  const remove = NESTED_RULES[owner];
+  const ownerDir = path.join(targetDir, 'node_modules', owner);
+  const nestedDir = path.join(ownerDir, 'node_modules');
+  if (!(await fs.pathExists(nestedDir))) return [];
+  const manifest = await fs.readJson(path.join(ownerDir, 'package.json')).catch(() => ({}));
+  const names = [];
+  for (const entry of await fs.readdir(nestedDir)) {
+    if (entry.startsWith('.')) continue;
+    if (entry.startsWith('@')) {
+      for (const sub of await fs.readdir(path.join(nestedDir, entry)))
+        names.push(`${entry}/${sub}`);
+    } else {
+      names.push(entry);
+    }
+  }
+  const removed = [];
+  for (const name of names) {
+    const nested = await versionAt(path.join(nestedDir, name));
+    const hoisted = await versionAt(path.join(targetDir, 'node_modules', name));
+    if (!nested || !hoisted) continue;
+    const ranges = {
+      dependencies: manifest.dependencies?.[name],
+      peerDependencies: manifest.peerDependencies?.[name],
+      devDependencies: manifest.devDependencies?.[name]
+    };
+    if (!remove(ranges, nested, hoisted)) continue;
+    removed.push(name);
+    if (!dryRun) await fs.remove(path.join(nestedDir, name));
+  }
+  if (dryRun) return removed;
+  // Nothing left but bin links and empty scopes: drop the folder
+  const left = (await fs.readdir(nestedDir)).filter((entry) => !entry.startsWith('.'));
+  const empty = await Promise.all(
+    left.map(async (entry) =>
+      entry.startsWith('@') ? (await fs.readdir(path.join(nestedDir, entry))).length === 0 : false
+    )
   );
-  return true;
+  if (empty.every(Boolean)) await fs.remove(nestedDir);
+  return removed;
 }
 
 /**
@@ -808,23 +930,21 @@ export async function dedupeNestedSvelteDeps(targetDir) {
  * a stringified-redirect message instead of an actual 302. Same shape with
  * `svelte` (two svelte runtimes), `vite`, `@sveltejs/vite-plugin-svelte`.
  *
- * Removing the entire nested tree is safe because sailor's runtime imports
- * resolve up to the consumer's top-level `node_modules` after this — which
- * is what we want for single framework instances. Recreated on every
- * `bun install`, so we strip after every CLI-driven install.
+ * Its dev dependencies and peers go, so sailor's runtime imports resolve up
+ * to the project's top-level copies: one instance of each framework package.
+ * A runtime dependency stays when the top-level copy is too old for sailor.
+ * Recreated on every `bun install`, so we strip after every CLI-driven install.
  *
  * Same CI/PaaS caveat as `dedupeNestedSvelteDeps`: only fires from sailor's
  * CLI, so deploy pipelines that just run `bun install` need to either run
  * `npx sailor doctor --fix` post-install or switch to `npm install`.
  */
 export async function dedupeNestedSailorcmsDeps(targetDir) {
-  const nested = path.join(targetDir, 'node_modules', 'sailorcms', 'node_modules');
-  if (!(await fs.pathExists(nested))) return false;
-  await fs.remove(nested);
-  console.log(
-    'ℹ️  Removed nested node_modules/sailorcms/node_modules (bun non-registry-install dedup workaround).'
-  );
-  return true;
+  const removed = await pruneNested(targetDir, 'sailorcms');
+  if (removed.length) {
+    console.log(`ℹ️  Removed duplicates nested under sailorcms: ${removed.join(', ')}.`);
+  }
+  return removed.length > 0;
 }
 
 /**

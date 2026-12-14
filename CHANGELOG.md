@@ -2,6 +2,22 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.6.1] - 14 December 2026
+
+### Upgrading
+
+- From 0.7.x: if `db:update` stops asking whether a table was renamed from `collection_<slug>_blocks`, run `npx sailor db:update` in a terminal and answer "create table" for each new table.
+- From SvelteKit 2: `handleError` now gets `{ kind, error, event }` (no `status` or `message`) and also runs for `error()` and 404s; check `kind === 'unknown'` for unexpected errors.
+
+### Fixed
+
+- Site pages crashed in production builds since 2.5.0 (Vite 8.4 and rolldown splicing font URLs into the on-page editing CSS); worked around until upstream fixes it.
+- On bun, `core:update`, `core:init` and `doctor --fix` only remove nested packages the top-level copy can stand in for, instead of the whole `svelte/node_modules` (which broke svelte) and `sailorcms/node_modules`.
+- `core:update` and `doctor --fix` write tsconfig `paths` for the project's `sveltekit({ alias })` entries, so Sailor's own `paths` no longer hide `$lib`.
+- `doctor` no longer flags `$lib` imports once `$lib` is aliased.
+- `doctor` accepts the statuses a template declares, instead of suggesting an `UPDATE` that erases them.
+- `.gitignore` covers `db:restore`'s `*.sqlite.backup-*` files; `core:update` adds the line to existing projects.
+
 ## [2.6.0] - 14 December 2026
 
 ### Upgrading

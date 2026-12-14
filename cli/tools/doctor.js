@@ -16,6 +16,7 @@ import {
   patchViteConfig,
   dedupeNestedSvelteDeps,
   dedupeNestedSailorcmsDeps,
+  pruneNested,
   stripLegacyDbScripts,
   isCorePackage,
   loadConsumerEnv,
@@ -472,23 +473,15 @@ async function checkLegacyDbScripts(targetDir) {
 }
 
 async function checkNestedAcorn(targetDir) {
-  const nested = path.join(targetDir, 'node_modules', 'svelte', 'node_modules');
-  if (!(await fs.pathExists(nested))) {
-    return {
-      id: 'deps:nested-acorn',
-      label: 'Duplicate acorn nested under svelte',
-      ok: true,
-      message: 'clean',
-      fixable: false
-    };
-  }
+  const duplicates = await pruneNested(targetDir, 'svelte', { dryRun: true });
   return {
     id: 'deps:nested-acorn',
-    label: 'Duplicate acorn nested under svelte',
-    ok: false,
-    message:
-      'node_modules/svelte/node_modules/ exists — bun non-registry installs nest acorn here, breaking @sveltejs/acorn-typescript',
-    fixable: true,
+    label: 'Duplicates nested under svelte',
+    ok: duplicates.length === 0,
+    message: duplicates.length
+      ? `${duplicates.join(', ')} nested under svelte, though the top-level copy will do; bun non-registry installs nest these, and a second acorn breaks @sveltejs/acorn-typescript`
+      : 'clean',
+    fixable: duplicates.length > 0,
     fix: async () => {
       await dedupeNestedSvelteDeps(targetDir);
     }
@@ -496,31 +489,20 @@ async function checkNestedAcorn(targetDir) {
 }
 
 async function checkNestedSailorcmsDeps(targetDir) {
-  const nested = path.join(targetDir, 'node_modules', 'sailorcms', 'node_modules');
-  if (!(await fs.pathExists(nested))) {
-    return {
-      id: 'deps:nested-sailorcms',
-      label: 'Duplicate framework deps nested under sailorcms',
-      ok: true,
-      message: 'clean',
-      fixable: false
-    };
-  }
-  // Highlight the most painful duplicates if present.
-  const danger = [];
-  for (const dep of ['@sveltejs/kit', 'svelte', 'vite', '@sveltejs/vite-plugin-svelte']) {
-    if (await fs.pathExists(path.join(nested, dep))) danger.push(dep);
-  }
+  const duplicates = await pruneNested(targetDir, 'sailorcms', { dryRun: true });
+  const danger = duplicates.filter((dep) =>
+    ['@sveltejs/kit', 'svelte', 'vite', '@sveltejs/vite-plugin-svelte'].includes(dep)
+  );
   return {
     id: 'deps:nested-sailorcms',
     label: 'Duplicate framework deps nested under sailorcms',
-    ok: false,
-    message:
-      `node_modules/sailorcms/node_modules/ exists — bun non-registry installs copy sailor's devDeps tree here. ` +
-      `When admin code resolved from the package imports framework modules, it picks up these nested copies` +
-      (danger.length > 0 ? ` (notably: ${danger.join(', ')})` : '') +
-      `, causing duplicate-instance bugs (e.g. SvelteKit redirects 500 instead of 302 because Redirect class identity differs across instances).`,
-    fixable: true,
+    ok: duplicates.length === 0,
+    message: duplicates.length
+      ? `${duplicates.length} package(s) nested under sailorcms that the project's own copies should serve` +
+        (danger.length > 0 ? ` (notably: ${danger.join(', ')})` : '') +
+        `; bun non-registry installs copy sailor's tree here, and a second framework instance breaks things (e.g. SvelteKit redirects 500 instead of 302)`
+      : 'clean',
+    fixable: duplicates.length > 0,
     fix: async () => {
       await dedupeNestedSailorcmsDeps(targetDir);
     }
@@ -1193,9 +1175,33 @@ async function checkOrphanedChildren(targetDir) {
   };
 }
 
+/**
+ * The statuses a template declares for itself (`status` with `options`), by
+ * main table, with its default. Tables not listed take published|draft.
+ */
+async function declaredStatuses(targetDir) {
+  const { collections = {}, globals = {} } = await loadTemplates(targetDir);
+  const out = new Map();
+  for (const [kind, defs] of [
+    ['collection', collections],
+    ['global', globals]
+  ]) {
+    for (const [slug, def] of Object.entries(defs)) {
+      const field = def?.fields?.status;
+      if (!Array.isArray(field?.options) || field.options.length === 0) continue;
+      const values = field.options.map((o) => (typeof o === 'object' ? o?.value : o));
+      out.set(`${kind}_${slug}`, {
+        values: new Set(values.filter((v) => typeof v === 'string')),
+        fallback: typeof field.default === 'string' ? field.default : values[0]
+      });
+    }
+  }
+  return out;
+}
+
 async function checkLegacyContentStatus(targetDir) {
   const id = 'content:legacy-status';
-  const label = 'Content rows with status outside published|draft';
+  const label = 'Content rows with a status their template does not allow';
   const db = await openLibsqlClientForDoctor(targetDir);
   if (!db) {
     return {
@@ -1218,21 +1224,36 @@ async function checkLegacyContentStatus(targetDir) {
     };
   }
 
+  const declared = await declaredStatuses(targetDir);
   const offenders = [];
   for (const table of tables) {
+    const allowed = declared.get(table)?.values ?? VALID_CONTENT_STATUS;
     const r = await db.run(sql.raw(`SELECT status, COUNT(*) AS n FROM "${table}" GROUP BY status`));
     for (const row of r.rows || []) {
-      if (typeof row.status === 'string' && VALID_CONTENT_STATUS.has(row.status)) continue;
-      offenders.push({ table, value: row.status, count: Number(row.n) || 0 });
+      if (typeof row.status === 'string' && allowed.has(row.status)) continue;
+      offenders.push({
+        table,
+        value: row.status,
+        count: Number(row.n) || 0,
+        target: declared.get(table)?.fallback ?? 'published'
+      });
     }
   }
+
+  // Lists filter on 'published' by default, so own statuses without it read as hidden there
+  const noPublished = [...declared]
+    .filter(([table, d]) => tables.includes(table) && !d.values.has('published'))
+    .map(([table]) => table);
+  const note = noPublished.length
+    ? `; ${noPublished.join(', ')} declare their own statuses without 'published', so default queries (e.g. getGlobals) need an explicit status filter to list them`
+    : '';
 
   if (offenders.length === 0) {
     return {
       id,
       label,
       ok: true,
-      message: `all content status values in published|draft (${tables.length} table(s) scanned)`,
+      message: `all content status values allowed (${tables.length} table(s) scanned)${note}`,
       fixable: false
     };
   }
@@ -1243,7 +1264,7 @@ async function checkLegacyContentStatus(targetDir) {
   );
   const updates = offenders.map(
     (o) =>
-      `      UPDATE "${o.table}" SET status = 'published' WHERE status ` +
+      `      UPDATE "${o.table}" SET status = '${o.target}' WHERE status ` +
       `${o.value === null ? 'IS NULL' : `= '${o.value}'`};`
   );
 
@@ -1255,10 +1276,10 @@ async function checkLegacyContentStatus(targetDir) {
     label,
     ok: false,
     message:
-      `${rows} content row(s) carry a status outside published|draft — these read as invisible ` +
-      `(every query filters status = 'published' by default)\n${detail.join('\n')}\n` +
+      `${rows} content row(s) carry a status their template doesn't allow (published|draft unless it declares its own) — these read as invisible ` +
+      `(every query filters status = 'published' by default)${note}\n${detail.join('\n')}\n` +
       `    Remedy — back up first (\`npx sailor db:backup\`), then review and run:\n${updates.join('\n')}\n` +
-      `    Map each value deliberately: 'published' is assumed above, but a legacy 'inactive'/'hidden' likely means 'draft'.`,
+      `    Map each value deliberately: the template's default (else 'published') is assumed above, but a legacy 'inactive'/'hidden' likely means 'draft'.`,
     fixable: false
   };
 }

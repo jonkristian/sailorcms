@@ -6,24 +6,33 @@
 <script lang="ts" module>
   import sailorCss from 'sailorcms/styles/sailor.css?inline';
 
+  // WORKAROUND (Vite 8.4 + rolldown 1.4, found 14 Dec 2026): read once through a
+  // call. Vite writes the font URLs into this string after minifying, as
+  // `"…" + new URL(…).href + "…"`; where the minifier has copied the string in
+  // front of a method call, `.match()` applies to the last piece only and the
+  // page crashes. Once upstream fixes it, use `sailorCss` directly again. Check:
+  // a relative-base Vite build of `css.match(...)` on an `?inline` CSS import
+  // with a font url() must keep the whole string as the receiver.
+  const css = String(sailorCss);
+
   // Variables the theme sets on the page root are set on the shadow root, and
   // fonts are declared on the page: a shadow root's `@font-face` rules load nothing
   const FONT_FACE = /@font-face\s*{[^}]*}/g;
-  const fontCss = (sailorCss.match(FONT_FACE) ?? []).join('\n');
+  const fontCss = (css.match(FONT_FACE) ?? []).join('\n');
 
   // A shadow root ignores `@property`, which Tailwind registers its own
   // variables with (`--tw-border-style: solid` and the like): without them
   // borders, shadows and transforms come out blank. Each element gets the
   // defaults instead, in the layer Tailwind keeps for this, below its utilities
   const PROPERTY = /@property\s+(--[\w-]+)\s*{([^}]*)}/g;
-  const defaults = [...sailorCss.matchAll(PROPERTY)]
+  const defaults = [...css.matchAll(PROPERTY)]
     .map(
       ([, name, body]) =>
         `${name}: ${/initial-value:\s*([^;]+)/.exec(body)?.[1].trim() ?? 'initial'};`
     )
     .join(' ');
   const shadowCss =
-    sailorCss.replace(FONT_FACE, '').replaceAll(':root', ':host') +
+    css.replace(FONT_FACE, '').replaceAll(':root', ':host') +
     `\n@layer properties { *, ::before, ::after, ::backdrop { ${defaults} } }`;
 
   function declareFonts() {

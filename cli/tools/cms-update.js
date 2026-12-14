@@ -15,6 +15,7 @@ import {
   stripLegacyDbScripts,
   printManualActionBanner,
   dedupeNestedSvelteDeps,
+  ensureGitignore,
   dedupeNestedSailorcmsDeps,
   isCorePackage,
   compileParaglide,
@@ -299,6 +300,7 @@ export function registerCoreUpdate(program) {
         manual.push(...(await scanKit2Leftovers(targetDir, { fix: true })).manual);
         manual.push(...(await ensureEnvEntry(targetDir)).manual);
         manual.push(...(await ensureRailpackConfig(targetDir, { create: false })).manual);
+        await ensureGitignore(targetDir);
         if (kitMajorBefore !== null && kitMajorBefore < 3) {
           manual.push({ name: 'SvelteKit 3', hint: KIT3_UPGRADED_HINT });
         }

@@ -10,6 +10,7 @@ import {
   trackInstalledDependencies,
   printManualActionBanner,
   dedupeNestedSvelteDeps,
+  ensureGitignore,
   dedupeNestedSailorcmsDeps,
   isCorePackage,
   compileParaglide,
@@ -185,34 +186,7 @@ export function registerCoreInit(program) {
           console.log('✅ Files copied successfully');
           compileParaglide(targetDir);
 
-          // Add Sailor CMS patterns to .gitignore
-          const gitignorePath = path.join(targetDir, '.gitignore');
-          let gitignoreContent = '';
-
-          if (await fs.pathExists(gitignorePath)) {
-            gitignoreContent = await fs.readFile(gitignorePath, 'utf-8');
-          }
-
-          const sailorSection = `
-# Sailor CMS
-static/cache/
-static/uploads/
-backup/
-*.sqlite
-*.sqlite-wal
-*.sqlite-shm`;
-
-          // Check if Sailor section already exists
-          if (!gitignoreContent.includes('# Sailor CMS')) {
-            // Add Sailor section at the end
-            gitignoreContent += gitignoreContent.endsWith('\n') ? '' : '\n';
-            gitignoreContent += sailorSection + '\n';
-
-            await fs.writeFile(gitignorePath, gitignoreContent);
-            console.log('✅ Added Sailor CMS patterns to .gitignore');
-          } else {
-            console.log('ℹ️  Sailor CMS patterns already in .gitignore');
-          }
+          await ensureGitignore(targetDir);
 
           manual.push(...(await ensureRailpackConfig(targetDir)).manual);
 
