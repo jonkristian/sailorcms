@@ -7,7 +7,10 @@ export {
   getGlobals,
   getAvailableGlobalTypes,
   globalTypeExists,
-  getSiteSettings
+  getSiteSettings,
+  getHomeItem,
+  getHomeItemFor,
+  getHomeSlug
 } from './data';
 export { search } from './data/search';
 export type {

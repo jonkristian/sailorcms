@@ -69,6 +69,7 @@ export interface Translation {
   slug?: string | null;
   status?: string | null;
   updated_at?: unknown;
+  noindex?: boolean | null;
 }
 
 export interface ListOptions {
@@ -294,7 +295,8 @@ export function createRowResolver(deps: RowDeps) {
         localeId: locales.id,
         ...(has(locales, 'slug') ? { slug: locales.slug } : {}),
         ...(has(locales, 'status') ? { status: locales.status } : {}),
-        ...(has(locales, 'updated_at') ? { updated_at: locales.updated_at } : {})
+        ...(has(locales, 'updated_at') ? { updated_at: locales.updated_at } : {}),
+        ...(has(locales, 'noindex') ? { noindex: locales.noindex } : {})
       })
       .from(locales)
       .where(inArray(locales[fk], itemIds))

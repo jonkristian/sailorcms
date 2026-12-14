@@ -2,6 +2,19 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.6.3] - 14 December 2026
+
+### Upgrading
+
+- Sign-up is now closed unless an admin turned it on. If your site relies on open sign-up and never saved the setting, turn on Let people sign up in Settings.
+
+### Fixed
+
+- `getHomeItem`, `getHomeItemFor` and `getHomeSlug` are exported from `sailorcms/utils/index`.
+- The sitemap leaves out pages hidden from search engines, per translation when the field is translated.
+- `og:image` is an absolute URL when the image is a stored file (resolved against `currentUrl`).
+- Sign-up defaults to closed when the setting is missing; the sign-in page links to sign-up while there are no users yet.
+
 ## [2.6.2] - 14 December 2026
 
 ### Upgrading

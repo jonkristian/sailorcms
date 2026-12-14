@@ -30,7 +30,7 @@ export async function getSiteSettings(): Promise<SiteConfig> {
       siteUrl: siteUrl || undefined,
       siteDescription: siteDescription || undefined,
       siteLang: siteLang || undefined,
-      registrationEnabled: registrationEnabled ?? true // Default to true if undefined
+      registrationEnabled
     };
   } catch (error) {
     console.warn('Failed to load site configuration:', error);
@@ -40,7 +40,7 @@ export async function getSiteSettings(): Promise<SiteConfig> {
       siteUrl: undefined,
       siteDescription: undefined,
       siteLang: undefined,
-      registrationEnabled: true
+      registrationEnabled: false
     };
   }
 }

@@ -20,8 +20,8 @@ export class SystemSettingsService {
    */
   static async isRegistrationEnabled(): Promise<boolean> {
     const setting = await this.getSetting('auth.allow_registration');
-    // Default to true if setting doesn't exist (backwards compatibility)
-    return setting ? JSON.parse(setting) : true;
+    // Closed until an admin turns it on; the first account signs up regardless
+    return setting ? JSON.parse(setting) : false;
   }
 
   /**

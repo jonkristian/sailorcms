@@ -111,7 +111,7 @@ export async function extractSEO(
     ogType?: string;
     /** Author display name surfaced as `<meta name=author>` and `article:author`. Pass explicitly — sailor never reads the item's `author` column for this, because that column tracks who last edited the row (which a migration or admin fix can desync from who actually wrote it). */
     authorName?: string;
-    /** Absolute URL of the current page (e.g. `${origin}${url.pathname}`). Used as the canonical fallback when `item.canonical_url` is empty so localized pages don't share a single canonical with the default locale's URL — a silent SEO bug otherwise. */
+    /** Absolute URL of the current page (e.g. `${origin}${url.pathname}`). Used as the canonical fallback when `item.canonical_url` is empty so localized pages don't share a single canonical with the default locale's URL — a silent SEO bug otherwise. Also makes a stored image path absolute for og:image. */
     currentUrl?: string;
     /** Sibling translations of the current item — the same array passed to `<LanguageSwitcher>` / `<HreflangLinks>`. Drafts and the current locale are filtered out; the rest become `og:locale:alternate` tags. */
     translations?: Array<{ locale: string; status?: string | null }>;
@@ -142,11 +142,13 @@ export async function extractSEO(
   const ogTitle = item.og_title || item.meta_title || title;
   const ogDescription = item.og_description || item.meta_description || description;
 
-  // OG Image with fallbacks: og_image > featured_image > image
-  const ogImage =
+  // OG Image with fallbacks: og_image > featured_image > image. Crawlers need
+  // an absolute URL, and local storage hands out paths
+  const imageUrl =
     (await fileToUrl(item.og_image)) ||
     (await fileToUrl(item.featured_image)) ||
     (await fileToUrl(item.image));
+  const ogImage = imageUrl && currentUrl ? new URL(imageUrl, currentUrl).href : imageUrl;
 
   // Canonical URL: prefer the consumer's explicit `canonical_url`, fall back
   // to `currentUrl` (the absolute URL of the current request). Without the

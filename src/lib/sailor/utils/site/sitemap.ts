@@ -274,6 +274,7 @@ interface CollectionItemForSitemap {
   pathIn?: (locale: string | null) => string | undefined;
   slug?: string | null;
   status?: string | null;
+  noindex?: boolean | null;
   updated_at?: Date | string | null;
   translations?: Array<{
     locale: string;
@@ -330,16 +331,22 @@ async function readItemsForSitemap(
       listed.map((row: { id: string }) => row.id)
     );
     items.forEach((item, i) => {
-      item.translations = (translations.get(listed[i].id) ?? []).map((t) => ({
-        locale: t.locale,
-        slug: t.slug ?? null,
-        status: t.status ?? null,
-        updated_at: t.updated_at as Date | string | null | undefined
-      }));
+      // Hidden from search engines: per translation when the field is
+      // translated, else the item's own value
+      item.translations = (translations.get(listed[i].id) ?? [])
+        .filter((t) => !(t.noindex ?? item.noindex))
+        .map((t) => ({
+          locale: t.locale,
+          slug: t.slug ?? null,
+          status: t.status ?? null,
+          updated_at: t.updated_at as Date | string | null | undefined
+        }));
     });
   }
   return items.filter((item) =>
-    item.translations?.length ? true : !item.status || item.status === 'published'
+    item.translations?.length
+      ? true
+      : !item.noindex && (!item.status || item.status === 'published')
   );
 }
 
