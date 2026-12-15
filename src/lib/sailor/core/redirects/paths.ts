@@ -42,15 +42,33 @@ export function redirectLocation(to: string, search: string): string {
   return `${base}${search}${hash !== undefined ? `#${hash}` : ''}`;
 }
 
-/** Paths bots try on every site, never worth a redirect: kept out of the broken links. */
+/**
+ * Paths bots try on every site, never worth a redirect: kept out of the
+ * broken links. Old uploads (`/wp-content/uploads/…`, PDFs, images) are not
+ * noise: a moved site's visitors still follow those. Checked against the
+ * OWASP Core Rule Set's restricted-files list.
+ */
 const NOISE = [
   /^\/sailor(\/|$)/,
   /^\/_app\//,
-  /^\/\.well-known\//,
-  /\/\.(git|env|svn|ht)/i,
-  /\/wp-(admin|login|includes)(\/|\.|$)/i,
-  /\/xmlrpc\.php$/i,
-  /\.(php|asp|aspx|jsp|cgi|env|ini|sql|bak|log)$/i
+  // Vite's dev server paths, and system files reached through the path
+  /^\/@(fs|id|vite)\//,
+  /^\/(proc|sys)\//,
+  // Dotfiles and dot directories: .env, .git/config, .aws/credentials, .DS_Store
+  /\/\./,
+  /\/wp-(admin|login|includes|json)(\/|\.|$)/i,
+  /\/wp-content\/(plugins|themes)\//i,
+  /wp-config/i,
+  /\/(cgi-bin|phpmyadmin|actuator|vendor|node_modules|__pycache__|nbproject|(web|meta)-inf)(\/|$)/i,
+  // Config and secrets files: config.json, config.prod.xml, secrets.json, credentials.json
+  /\/(config|secrets?|credentials)([._-][\w.-]*)?\.(json|xml|txt)$/i,
+  // Project files: package.json, composer.lock, Dockerfile, go.mod, vite.config.js
+  /\/(package|package-lock|npm-shrinkwrap|composer|bower|auth|s?ftp|ftp-sync|vercel)\.json$/i,
+  /\/(dockerfile|go\.(mod|sum)|gruntfile\.js|gulpfile\.js|[\w-]+\.config\.[cm]?[jt]s)$/i,
+  // Scripts, server config, logs, backups and dumps
+  /\.(php\d?|phtml|asp|aspx|jsp|cgi|pl|py|rb|sh)$/i,
+  /\.(env|ini|conf|cnf|cfg|config|ya?ml|toml|dist|lock|log|bak|old|orig|swp|save|backup)$/i,
+  /\.(sql|db|sqlite\d?|dump|zip|rar|7z|tar|gz|tgz|bz2|xz)$/i
 ];
 
 export function isNoise(path: string): boolean {

@@ -39,13 +39,49 @@ describe('isExternal', () => {
 
 describe('isNoise', () => {
   it('keeps bot probes out of broken links', () => {
-    for (const path of ['/wp-login.php', '/wp-admin/x', '/.env', '/x/.git/config', '/sailor/x']) {
+    for (const path of [
+      '/wp-login.php',
+      '/wp-admin/x',
+      '/.env',
+      '/x/.git/config',
+      '/sailor/x',
+      '/.aws/credentials',
+      '/.DS_Store',
+      '/wp-content/plugins/x/readme.txt',
+      '/actuator/health',
+      '/config/database.yml',
+      '/backup.zip',
+      '/db.sql.gz',
+      '/site.tar.gz',
+      '/info.php7',
+      '/wp-config.php.bak',
+      '/config.prod.json',
+      '/api/secrets.json',
+      '/package-lock.json',
+      '/Dockerfile',
+      '/webpack.config.js',
+      '/WEB-INF/web.xml',
+      '/proc/self/environ',
+      '/@fs/etc/passwd',
+      '/settings.py'
+    ]) {
       expect(isNoise(path)).toBe(true);
     }
   });
 
   it('keeps real pages and old uploads', () => {
-    for (const path of ['/blog/old', '/wp-content/uploads/2020/01/a.jpg', '/om-oss']) {
+    for (const path of [
+      '/blog/old',
+      '/wp-content/uploads/2020/01/a.jpg',
+      '/om-oss',
+      '/files/brochure.pdf',
+      '/config',
+      '/blog/vendors',
+      '/sitemap.xml',
+      '/feed.json',
+      '/blog/config-guide',
+      '/products/system'
+    ]) {
       expect(isNoise(path)).toBe(false);
     }
   });

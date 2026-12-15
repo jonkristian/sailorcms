@@ -2,6 +2,12 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.6.4] - 15 December 2026
+
+### Fixed
+
+- Broken links no longer collect bot probes: dotfiles, config and secrets files, project files, scripts, backups, dumps and archives, server paths and common scanner targets are left out (checked against the OWASP Core Rule Set's restricted-files list). Old uploads and PDFs are still recorded.
+
 ## [2.6.3] - 14 December 2026
 
 ### Upgrading
