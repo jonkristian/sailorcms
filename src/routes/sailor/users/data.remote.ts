@@ -1,8 +1,13 @@
 // SvelteKit remote functions for user management
 import { command, getRequestEvent } from '$app/server';
 import { db } from 'sailorcms/core/db/index.server';
-import { sql } from 'drizzle-orm';
-import * as schema from '$sailor/generated/schema';
+import { eq, inArray } from 'drizzle-orm';
+import { accounts, sessions, users } from '$sailor/generated/schema';
+import {
+  adoptOrphanedContent,
+  handOverContent,
+  trashUserContent
+} from 'sailorcms/core/services/user-content.server';
 import { log } from 'sailorcms/core/utils/logger';
 
 /**
@@ -10,7 +15,15 @@ import { log } from 'sailorcms/core/utils/logger';
  */
 export const bulkDeleteUsers = command(
   'unchecked',
-  async ({ ids, adoptingUserId }: { ids: string[]; adoptingUserId?: string }) => {
+  async ({
+    ids,
+    adoptingUserId,
+    trashContent = false
+  }: {
+    ids: string[];
+    adoptingUserId?: string;
+    trashContent?: boolean;
+  }) => {
     const { locals } = getRequestEvent();
 
     // Authentication and route-level ACL handled by hooks
@@ -28,77 +41,28 @@ export const bulkDeleteUsers = command(
       return { success: false, error: 'Cannot delete your own account' };
     }
 
-    // If adopting user is provided, verify they exist and aren't being deleted
-    if (adoptingUserId && ids.includes(adoptingUserId)) {
-      return { success: false, error: 'Cannot adopt content to a user being deleted' };
+    // Their content goes to someone (the admin deleting, by default), or to the trash
+    const toId = adoptingUserId || locals.user!.id;
+    if (!trashContent) {
+      if (ids.includes(toId)) {
+        return { success: false, error: 'Cannot adopt content to a user being deleted' };
+      }
+      const [found] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, toId))
+        .limit(1);
+      if (!found) return { success: false, error: 'Selected user to adopt content does not exist' };
     }
 
     try {
+      if (trashContent) await trashUserContent(ids, locals.user!.id);
+      else await handOverContent(ids, toId);
+
       await db.transaction(async (tx: any) => {
-        // Get all collection and global tables from generated schema
-        const tableEntries = Object.entries(schema).filter(([name, table]) => {
-          return (
-            (name.startsWith('collection_') || name.startsWith('global_')) &&
-            table &&
-            typeof table === 'object' &&
-            !name.includes('Relations')
-          ); // Exclude relation tables
-        });
-
-        for (const userId of ids) {
-          if (adoptingUserId) {
-            // Transfer content to adopting user
-            for (const [schemaName, tableSchema] of tableEntries) {
-              try {
-                // Check if table has author column from schema
-                if ('author' in tableSchema) {
-                  await tx.run(sql`
-                    UPDATE ${sql.identifier(schemaName)}
-                    SET author = ${adoptingUserId}
-                    WHERE author = ${userId}
-                  `);
-                }
-
-                // Check if table has last_modified_by column from schema
-                if ('last_modified_by' in tableSchema) {
-                  await tx.run(sql`
-                    UPDATE ${sql.identifier(schemaName)}
-                    SET last_modified_by = ${adoptingUserId}
-                    WHERE last_modified_by = ${userId}
-                  `);
-                }
-              } catch (e: unknown) {
-                log.error(`Error updating table ${schemaName}`, { schemaName, error: e });
-              }
-            }
-          } else {
-            // Cascade delete all content created by this user
-            for (const [schemaName, tableSchema] of tableEntries) {
-              try {
-                // Check if table has author column from schema
-                if ('author' in tableSchema) {
-                  await tx.run(sql`
-                    DELETE FROM ${sql.identifier(schemaName)}
-                    WHERE author = ${userId}
-                  `);
-                }
-              } catch (e: unknown) {
-                log.warn(`Skipping table ${schemaName}`, { schemaName, error: e });
-              }
-            }
-          }
-
-          // Always delete auth data
-          try {
-            await tx.run(sql`DELETE FROM sessions WHERE user_id = ${userId}`);
-            await tx.run(sql`DELETE FROM accounts WHERE user_id = ${userId}`);
-          } catch (e: any) {
-            log.error('Error deleting auth data', { error: e });
-          }
-        }
-
-        // Delete the users
-        await tx.run(sql`DELETE FROM users WHERE id IN ${ids}`);
+        await tx.delete(sessions).where(inArray(sessions.user_id, ids));
+        await tx.delete(accounts).where(inArray(accounts.user_id, ids));
+        await tx.delete(users).where(inArray(users.id, ids));
       });
 
       return { success: true, deletedCount: ids.length };
@@ -108,3 +72,16 @@ export const bulkDeleteUsers = command(
     }
   }
 );
+
+/** Make an admin the author of every item and file whose author is gone. */
+export const adoptOrphans = command('unchecked', async ({ userId }: { userId: string }) => {
+  const { locals } = getRequestEvent();
+  if (locals.user?.role !== 'admin') return { success: false, error: 'Admin access required' };
+  const [found] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, String(userId)))
+    .limit(1);
+  if (!found) return { success: false, error: 'User not found' };
+  return { success: true, adopted: await adoptOrphanedContent(found.id) };
+});

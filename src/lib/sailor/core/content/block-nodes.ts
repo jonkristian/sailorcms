@@ -1,5 +1,8 @@
 import { blockGroupColumns } from '$sailor/generated/block-groups';
 import type { BlockGroupSettings, BlockTypes } from '$sailor/generated/types';
+import { anchorId } from './anchors';
+
+export { anchorId, blockAttrs } from './anchors';
 
 // Pure, client-safe block types + guard. These live here (not in
 // `core/data/read/blocks.ts`, which pulls in `db`) so `.svelte` components can
@@ -14,6 +17,8 @@ export interface BlockWithRelations {
   collection_id: string;
   group_id?: string | null;
   sort: number;
+  /** The id a link can jump to (`#anchor`), set in the block's settings. */
+  anchor?: string | null;
   created_at: Date;
   updated_at: Date;
   [key: string]: any; // Dynamic fields from the block
@@ -65,7 +70,7 @@ export function isBlockGroup(node: BlockOrGroup | TypedBlockOrGroup): boolean {
  * stacking, full-bleed) lives in your stylesheet, written once.
  *
  * Underscored keys become hyphenated attrs (`background_color` → `data-background-color`).
- * Empty / null / false values are skipped.
+ * Empty / null / false values are skipped. The group's anchor becomes its `id`.
  *
  * @example
  * ```svelte
@@ -89,6 +94,11 @@ export function blockGroupAttrs(
   if (!group) return attrs;
   for (const key of blockGroupColumns) {
     const v = group[key];
+    if (key === 'anchor') {
+      const id = anchorId(v);
+      if (id) attrs.id = id;
+      continue;
+    }
     if (v === null || v === undefined || v === '' || v === false) continue;
     attrs[`data-${key.replace(/_/g, '-')}`] = String(v);
   }

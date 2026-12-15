@@ -41,8 +41,8 @@ describe('effectiveFields', () => {
     expect(Object.keys(fields)).toEqual(['last_modified_by', 'email']);
   });
 
-  it('gives blocks their title and sort', () => {
+  it('gives blocks their title, sort and anchor', () => {
     const fields = effectiveFields('block', { fields: { heading: { type: 'string' } } });
-    expect(Object.keys(fields)).toEqual(['title', 'sort', 'heading']);
+    expect(Object.keys(fields)).toEqual(['title', 'sort', 'anchor', 'heading']);
   });
 });

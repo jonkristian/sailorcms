@@ -304,10 +304,19 @@ it maps the group's configured values onto spreadable `data-*` attributes (deriv
 from your fields), so you write the visual mapping **once in CSS** instead of
 per-render. It bakes in no styling — all decisions stay in your stylesheet.
 
+#### Anchors
+
+Every block and group has an anchor, set first in its settings (the settings
+icon on the block or group). It's the id a link jumps to, so `#contact` scrolls
+to the block anchored `contact`. `blockGroupAttrs(group)` gives a group its
+anchor as `id`; spread `blockAttrs(block)` on a block's wrapper for the same.
+Both tidy the anchor into a valid id (`Opening hours` → `opening-hours`), and a
+copied block leaves its anchor behind.
+
 ```svelte
 <script lang="ts">
   import { getBlockTree } from 'sailorcms/utils/data/blocks';
-  import { isBlockGroup, blockGroupAttrs } from 'sailorcms/utils/blocks';
+  import { isBlockGroup, blockGroupAttrs, blockAttrs } from 'sailorcms/utils/blocks';
   import MyBlock from '#lib/blocks/MyBlock.svelte';
 
   let { page } = $props();
@@ -317,10 +326,10 @@ per-render. It bakes in no styling — all decisions stay in your stylesheet.
 {#each tree as node}
   {#if isBlockGroup(node)}
     <div class="group" {...blockGroupAttrs(node)}>
-      {#each node.blocks as b}<MyBlock block={b} />{/each}
+      {#each node.blocks as b}<section {...blockAttrs(b)}><MyBlock block={b} /></section>{/each}
     </div>
   {:else}
-    <MyBlock block={node} />
+    <section {...blockAttrs(node)}><MyBlock block={node} /></section>
   {/if}
 {/each}
 ```

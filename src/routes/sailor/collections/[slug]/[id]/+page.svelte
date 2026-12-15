@@ -24,6 +24,8 @@
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import BlockPicker from 'sailorcms/components/sailor/editor/BlockPicker.svelte';
+  import SettingsPopover from 'sailorcms/components/sailor/editor/SettingsPopover.svelte';
+  import AnchorField from 'sailorcms/components/sailor/editor/AnchorField.svelte';
   import PageRoute from 'sailorcms/components/sailor/editor/PageRoute.svelte';
   import { BlockFocus } from 'sailorcms/components/sailor/editor/block-focus.svelte';
   import {
@@ -1335,6 +1337,14 @@
     dense={power}
     icon={blockIcon(blockTemplate)}
   >
+    {#snippet settings()}
+      <SettingsPopover title={m.editor_block_settings()}>
+        <AnchorField
+          value={item.content.anchor}
+          onChange={(anchor) => handleUpdateBlockContent(item.id, { ...item.content, anchor })}
+        />
+      </SettingsPopover>
+    {/snippet}
     <div class={['flex flex-col', power ? 'gap-4' : 'gap-6']}>
       {#each visibleEntries as [fieldKey, fieldConfig] (fieldKey)}
         <FieldRenderer

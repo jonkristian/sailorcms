@@ -421,6 +421,7 @@ export class CoreGenerator {
     id: ${this.adapter.getPrimaryKeyDefinition()},
     collection_id: ${this.adapter.getTextFieldDefinition('collection_id', { notNull: true })},
     sort: ${this.adapter.getIntegerFieldDefinition('sort', { notNull: true, default: 0 })},
+    anchor: ${this.adapter.getTextFieldDefinition('anchor')},
 ${this.buildGroupConfigColumns()}
     created_at: ${this.adapter.getTimestampDefinition('created_at')},
     updated_at: ${this.adapter.getTimestampDefinition('updated_at')},

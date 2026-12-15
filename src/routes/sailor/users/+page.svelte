@@ -14,6 +14,7 @@
   import UserAvatar from 'sailorcms/components/sailor/UserAvatar.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import UserBulkDeleteDialog from './(components)/UserBulkDeleteDialog.svelte';
+  import OrphanedContentNotice from './(components)/OrphanedContentNotice.svelte';
   import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
   import { useTableFilters } from 'sailorcms/composables/useTableFilters.svelte';
   import { formatTableDate } from 'sailorcms/core/utils/date';
@@ -64,6 +65,10 @@
     showCountBadge={true}
     addButtonAction={() => goto(`/sailor/users/${generateUUID()}`)}
   />
+
+  {#if data.orphanedCount > 0}
+    <OrphanedContentNotice count={data.orphanedCount} candidates={data.transferCandidates} />
+  {/if}
 
   <BulkActionsBar
     selectedCount={selection.selectedCount}
@@ -119,7 +124,9 @@
              only be mangled by capitalising -->
         <RoleBadge role={item.role} />
       {:else if column.key === 'created_at'}
-        <span class="text-muted-foreground text-hint whitespace-nowrap">{formatTableDate(item.created_at, getUserLocale())}</span>
+        <span class="text-muted-foreground text-hint whitespace-nowrap">
+          {formatTableDate(item.created_at, getUserLocale())}
+        </span>
       {:else}
         {item[column.key] || '-'}
       {/if}

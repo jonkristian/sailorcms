@@ -1,6 +1,6 @@
 <script lang="ts">
   import ConfirmDialog from 'sailorcms/components/sailor/dialogs/ConfirmDialog.svelte';
-  import TransferContentField from './TransferContentField.svelte';
+  import TransferContentField, { TRASH } from './TransferContentField.svelte';
   import { m } from '$sailor/i18n';
   import { pluralize } from 'sailorcms/utils/ui/text';
   import { toast } from 'sailorcms/core/ui/toast';
@@ -35,7 +35,8 @@
     try {
       const result = await bulkDeleteUsers({
         ids: userIds,
-        adoptingUserId: adoptingUserId || undefined
+        adoptingUserId: adoptingUserId && adoptingUserId !== TRASH ? adoptingUserId : undefined,
+        trashContent: adoptingUserId === TRASH
       });
       if (result.success) {
         toast.success(m.toast_items_deleted_count({ count: userIds.length, items: users }));
@@ -66,9 +67,5 @@
     onCancel();
   }}
 >
-  <TransferContentField
-    bind:value={adoptingUserId}
-    {candidates}
-    deleteHint={m.users_bulk_transfer_will_delete({ users })}
-  />
+  <TransferContentField bind:value={adoptingUserId} {candidates} />
 </ConfirmDialog>

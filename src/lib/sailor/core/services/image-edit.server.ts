@@ -16,6 +16,7 @@ import {
   isEditableImage,
   normalizeImageEdits,
   parsePreviousCopies,
+  renderedCopyName,
   serializeImageEdits,
   type ImageEdits
 } from '../files/image-edits';
@@ -135,7 +136,10 @@ export class ImageEditService {
       throw new Error(`Cannot edit ${file.mime_type} files`);
     }
     const edits = normalizeImageEdits(input);
-    if (serializeImageEdits(edits) === (file.edits ?? null)) return file;
+    // A file paired by a storage scan has a rendered copy but no edits, so
+    // resetting it still has work to do
+    const resetsCopy = !hasPixelEdits(edits) && !!file.original_path;
+    if (serializeImageEdits(edits) === (file.edits ?? null) && !resetsCopy) return file;
     const originalPath = file.original_path ?? file.path;
     const originalUrl = file.original_url ?? file.url;
     const previous = { path: file.path, url: file.url };
@@ -144,7 +148,7 @@ export class ImageEditService {
     if (hasPixelEdits(edits)) {
       const source = await this.readSource(originalPath, originalUrl);
       const rendered = await this.render(source, edits, file.mime_type);
-      const uploaded = await this.upload(rendered, file.name, file.mime_type);
+      const uploaded = await this.upload(rendered, renderedCopyName(originalPath), file.mime_type);
       update = {
         path: uploaded.path,
         url: uploaded.url,
@@ -222,7 +226,7 @@ export class ImageEditService {
     };
     if (hasPixelEdits(edits)) {
       const rendered = await this.render(source, edits, file.mime_type);
-      const uploaded = await this.upload(rendered, name, file.mime_type);
+      const uploaded = await this.upload(rendered, renderedCopyName(original.path), file.mime_type);
       current = { path: uploaded.path, url: uploaded.url, size: rendered.length };
       originalRef = { original_path: original.path, original_url: original.url };
     }

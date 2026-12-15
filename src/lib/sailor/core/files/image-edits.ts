@@ -154,3 +154,64 @@ export function parsePreviousCopies(value: string | null | undefined): ImageCopy
     return [];
   }
 }
+
+/**
+ * Upload name for a rendered copy of the stored file at `originalPath`: its
+ * stored name with `.edit` before the extension. Storage then names it
+ * `<original>.edit-<suffix>.<ext>`, so a storage scan can pair the two.
+ */
+export function renderedCopyName(originalPath: string): string {
+  const base = originalPath.split('/').pop() ?? originalPath;
+  const dot = base.lastIndexOf('.');
+  return dot > 0 ? `${base.slice(0, dot)}.edit${base.slice(dot)}` : `${base}.edit`;
+}
+
+/** For a rendered copy's stored path, its original's stored name and when it was rendered. */
+function parseRenderedCopy(path: string): { original: string; renderedAt: number } | null {
+  const base = path.split('/').pop() ?? path;
+  const match = base.match(/^(.+)\.edit-([a-z0-9]{5,})(\.[^.]+)$/i);
+  if (!match) return null;
+  // The suffix is the upload time in base 36 and four random characters
+  return { original: match[1] + match[3], renderedAt: parseInt(match[2].slice(0, -4), 36) };
+}
+
+/** A file a storage scan found, and for an edited image, the blobs behind it. */
+export interface ScannedFile<T extends { path: string }> {
+  file: T;
+  /** The upload the image was rendered from. */
+  original?: T;
+  /** Rendered copies a later edit replaced. */
+  previous: T[];
+}
+
+/**
+ * Group files found in storage: an upload and its rendered copies become one
+ * file showing the newest copy, the older ones kept as previous copies. A
+ * copy whose upload isn't among `files` stays a file of its own.
+ */
+export function groupScannedFiles<T extends { path: string }>(files: T[]): ScannedFile<T>[] {
+  const byName = new Map(files.map((file) => [file.path.split('/').pop() ?? file.path, file]));
+  const renders = new Map<T, { file: T; renderedAt: number }[]>();
+  for (const file of files) {
+    const copy = parseRenderedCopy(file.path);
+    const original = copy && byName.get(copy.original);
+    if (!copy || !original) continue;
+    renders.set(original, [
+      ...(renders.get(original) ?? []),
+      { file, renderedAt: copy.renderedAt }
+    ]);
+  }
+  const grouped = new Set([...renders.values()].flat().map((r) => r.file));
+  const out: ScannedFile<T>[] = [];
+  for (const file of files) {
+    if (grouped.has(file)) continue;
+    const copies = renders.get(file);
+    if (!copies) {
+      out.push({ file, previous: [] });
+      continue;
+    }
+    const [newest, ...older] = copies.sort((a, b) => b.renderedAt - a.renderedAt);
+    out.push({ file: newest.file, original: file, previous: older.map((r) => r.file) });
+  }
+  return out;
+}

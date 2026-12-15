@@ -337,6 +337,7 @@ export const blockGroups = sqliteTable(
     id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
     collection_id: text('collection_id').notNull(),
     sort: integer('sort').notNull().default(0),
+    anchor: text('anchor'),
     layout: text('layout'),
     created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
     updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
@@ -721,7 +722,8 @@ export const block_hero = sqliteTable('block_hero', {
   updated_at: integer('updated_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date()),
   deleted_at: integer('deleted_at', { mode: 'timestamp' }),
   deleted_by: text('deleted_by'),
-  title: text('title')
+  title: text('title'),
+  anchor: text('anchor')
 });
 export const block_hero_image = sqliteTable('block_hero_image', {
   id: text('id').primaryKey().notNull().$defaultFn(() => crypto.randomUUID()),
@@ -752,6 +754,7 @@ export const block_cards = sqliteTable('block_cards', {
   deleted_at: integer('deleted_at', { mode: 'timestamp' }),
   deleted_by: text('deleted_by'),
   title: text('title'),
+  anchor: text('anchor'),
   heading: text('heading')
 });
 export const block_cards_cards = sqliteTable('block_cards_cards', {

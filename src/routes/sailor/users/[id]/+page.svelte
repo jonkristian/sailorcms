@@ -12,7 +12,7 @@
   import { Input } from 'sailorcms/components/ui/input/index.js';
   import * as Select from 'sailorcms/components/ui/select/index.js';
   import ConfirmDialog from 'sailorcms/components/sailor/dialogs/ConfirmDialog.svelte';
-  import TransferContentField from '../(components)/TransferContentField.svelte';
+  import TransferContentField, { TRASH } from '../(components)/TransferContentField.svelte';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import UserAvatar from 'sailorcms/components/sailor/UserAvatar.svelte';
   import EditorEyebrow from 'sailorcms/components/sailor/editor/EditorEyebrow.svelte';
@@ -122,7 +122,10 @@
   async function deleteUser() {
     deleteLoading = true;
     try {
-      const result = await postAction('delete', { adoptingUserId });
+      const result = await postAction(
+        'delete',
+        adoptingUserId === TRASH ? { trashContent: 'true' } : { adoptingUserId }
+      );
       if (!result.ok) {
         toast.error(result.error || m.toast_delete_user_failed());
         return;
@@ -307,7 +310,7 @@
 
 <SaveBar {dirty} {saving} onSave={() => save()} onDiscard={discard} />
 
-<!-- Deleting a user hands their content to someone else, or deletes it with them -->
+<!-- Deleting a user hands their content to someone else, or moves it to the trash -->
 <ConfirmDialog
   bind:open={deleteDialogOpen}
   title={m.users_delete_dialog_title()}
@@ -319,11 +322,7 @@
   isLoading={deleteLoading}
   onConfirm={deleteUser}
 >
-  <TransferContentField
-    bind:value={adoptingUserId}
-    candidates={data.availableUsers ?? []}
-    deleteHint={m.users_transfer_will_delete()}
-  />
+  <TransferContentField bind:value={adoptingUserId} candidates={data.availableUsers ?? []} />
 </ConfirmDialog>
 
 <!-- Removing your own admin role -->

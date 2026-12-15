@@ -3,11 +3,7 @@ import { log } from 'sailorcms/core/utils/logger';
 import { db } from 'sailorcms/core/db/index.server';
 import { eq, ne, and } from 'drizzle-orm';
 import { users, accounts, sessions } from '$sailor/generated/schema';
-import {
-  adoptUserContent,
-  deleteUserContent,
-  getUserContentSummary
-} from 'sailorcms/core/services/user-adoption.server';
+import { handOverContent, trashUserContent } from 'sailorcms/core/services/user-content.server';
 import type { User } from '$sailor/generated/types';
 // Database type removed - using any for flexibility
 import type { Actions, PageServerLoad } from './$types';
@@ -52,9 +48,6 @@ export const load: PageServerLoad = async ({ params, locals }) => {
             .where(ne(users.id, userId))
         : [];
 
-    // Get content summary for the user (for deletion confirmation)
-    const contentSummary = user ? await getUserContentSummary(userId) : {};
-
     return {
       // `page.title` is what the layout breadcrumb component reads as the
       // last-segment label. Without it the URL segment (the user's UUID)
@@ -62,8 +55,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
       page: { title: user?.name ?? user?.email ?? 'New user' },
       targetUser: user, // Will be null if not found (create mode)
       isCreateMode: !user,
-      availableUsers,
-      contentSummary
+      availableUsers
     };
   } catch (err) {
     log.error('Failed to load user', { userId }, err as Error);
@@ -72,8 +64,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
       page: { title: 'New user' },
       targetUser: null,
       isCreateMode: true,
-      availableUsers: [],
-      contentSummary: {}
+      availableUsers: []
     };
   }
 };
@@ -311,30 +302,23 @@ export const actions: Actions = {
       });
     }
 
-    // Get form data for adoption option
+    // Their content goes to someone (the admin deleting, by default), or to the trash
     const formData = await request.formData();
-    const adoptingUserId = formData.get('adoptingUserId') as string;
+    const adoptingUserId = String(formData.get('adoptingUserId') || locals.user.id);
+    const trash = formData.get('trashContent') === 'true';
 
     try {
-      // If an adopting user is selected, transfer content
-      if (adoptingUserId && adoptingUserId !== 'null' && adoptingUserId !== '') {
-        // Verify the adopting user exists
+      if (trash) {
+        await trashUserContent([userId], locals.user.id);
+      } else {
         const adoptingUser = await db.query.users.findFirst({
           where: eq(users.id, adoptingUserId),
           columns: { id: true }
         });
-
-        if (!adoptingUser) {
-          return fail(400, {
-            error: 'Selected user to adopt content does not exist'
-          });
+        if (!adoptingUser || adoptingUserId === userId) {
+          return fail(400, { error: 'Selected user to adopt content does not exist' });
         }
-
-        // Transfer content ownership using the new service
-        await adoptUserContent(userId, adoptingUserId);
-      } else {
-        // No adoption - delete all content created by this user
-        await deleteUserContent(userId);
+        await handOverContent([userId], adoptingUserId);
       }
 
       // Delete user and associated auth data

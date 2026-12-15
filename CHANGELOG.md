@@ -2,6 +2,24 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.6.5] - 15 December 2026
+
+### Upgrading
+
+- Run `npx sailor db:update` to add the `anchor` column to block groups and every block table.
+
+### Added
+
+- Anchors on blocks and groups, set first in their settings (a settings icon on each block and group). `blockGroupAttrs` gives a group its anchor as `id`, and the new `blockAttrs(block)` does the same for a block.
+- The Users page shows how many items have no known author and assigns them to a user.
+
+### Changed
+
+- Deleting a user hands their content to you by default, or to another user, or moves it to the trash. It no longer deletes their content.
+- A storage scan pairs an edited image with its original, so they import as one file. Images edited before this still import as two, and their focal point isn't restored.
+- Dark mode: the sidebar and content share one background, cards stand out more, and the teal is darker so white text on it reads better.
+- Notices that aren't warnings, like the one on Users, use teal instead of amber, and their text lines up with their buttons.
+
 ## [2.6.4] - 15 December 2026
 
 ### Fixed

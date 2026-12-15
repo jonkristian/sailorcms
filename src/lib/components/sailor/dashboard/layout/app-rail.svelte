@@ -83,7 +83,7 @@
 
 <nav
   class={[
-    'bg-sidebar text-sidebar-foreground sticky top-0 hidden h-svh shrink-0 flex-col gap-1 py-3 md:flex',
+    'bg-sidebar text-sidebar-foreground dark:border-sidebar-border sticky top-0 hidden h-svh shrink-0 flex-col gap-1 py-3 md:flex dark:border-r',
     expanded ? 'w-60 px-3' : 'w-16 items-center'
   ]}
   aria-label={m.nav_main_label()}

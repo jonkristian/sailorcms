@@ -130,13 +130,13 @@
 }
 
 .dark {
-  --background: #0d1b29;
+  --background: #0b1620;
   --foreground: #e2edf5;
-  --card: #10212f;
+  --card: #112230;
   --card-foreground: #e2edf5;
   --popover: #132a3d;
   --popover-foreground: #e2edf5;
-  --primary: #06a0b4;
+  --primary: #087f8f;
   --primary-foreground: #ffffff;
   --secondary: #132a3d;
   --secondary-foreground: #e2edf5;
@@ -146,9 +146,9 @@
   --accent-foreground: #e2edf5;
   --destructive: #f97066;
   --destructive-soft: #3d1a17;
-  --border: #27445c;
-  --input: #27445c;
-  --input-bg: #10212f;
+  --border: #22394c;
+  --input: #22394c;
+  --input-bg: #112230;
   --ring: #4ec4d3;
   --surface: #132a3d;
 
@@ -163,10 +163,10 @@
   --chart-4: #85a6ff;
   --chart-5: #92aabd;
 
-  --sidebar: #081420;
+  --sidebar: #0b1620;
   --sidebar-foreground: #e2edf5;
   --sidebar-primary: #e2edf5;
-  --sidebar-primary-foreground: #081420;
+  --sidebar-primary-foreground: #0b1620;
   --sidebar-accent: rgb(255 255 255 / 0.08);
   --sidebar-destructive: #f97066; /* a red that reads on the dark sidebar and floating bar */
   --sidebar-accent-foreground: #e2edf5;

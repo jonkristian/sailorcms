@@ -310,6 +310,14 @@ export const BLOCK_CORE_FIELDS = {
     required: true,
     default: 0,
     core: true
+  },
+  anchor: {
+    type: 'string' as const,
+    title: 'Anchor',
+    required: false,
+    core: true,
+    description: 'The id a link can jump to (#anchor), set from the block settings',
+    hidden: true
   }
 } as const;
 

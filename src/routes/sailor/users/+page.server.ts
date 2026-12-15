@@ -6,6 +6,7 @@ import { or, like, desc, count } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
 import type { User } from '$sailor/generated/types';
 import type { Pagination } from 'sailorcms/core/types';
+import { countOrphanedContent } from 'sailorcms/core/services/user-content.server';
 
 type TransferCandidate = Pick<User, 'id' | 'name' | 'email'>;
 
@@ -44,6 +45,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
         .offset((page - 1) * pageSize),
       db.select({ id: users.id, name: users.name, email: users.email }).from(users)
     ]);
+    // Items and files whose author is gone, for admins to reassign
+    const orphanedCount = locals.user?.role === 'admin' ? await countOrphanedContent() : 0;
 
     const totalItems = Number(countResult[0]?.total || 0);
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -52,6 +55,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     return {
       users: userResults as User[],
       transferCandidates: transferCandidates as TransferCandidate[],
+      orphanedCount,
       searchQuery,
       pagination: {
         page: validPage,
@@ -67,6 +71,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     return {
       users: [] as User[],
       transferCandidates: [] as TransferCandidate[],
+      orphanedCount: 0,
       searchQuery,
       pagination: null as Pagination | null
     };

@@ -864,6 +864,14 @@ export const fieldConfigurations = {
           "default": 0,
           "core": true
         },
+        "anchor": {
+          "type": "string",
+          "title": "Anchor",
+          "required": false,
+          "core": true,
+          "description": "The id a link can jump to (#anchor), set from the block settings",
+          "hidden": true
+        },
         "image": {
           "type": "file",
           "label": "Image",
@@ -906,6 +914,14 @@ export const fieldConfigurations = {
           "required": true,
           "default": 0,
           "core": true
+        },
+        "anchor": {
+          "type": "string",
+          "title": "Anchor",
+          "required": false,
+          "core": true,
+          "description": "The id a link can jump to (#anchor), set from the block settings",
+          "hidden": true
         },
         "heading": {
           "type": "string",

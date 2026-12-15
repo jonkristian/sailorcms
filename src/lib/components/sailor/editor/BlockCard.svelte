@@ -34,6 +34,7 @@
     dragAttributes = {},
     touchHandle,
     isDragging = false,
+    settings,
     actions,
     children
   }: {
@@ -59,6 +60,8 @@
     /** Pointer handlers for dragging by touch, spread on the grip. */
     touchHandle?: Record<string, any>;
     isDragging?: boolean;
+    /** The block's settings, first among its tools. */
+    settings?: Snippet;
     /** More quiet actions in the header while open, after the block's tools. */
     actions?: Snippet;
     children?: Snippet;
@@ -116,7 +119,9 @@
         aria-hidden="true"
         class={[
           'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums pointer-coarse:hidden',
-          active ? 'border-primary text-primary' : 'border-muted-foreground/50 text-muted-foreground'
+          active
+            ? 'border-primary text-primary'
+            : 'border-muted-foreground/50 text-muted-foreground'
         ]}
       >
         {index}
@@ -147,8 +152,9 @@
       <!-- The block's tools fade in on hover or focus (always there on touch), so the
            page stays quiet -->
       <span
-        class="flex items-center opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100"
+        class="flex items-center opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-data-[state=open]:opacity-100 pointer-coarse:opacity-100"
       >
+        {@render settings?.()}
         {#if onDuplicate}
           <IconAction icon={Copy} label={m.editor_block_duplicate()} onclick={onDuplicate} />
         {/if}

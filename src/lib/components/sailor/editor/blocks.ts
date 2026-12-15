@@ -72,11 +72,13 @@ export const DETAILS_ID = 'details';
 
 /**
  * A block's content for a copy. Array items lose their ids, so saving the copy
- * creates new rows instead of taking over the original's. Pass a plain object, not a
+ * creates new rows instead of taking over the original's. The anchor stays with the
+ * original, since two blocks can't share an id. Pass a plain object, not a
  * `$state` proxy (use `$state.snapshot`).
  */
 export function copyBlockContent(content: Record<string, any>): Record<string, any> {
   const copy = structuredClone(content);
+  delete copy.anchor;
   for (const [key, value] of Object.entries(copy)) {
     if (Array.isArray(value)) {
       copy[key] = value.map((item) =>

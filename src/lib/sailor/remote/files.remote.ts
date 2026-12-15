@@ -10,7 +10,7 @@ import { StorageProviderFactory } from 'sailorcms/core/services/storage-provider
 import { repairFileURLs } from 'sailorcms/scripts/repair-file-urls';
 import { checkUpload, hashFile, storeUpload } from 'sailorcms/core/files/store.server';
 import { ImageEditService } from 'sailorcms/core/services/image-edit.server';
-import { parsePreviousCopies } from 'sailorcms/core/files/image-edits';
+import { groupScannedFiles, parsePreviousCopies } from 'sailorcms/core/files/image-edits';
 import { fileUses, unusedFileIds } from 'sailorcms/core/files/file-usage.server';
 import {
   listFiles,
@@ -387,32 +387,12 @@ export const repairFileUrls = command(
 export const checkFiles = command('unchecked', async () => {
   if (!(await can('read', 'files'))) return { success: false as const, error: 'Forbidden' };
   try {
-    const stats = { scanned: 0, imported: 0, errors: 0, skipped: 0 };
-
-    // Get storage provider
-    const storageProvider = await StorageProviderFactory.getProvider();
-
-    const isKnown = await knownStoragePaths();
-
-    // Scan storage for files
-    const storageFiles = await storageProvider.listFiles();
-    stats.scanned = storageFiles.length;
-
-    const filesToImport = storageFiles.filter((file) => {
-      const notExists = !isKnown(file.path);
-
-      if (!notExists) {
-        stats.skipped++;
-        return false;
-      }
-      return true;
-    });
-
+    const { stats, found } = await scanStorage();
     return {
       success: true as const,
-      message: `Found ${filesToImport.length} files to import`,
-      stats: { ...stats, imported: filesToImport.length },
-      files: filesToImport.slice(0, 10) // Preview first 10
+      message: `Found ${found.length} files to import`,
+      stats: { ...stats, imported: found.length },
+      files: found.slice(0, 10).map((entry) => entry.file) // Preview first 10
     };
   } catch (error) {
     console.error('Check files failed:', error);
@@ -436,41 +416,30 @@ export const importFiles = command(
     }
 
     try {
-      const stats = { scanned: 0, imported: 0, errors: 0, skipped: 0 };
-
-      // Get storage provider
-      const storageProvider = await StorageProviderFactory.getProvider();
-
-      const isKnown = await knownStoragePaths();
-
-      // Scan storage for files
-      const storageFiles = await storageProvider.listFiles();
-      stats.scanned = storageFiles.length;
-
-      const filesToImport = storageFiles.filter((file) => {
-        const notExists = !isKnown(file.path);
-
-        if (!notExists) {
-          stats.skipped++;
-          return false;
-        }
-        return true;
-      });
+      const { stats, found, storageProvider } = await scanStorage();
 
       if (dryRun) {
         return {
           success: true,
-          message: `Found ${filesToImport.length} files to import`,
-          stats: { ...stats, imported: filesToImport.length },
-          files: filesToImport.slice(0, 10) // Preview first 10
+          message: `Found ${found.length} files to import`,
+          stats: { ...stats, imported: found.length },
+          files: found.slice(0, 10).map((entry) => entry.file) // Preview first 10
         };
       }
 
-      // Import files
-      for (const file of filesToImport) {
+      // Import files. An edited image comes back as one file showing its
+      // newest rendered copy, re-editable from the upload; its edit settings
+      // (focal point and the like) lived in the database and are not restored.
+      for (const { file, original, previous } of found) {
         try {
-          const filename = file.path.split('/').pop() || file.path;
+          const filename = (original ?? file).path.split('/').pop() || file.path;
           const publicUrl = await storageProvider.getPublicUrl(file.path);
+          const copies = await Promise.all(
+            previous.map(async (copy) => ({
+              path: copy.path,
+              url: await storageProvider.getPublicUrl(copy.path)
+            }))
+          );
 
           // Get MIME type from filename
           const ext = filename.includes('.') ? '.' + filename.split('.').pop()?.toLowerCase() : '';
@@ -494,6 +463,13 @@ export const importFiles = command(
             size: file.size || 0,
             path: file.path,
             url: publicUrl,
+            ...(original
+              ? {
+                  original_path: original.path,
+                  original_url: await storageProvider.getPublicUrl(original.path)
+                }
+              : {}),
+            previous_copies: copies.length > 0 ? JSON.stringify(copies) : null,
             author: locals.user?.id || null, // Set current user as author for imported files
             created_at: new Date(),
             updated_at: new Date()
@@ -521,6 +497,21 @@ export const importFiles = command(
     }
   }
 );
+
+/** Files in storage no file row owns, with edited images grouped. */
+async function scanStorage() {
+  const storageProvider = await StorageProviderFactory.getProvider();
+  const isKnown = await knownStoragePaths();
+  const storageFiles = await storageProvider.listFiles();
+  const unknown = storageFiles.filter((file) => !isKnown(file.path));
+  const stats = {
+    scanned: storageFiles.length,
+    imported: 0,
+    errors: 0,
+    skipped: storageFiles.length - unknown.length
+  };
+  return { stats, found: groupScannedFiles(unknown), storageProvider };
+}
 
 /**
  * Every blob a file row owns: its current path and, for edited images, the
