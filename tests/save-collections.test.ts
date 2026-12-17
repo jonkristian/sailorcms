@@ -211,6 +211,23 @@ describe('blocks', () => {
     expect(await db.select().from(schema.block_cards_cards_links)).toMatchObject([{ id: 'cl2' }]);
   });
 
+  it('stores audiences on blocks and groups separated by spaces', async () => {
+    const [hero] = blocks();
+    hero.content = { ...hero.content, audiences: ['developers', 'business'] } as never;
+    await ok(
+      article({ blocks: [hero], blockGroups: [{ id: 'g1', sort: 0, audiences: ['business'] }] })
+    );
+    expect(await db.select().from(schema.block_hero)).toMatchObject([
+      { audiences: 'developers business' }
+    ]);
+    expect(await db.select().from(schema.blockGroups)).toMatchObject([{ audiences: 'business' }]);
+
+    hero.content = { ...hero.content, audiences: [] } as never;
+    await ok(article({ blocks: [hero], blockGroups: [{ id: 'g1', sort: 0, audiences: '' }] }));
+    expect(await db.select().from(schema.block_hero)).toMatchObject([{ audiences: null }]);
+    expect(await db.select().from(schema.blockGroups)).toMatchObject([{ audiences: null }]);
+  });
+
   it('leaves blocks alone when the save sends none', async () => {
     await ok(article({ blocks: blocks() }));
     await ok(article({ title: 'Renamed' }));

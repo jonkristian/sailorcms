@@ -8,6 +8,9 @@
   import IconAction from './editor/IconAction.svelte';
   import SettingsPopover from './editor/SettingsPopover.svelte';
   import AnchorField from './editor/AnchorField.svelte';
+  import AudiencesField from './editor/AudiencesField.svelte';
+  import { audienceLabels, getAudienceConfig } from 'sailorcms/core/settings/audiences';
+  import TagChip from './TagChip.svelte';
   import { m } from '$sailor/i18n';
   import { blockGroupFields } from '$sailor/generated/block-groups';
 
@@ -37,6 +40,8 @@
     onAdd?: () => void;
   } = $props();
 
+  const audienceConfig = getAudienceConfig();
+
   // Settings fields are config-defined (settings.ts blocks.groups → generated).
   // The popover renders whatever the developer declared via FieldRenderer.
   const fieldEntries = $derived(Object.entries(blockGroupFields));
@@ -60,10 +65,20 @@
     {m.block_group_label()}
     <CountPill count={childCount} title={m.block_group_child_count({ count: childCount })} />
   </span>
+  {#each audienceLabels(audienceConfig, group.audiences) as audience (audience)}
+    <TagChip>{audience}</TagChip>
+  {/each}
 
   <div class="ml-auto flex items-center">
     <SettingsPopover title={m.block_group_settings_title()}>
       <AnchorField value={group.anchor} onChange={(anchor) => patch('anchor', anchor)} />
+      {#if audienceConfig}
+        <AudiencesField
+          config={audienceConfig}
+          value={group.audiences}
+          onChange={(audiences) => patch('audiences', audiences)}
+        />
+      {/if}
       {#each fieldEntries as [key, field] (key)}
         <div class="flex flex-col gap-2">
           <span class="text-muted-foreground text-xs">{field.label || key}</span>

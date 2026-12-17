@@ -20,6 +20,7 @@ const TEXTS: Record<string, Partial<Record<Part, () => string>>> = {
   parent_id: { label: m.field_core_parent },
   last_modified_by: { label: m.field_core_last_modified_by },
   anchor: { label: m.field_core_anchor, description: m.field_core_anchor_description },
+  audiences: { label: m.field_core_audiences, description: m.field_core_audiences_description },
   meta_title: {
     label: m.field_seo_meta_title,
     description: m.field_seo_meta_title_description,

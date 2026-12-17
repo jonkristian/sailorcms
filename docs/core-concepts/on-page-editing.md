@@ -2,7 +2,7 @@
 layout: default
 title: On-Page Editing
 parent: Core Concepts
-nav_order: 5
+nav_order: 6
 ---
 
 # On-Page Editing

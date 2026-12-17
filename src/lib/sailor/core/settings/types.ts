@@ -215,9 +215,37 @@ export interface ContentHomeSettings {
   itemSlug: string;
 }
 
+/**
+ * The sides of a site whose visitors see different blocks on the same page:
+ * private and business customers, members and visitors, markets. Every block and
+ * block group gets a setting for which of them it's shown to; none means everyone.
+ *
+ * ```ts
+ * content: {
+ *   audiences: {
+ *     label: 'Shown to',
+ *     options: [
+ *       { value: 'developers', label: 'Developers' },
+ *       { value: 'business', label: 'Business' }
+ *     ],
+ *     default: 'business'
+ *   }
+ * }
+ * ```
+ */
+export interface ContentAudienceSettings {
+  /** The setting's name in the admin. Defaults to 'Shown to', translated. */
+  label?: string;
+  /** The sides, in the order the admin lists them. Values are lowercase letters, digits and hyphens. */
+  options: Array<{ value: string; label: string }>;
+  /** The side a visitor sees before choosing one. Defaults to the first option. */
+  default?: string;
+}
+
 export interface ContentSettings {
   i18n?: ContentI18nSettings;
   home?: ContentHomeSettings;
+  audiences?: ContentAudienceSettings;
 }
 
 // Block group settings. `enabled` (default true) gates the whole feature — the

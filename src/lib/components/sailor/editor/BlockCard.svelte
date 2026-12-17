@@ -9,6 +9,7 @@
   import { m } from '$sailor/i18n';
   import IconAction from './IconAction.svelte';
   import FoldToggle from './FoldToggle.svelte';
+  import TagChip from '../TagChip.svelte';
 
   /**
    * One stop on the page: the item's details or a block. Closed, it's a single row with
@@ -34,6 +35,7 @@
     dragAttributes = {},
     touchHandle,
     isDragging = false,
+    audiences = [],
     settings,
     actions,
     children
@@ -60,6 +62,8 @@
     /** Pointer handlers for dragging by touch, spread on the grip. */
     touchHandle?: Record<string, any>;
     isDragging?: boolean;
+    /** The audiences the block is shown to, by label; empty for everyone. */
+    audiences?: string[];
     /** The block's settings, first among its tools. */
     settings?: Snippet;
     /** More quiet actions in the header while open, after the block's tools. */
@@ -145,6 +149,9 @@
         {title}
       {/if}
     </h2>
+    {#each audiences as audience (audience)}
+      <TagChip>{audience}</TagChip>
+    {/each}
     {#if (!open || !foldable) && summary}
       <p class="text-muted-foreground text-hint min-w-0 truncate">{summary}</p>
     {/if}

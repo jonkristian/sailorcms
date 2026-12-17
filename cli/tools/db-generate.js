@@ -106,8 +106,12 @@ async function generateSchema() {
   // (no block_groups table, no editor UI). Single source of truth, no surprise.
   const groupSettings = settings?.blocks?.groups;
   const groupsEnabled = groupSettings != null && groupSettings.enabled !== false;
-  // `anchor` is a core group column, so a template field by that name is left out
-  const { anchor: _anchor, ...groupFields } = groupsEnabled ? (groupSettings.fields ?? {}) : {};
+  // `anchor` and `audiences` are core group columns, so template fields by those names are left out
+  const {
+    anchor: _anchor,
+    audiences: _audiences,
+    ...groupFields
+  } = groupsEnabled ? (groupSettings.fields ?? {}) : {};
   const { createDatabaseAdapter } = adapterFactoryModule;
   const { toSnakeCase } = stringUtilsModule;
 
@@ -376,8 +380,8 @@ ${groupsEnabled ? "export { blockGroups as blockGroupsTable } from './schema';" 
 
 export const blockGroupFields = ${JSON.stringify(groupFields, null, 2)} as Record<string, any>;
 
-// \`anchor\` is core: every group has one, set first in the group settings.
-export const blockGroupColumns = ['anchor', ...Object.keys(blockGroupFields)];
+// \`anchor\` and \`audiences\` are core: every group has them, set first in the group settings.
+export const blockGroupColumns = ['anchor', 'audiences', ...Object.keys(blockGroupFields)];
 `;
   fs.writeFileSync(path.join(generatedDir, 'block-groups.ts'), content);
 }
@@ -783,6 +787,7 @@ function generateTypes(
   );
   typeDefinitions.push('export interface BlockGroupSettings {');
   typeDefinitions.push('  anchor?: string | null;');
+  typeDefinitions.push('  audiences?: string | null;');
   for (const [name, def] of Object.entries(groupFields)) {
     typeDefinitions.push(`  ${name}?: ${getTypeScriptType(def)} | null;`);
   }

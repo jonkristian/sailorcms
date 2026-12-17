@@ -136,6 +136,7 @@ export interface HeroBlock {
   title?: string;
   sort: number;
   anchor?: string;
+  audiences?: string;
   image?: FileValue | null;
   ctaButtons?: { id: string; text?: string; url?: string }[];
 }
@@ -150,6 +151,7 @@ export interface CardsBlock {
   title?: string;
   sort: number;
   anchor?: string;
+  audiences?: string;
   heading?: string;
   picks?: Article[];
   cards?: { id: string; title?: string; image?: FileValue | null; links?: { id: string; label?: string; url?: string }[] }[];
@@ -189,6 +191,7 @@ export type FileValue = string | File;
 /** A block group's settings (`blocks.groups` in settings.ts), as its node carries them. */
 export interface BlockGroupSettings {
   anchor?: string | null;
+  audiences?: string | null;
   layout?: 'stack' | 'grid' | null;
 }
 

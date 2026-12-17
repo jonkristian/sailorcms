@@ -2,7 +2,7 @@
 layout: default
 title: Field Types
 parent: Core Concepts
-nav_order: 2
+nav_order: 3
 ---
 
 # Field Types Reference

@@ -1,3 +1,10 @@
+---
+layout: default
+title: Template Hooks
+parent: Core Concepts
+nav_order: 2
+---
+
 # Template lifecycle hooks
 
 Declare `hooks: { afterCreate?, afterUpdate? }` on a collection or global template to react to content events without wiring the side-effect into every save endpoint. The killer use cases:

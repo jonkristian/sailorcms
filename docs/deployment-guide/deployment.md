@@ -160,6 +160,6 @@ After successful deployment:
 
 ### Next Steps
 
-- **[Environment Variables](environment-variables.md)** - Complete configuration reference
-- **[Templates Guide](templates.md)** - Set up your content structure
-- **[Utilities](utilities.md)** - Display content in your frontend
+- **[Environment Variables](../environment-variables.md)** - Complete configuration reference
+- **[Templates Guide](../core-concepts/templates.md)** - Set up your content structure
+- **[Utilities](../reference/utilities.md)** - Display content in your frontend

@@ -872,6 +872,14 @@ export const fieldConfigurations = {
           "description": "The id a link can jump to (#anchor), set from the block settings",
           "hidden": true
         },
+        "audiences": {
+          "type": "string",
+          "title": "Shown to",
+          "required": false,
+          "core": true,
+          "description": "The audiences the block is shown to, set from the block settings",
+          "hidden": true
+        },
         "image": {
           "type": "file",
           "label": "Image",
@@ -921,6 +929,14 @@ export const fieldConfigurations = {
           "required": false,
           "core": true,
           "description": "The id a link can jump to (#anchor), set from the block settings",
+          "hidden": true
+        },
+        "audiences": {
+          "type": "string",
+          "title": "Shown to",
+          "required": false,
+          "core": true,
+          "description": "The audiences the block is shown to, set from the block settings",
           "hidden": true
         },
         "heading": {

@@ -26,6 +26,8 @@
   import BlockPicker from 'sailorcms/components/sailor/editor/BlockPicker.svelte';
   import SettingsPopover from 'sailorcms/components/sailor/editor/SettingsPopover.svelte';
   import AnchorField from 'sailorcms/components/sailor/editor/AnchorField.svelte';
+  import AudiencesField from 'sailorcms/components/sailor/editor/AudiencesField.svelte';
+  import { audienceLabels, getAudienceConfig } from 'sailorcms/core/settings/audiences';
   import PageRoute from 'sailorcms/components/sailor/editor/PageRoute.svelte';
   import { BlockFocus } from 'sailorcms/components/sailor/editor/block-focus.svelte';
   import {
@@ -128,6 +130,7 @@
     !data.isNewItem &&
       revisionsKeep('collection', (data.collectionType as any)?.options?.revisions) !== null
   );
+  const audienceConfig = getAudienceConfig();
   let revisionsDialogOpen = $state(false);
 
   // Publish a "history" handler to the admin layout's HeaderRevisionsButton so
@@ -1367,6 +1370,7 @@
     {isDragging}
     dense={power}
     icon={blockIcon(blockTemplate)}
+    audiences={audienceLabels(audienceConfig, item.content.audiences)}
   >
     {#snippet settings()}
       <SettingsPopover title={m.editor_block_settings()}>
@@ -1374,6 +1378,14 @@
           value={item.content.anchor}
           onChange={(anchor) => handleUpdateBlockContent(item.id, { ...item.content, anchor })}
         />
+        {#if audienceConfig}
+          <AudiencesField
+            config={audienceConfig}
+            value={item.content.audiences}
+            onChange={(audiences) =>
+              handleUpdateBlockContent(item.id, { ...item.content, audiences })}
+          />
+        {/if}
       </SettingsPopover>
     {/snippet}
     <div class={['flex flex-col', power ? 'gap-4' : 'gap-6']}>

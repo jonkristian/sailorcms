@@ -324,6 +324,14 @@ export const BLOCK_CORE_FIELDS = {
     core: true,
     description: 'The id a link can jump to (#anchor), set from the block settings',
     hidden: true
+  },
+  audiences: {
+    type: 'string' as const,
+    title: 'Shown to',
+    required: false,
+    core: true,
+    description: 'The audiences the block is shown to, set from the block settings',
+    hidden: true
   }
 } as const;
 

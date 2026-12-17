@@ -2,7 +2,7 @@
 layout: default
 title: Connecting Claude
 parent: Core Concepts
-nav_order: 6
+nav_order: 7
 ---
 
 # Connecting Claude

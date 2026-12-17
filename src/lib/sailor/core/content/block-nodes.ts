@@ -1,8 +1,10 @@
 import { blockGroupColumns } from '$sailor/generated/block-groups';
 import type { BlockGroupSettings, BlockTypes } from '$sailor/generated/types';
 import { anchorId } from './anchors';
+import { audiencesValue } from './audiences';
 
 export { anchorId, blockAttrs } from './anchors';
+export { audiencesOf, shownTo } from './audiences';
 
 // Pure, client-safe block types + guard. These live here (not in
 // `core/data/read/blocks.ts`, which pulls in `db`) so `.svelte` components can
@@ -19,6 +21,8 @@ export interface BlockWithRelations {
   sort: number;
   /** The id a link can jump to (`#anchor`), set in the block's settings. */
   anchor?: string | null;
+  /** The audiences it's shown to, separated by spaces; empty for everyone. */
+  audiences?: string | null;
   created_at: Date;
   updated_at: Date;
   [key: string]: any; // Dynamic fields from the block
@@ -70,7 +74,8 @@ export function isBlockGroup(node: BlockOrGroup | TypedBlockOrGroup): boolean {
  * stacking, full-bleed) lives in your stylesheet, written once.
  *
  * Underscored keys become hyphenated attrs (`background_color` → `data-background-color`).
- * Empty / null / false values are skipped. The group's anchor becomes its `id`.
+ * Empty / null / false values are skipped. The group's anchor becomes its `id`, and its
+ * audiences `data-audiences`, as `blockAttrs` gives a block.
  *
  * @example
  * ```svelte
@@ -97,6 +102,11 @@ export function blockGroupAttrs(
     if (key === 'anchor') {
       const id = anchorId(v);
       if (id) attrs.id = id;
+      continue;
+    }
+    if (key === 'audiences') {
+      const audiences = audiencesValue(v);
+      if (audiences) attrs['data-audiences'] = audiences;
       continue;
     }
     if (v === null || v === undefined || v === '' || v === false) continue;

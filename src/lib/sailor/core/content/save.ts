@@ -9,6 +9,7 @@ import { and, eq, inArray, isNull, max } from 'drizzle-orm';
 import { generateUUID, slugify } from '../utils/common';
 import { findUniqueSlug } from '../utils/unique-slug';
 import { replaceTags, toTagNames } from './tag-writes';
+import { audiencesValue } from './audiences';
 import { cropOption, fileUsesInput, type FileUseInput } from '../files/file-use';
 import {
   childTable,
@@ -519,7 +520,7 @@ export function createSaveModule(deps: SaveDeps) {
       const values: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(group)) {
         if (SYSTEM_COLUMNS.has(key) || key === 'collection_id' || value === undefined) continue;
-        if (hasColumn(t, key)) values[key] = value;
+        if (hasColumn(t, key)) values[key] = key === 'audiences' ? audiencesValue(value) : value;
       }
       values.sort = Number.isFinite(Number(group.sort)) ? Number(group.sort) : i;
       values.updated_at = now;
@@ -608,6 +609,7 @@ export function createSaveModule(deps: SaveDeps) {
     const t = table(mainTable('block', type));
     const { columns, children } = split(fields, content);
     delete columns.sort;
+    if ('audiences' in columns) columns.audiences = audiencesValue(columns.audiences);
     const values = { ...only(columns, t), ...(place ?? {}) };
     if (hasColumn(t, 'updated_at')) values.updated_at = now;
 

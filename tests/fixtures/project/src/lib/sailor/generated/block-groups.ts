@@ -24,5 +24,5 @@ export const blockGroupFields = {
   }
 } as Record<string, any>;
 
-// `anchor` is core: every group has one, set first in the group settings.
-export const blockGroupColumns = ['anchor', ...Object.keys(blockGroupFields)];
+// `anchor` and `audiences` are core: every group has them, set first in the group settings.
+export const blockGroupColumns = ['anchor', 'audiences', ...Object.keys(blockGroupFields)];

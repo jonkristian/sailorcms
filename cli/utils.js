@@ -2,7 +2,7 @@ import fs from 'fs-extra';
 import { config as loadDotenv } from 'dotenv';
 import path from 'path';
 import crypto from 'crypto';
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { matchBracket, insertKey, ensurePath, findKey, removeKey } from './config-edit.js';
 import { SAILOR_SUBPATHS } from '../vite-plugin.js';
@@ -1264,8 +1264,10 @@ export async function generateSchema(targetDir) {
     }
   }
 
-  // Use the CLI command (it now auto-detects and uses tsx when needed)
-  execSync('npx sailor db:generate', {
+  // This package's own CLI, not whichever `sailor` npx finds, so a linked or stale install
+  // can't run another copy's generator. db:generate restarts itself under tsx when needed.
+  const cli = fileURLToPath(new URL('../bin/sailor.js', import.meta.url));
+  execFileSync(process.execPath, [cli, 'db:generate'], {
     cwd: targetDir,
     stdio: 'inherit'
   });

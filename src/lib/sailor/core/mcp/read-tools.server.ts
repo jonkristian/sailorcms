@@ -16,6 +16,8 @@ import { findSearchMatches, uniqueItems } from '../services/search-query.server'
 import { timestampToDate } from '../utils/date';
 import { ToolError, type McpTool } from './protocol';
 import { objectSchema } from './field-schema';
+import { getAudienceConfig } from '../settings/audiences';
+import { audiencesOf } from '../content/audiences';
 import {
   KIND_ENUM,
   STATUS_ENUM,
@@ -118,9 +120,7 @@ const describeType: McpTool = {
             {
               name: block.name,
               description: block.description,
-              content: objectSchema(
-                fieldsOf('block', block.slug) as Record<string, FieldDefinition>
-              )
+              content: blockContentSchema(block.slug)
             }
           ])
         )
@@ -265,6 +265,44 @@ const listItems: McpTool = {
   }
 };
 
+/**
+ * A block type's content schema. `audiences` is a list of the configured sides, and
+ * left out when the site has none.
+ */
+function blockContentSchema(slug: string) {
+  const schema = objectSchema(fieldsOf('block', slug) as Record<string, FieldDefinition>);
+  const properties = schema.properties as Record<string, unknown>;
+  const config = getAudienceConfig();
+  if (!config) {
+    delete properties.audiences;
+  } else {
+    properties.audiences = {
+      type: 'array',
+      items: { type: 'string', enum: config.options.map((o) => o.value) },
+      title: config.label ?? 'Shown to',
+      description: `The sides of the site the block is shown to (${config.options
+        .map((o) => `${o.value}: ${o.label}`)
+        .join(', ')}). Empty or left out shows it to everyone.`
+    };
+  }
+  return schema;
+}
+
+/** Blocks with their audiences as lists, as describe_type gives them, or without when the site has none. */
+function withAudienceLists(blocks: unknown): unknown {
+  if (!Array.isArray(blocks)) return blocks;
+  const configured = !!getAudienceConfig();
+  return blocks.map((block) => {
+    const content = block?.content;
+    if (!content || typeof content !== 'object' || !('audiences' in content)) return block;
+    const { audiences, ...rest } = content;
+    return {
+      ...block,
+      content: configured ? { ...rest, audiences: audiencesOf(audiences) } : rest
+    };
+  });
+}
+
 /** Keys of the stored item that aren't content: timestamps, ids of other rows, editor state. */
 const ITEM_KEYS_KEPT = new Set(['id', 'blocks', 'blockGroups']);
 
@@ -306,6 +344,7 @@ const getItem: McpTool = {
       Object.entries(stored.data).filter(([key]) => key in fields || ITEM_KEYS_KEPT.has(key))
     );
     for (const key of ['author', 'sort', 'last_modified_by']) delete data[key];
+    if ('blocks' in data) data.blocks = withAudienceLists(data.blocks);
     return {
       kind,
       slug,

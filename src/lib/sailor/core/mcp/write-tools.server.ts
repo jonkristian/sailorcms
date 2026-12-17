@@ -25,6 +25,8 @@ import {
   saved,
   stringArg
 } from './tool-kit.server';
+import { getAudienceConfig } from '../settings/audiences';
+import { audiencesOf } from '../content/audiences';
 
 const DATA_DESCRIPTION =
   'Field values by name, in the shape describe_type gives and get_item returns. Fields left out are not changed. Lists (arrays, blocks, many-to-many relations, files, tags) are replaced whole.';
@@ -91,6 +93,24 @@ function checkBlockTypes(data: Record<string, unknown>): void {
         `Unknown blockType ${JSON.stringify(type)}. Block types: ${known.join(', ')}.`
       );
     }
+    checkAudiences((block as { content?: Record<string, unknown> }).content?.audiences);
+  }
+}
+
+/** A block's audiences must be configured sides; a stray value would hide it from everyone. */
+function checkAudiences(value: unknown): void {
+  const given = audiencesOf(value);
+  if (given.length === 0) return;
+  const config = getAudienceConfig();
+  if (!config) {
+    throw new ToolError('This site has no audiences (content.audiences), so blocks take none.');
+  }
+  const sides = config.options.map((o) => o.value);
+  const unknown = given.filter((v) => !sides.includes(v));
+  if (unknown.length) {
+    throw new ToolError(
+      `Unknown audience ${unknown.map((v) => JSON.stringify(v)).join(', ')}. Audiences: ${sides.join(', ')}. Leave it empty for everyone.`
+    );
   }
 }
 
