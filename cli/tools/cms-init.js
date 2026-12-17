@@ -15,6 +15,7 @@ import {
   isCorePackage,
   compileParaglide,
   ensureRailpackConfig,
+  removeStockRouteScaffold,
   rangeMajor,
   KIT3_MIGRATE_HINT
 } from '../utils.js';
@@ -183,6 +184,7 @@ export function registerCoreInit(program) {
           manual.push(...(await migrateLegacySvelteConfig(targetDir)).manual);
           manual.push(...(await ensureTsconfig(targetDir)).manual);
           manual.push(...(await scanKit2Leftovers(targetDir, { fix: true })).manual);
+          manual.push(...(await removeStockRouteScaffold(targetDir)).manual);
           console.log('✅ Files copied successfully');
           compileParaglide(targetDir);
 

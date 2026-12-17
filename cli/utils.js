@@ -1105,6 +1105,60 @@ export async function ensureRailpackConfig(targetDir, { create = true } = {}) {
   return { manual };
 }
 
+/**
+ * `sv create` leaves src/routes/+page.svelte and +layout.svelte, which clash
+ * with Sailor's (site)/ routes: two pages for `/`, and a root layout that also
+ * wraps the admin. Untouched scaffold files are recognised by their content
+ * and can be removed; edited ones need a hand move into (site)/.
+ */
+const STOCK_ROUTE_SCAFFOLD = {
+  '+page.svelte': (src) =>
+    src.includes('<h1>Welcome to SvelteKit</h1>') &&
+    src.replace(/<h1>[\s\S]*?<\/h1>|<p>[\s\S]*?<\/p>/g, '').trim() === '',
+  '+layout.svelte': (src) =>
+    src
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/, (script) =>
+        script
+          .replace(/<\/?script[^>]*>/g, '')
+          .replace(/import favicon from ['"][#$]lib\/assets\/favicon\.svg['"];?/, '')
+          .replace(/import type \{ LayoutProps \} from ['"]\.\/\$types['"];?/, '')
+          .replace(/let \{ children \}(: LayoutProps)? = \$props\(\);?/, '')
+          .trim()
+      )
+      .replace(/<svelte:head>\s*<link rel="icon" href=\{favicon\}\s*\/?>\s*<\/svelte:head>/, '')
+      .replace('{@render children()}', '')
+      .trim() === ''
+};
+
+export async function findRouteScaffoldClash(targetDir) {
+  const routesDir = path.join(targetDir, 'src', 'routes');
+  const clashes = [];
+  for (const [name, isStock] of Object.entries(STOCK_ROUTE_SCAFFOLD)) {
+    const root = path.join(routesDir, name);
+    if (!(await fs.pathExists(path.join(routesDir, '(site)', name)))) continue;
+    if (!(await fs.pathExists(root))) continue;
+    clashes.push({ file: `src/routes/${name}`, stock: isStock(await fs.readFile(root, 'utf8')) });
+  }
+  return clashes;
+}
+
+export async function removeStockRouteScaffold(targetDir) {
+  const manual = [];
+  for (const clash of await findRouteScaffoldClash(targetDir)) {
+    if (clash.stock) {
+      await fs.remove(path.join(targetDir, clash.file));
+      console.log(`✅ Removed ${clash.file} (sv create scaffold, replaced by (site)/)`);
+    } else {
+      manual.push({
+        file: clash.file,
+        name: 'Route clash with (site)/',
+        hint: `Move what you need into src/routes/(site)/ and delete ${clash.file}.`
+      });
+    }
+  }
+  return { manual };
+}
+
 export async function isCorePackage(targetDir) {
   try {
     const pkg = await fs.readJson(path.join(targetDir, 'package.json'));

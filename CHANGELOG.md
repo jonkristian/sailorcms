@@ -2,6 +2,30 @@
 
 All notable changes to SailorCMS are documented here.
 
+## [2.7.0] - 17 December 2026
+
+### Upgrading
+
+- Run `npx sailor core:update` for the new admin messages, then `npx sailor db:update` to add `width` and `height` to files and `crop` to every file field table.
+- Run `npx sailor files:dimensions` once to record sizes for images uploaded before this.
+- Pass file objects to `getImage()` rather than their ids, so per-use crops and focal points apply.
+
+### Added
+
+- Per-use crops: `items: { crop: true }` on a file field, or `crop: { aspectRatio: 16 / 9 }` to lock the shape. Editors crop with **Adjust here** on the picked image; the file itself is never changed, and the crop goes with the block or item.
+- **Adjust here** also sets alt text for one use, on any image field. On the site it comes through as the file's `alt`.
+- Images store their pixel `width` and `height`, shown in file details and the picker. `npx sailor files:dimensions` fills them in for older images.
+- `doctor` lists crops whose field changed its aspect ratio, and `--fix` clears them.
+- MCP: file fields take `{ id, crop, alt_override }` as well as ids, and `list_files` returns image sizes.
+
+### Changed
+
+- Admin thumbnails without a focal point are cropped around the subject instead of the centre.
+- Dark mode: header buttons rest on the lighter teal and darken on hover.
+- `core:init` removes the welcome page and root layout left by `sv create`; edited ones stay and are listed to move into `(site)/`.
+- `doctor --fix` no longer deletes edited root `+page.svelte` / `+layout.svelte` files, only untouched `sv create` ones.
+- Getting started: one-line `sv create` command, `.env` comes filled from `.env.sailor`, `BETTER_AUTH_SECRET` needs at least 32 characters (not exactly 32).
+
 ## [2.6.5] - 15 December 2026
 
 ### Upgrading

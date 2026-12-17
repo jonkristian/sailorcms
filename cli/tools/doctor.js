@@ -19,6 +19,8 @@ import {
   pruneNested,
   stripLegacyDbScripts,
   isCorePackage,
+  findRouteScaffoldClash,
+  removeStockRouteScaffold,
   loadConsumerEnv,
   createConsumerLibsqlClient,
   SAILOR_DIRS_RESOLVED_VIA_PACKAGE,
@@ -179,41 +181,29 @@ async function checkStaleMigratedImports(targetDir) {
 }
 
 async function checkScaffoldRouteClash(targetDir) {
-  const routesDir = path.join(targetDir, 'src', 'routes');
-  const siteDir = path.join(routesDir, '(site)');
-  const conflicts = [];
-  if (await fs.pathExists(path.join(siteDir, '+page.svelte'))) {
-    if (await fs.pathExists(path.join(routesDir, '+page.svelte'))) {
-      conflicts.push('src/routes/+page.svelte');
-    }
-  }
-  if (await fs.pathExists(path.join(siteDir, '+layout.svelte'))) {
-    if (await fs.pathExists(path.join(routesDir, '+layout.svelte'))) {
-      conflicts.push('src/routes/+layout.svelte');
-    }
-  }
-
-  if (conflicts.length === 0) {
+  const clashes = await findRouteScaffoldClash(targetDir);
+  const base = { id: 'routes:scaffold-clash', label: 'sv-create scaffold clash with (site)/' };
+  if (clashes.length === 0) {
     return {
-      id: 'routes:scaffold-clash',
-      label: 'sv-create scaffold clash with (site)/',
+      ...base,
       ok: true,
       message: 'no top-level scaffold conflicting with (site)/',
       fixable: false
     };
   }
 
+  const edited = clashes.filter((c) => !c.stock);
+  const lines = clashes.map(
+    (c) =>
+      `    ${c.file}${c.stock ? '' : ' (edited: move what you need into (site)/, then delete it)'}`
+  );
   return {
-    id: 'routes:scaffold-clash',
-    label: 'sv-create scaffold clash with (site)/',
+    ...base,
     ok: false,
-    message: `top-level scaffold collides with (site)/ — SvelteKit can't generate a route table\n${conflicts.map((c) => `    ${c}`).join('\n')}`,
-    fixable: true,
+    message: `top-level routes collide with (site)/\n${lines.join('\n')}`,
+    fixable: edited.length === 0,
     fix: async () => {
-      for (const rel of conflicts) {
-        await fs.remove(path.join(targetDir, rel));
-        console.log(`  removed ${rel}`);
-      }
+      await removeStockRouteScaffold(targetDir);
     }
   };
 }

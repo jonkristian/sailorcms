@@ -10,12 +10,14 @@ Get Sailor running in your SvelteKit project in minutes.
 
 ## Installation
 
-If you don't have a SvelteKit project yet, scaffold one first (pick the `adapter-node` option when prompted):
+If you don't have a SvelteKit project yet, scaffold one first:
 
 ```bash
-npx sv create your-app
+npx sv create your-app --template minimal --types ts --add sveltekit-adapter="adapter:node"
 cd your-app
 ```
+
+Leave out the `tailwindcss`, `drizzle` and `better-auth` add-ons; Sailor sets those up itself. `core:init` removes the welcome page and root layout that `sv create` adds, since your site's routes live in `src/routes/(site)/`. If you've already edited them, it leaves them in place and asks you to move them.
 
 Then install Sailor:
 
@@ -41,7 +43,7 @@ The installer will:
 
 ## Environment Setup
 
-`core:init` creates a `.env` for you (when one didn't already exist) with a freshly generated `BETTER_AUTH_SECRET` and `DATABASE_URL=file:./sailor.sqlite`. The full annotated reference lives in `.env.sailor` — copy any extras you need (Turso/Postgres URL, S3 storage, SMTP, OAuth) into `.env`.
+`core:init` creates a `.env` for you (when one didn't already exist) from the annotated `.env.sailor` reference, with a freshly generated `BETTER_AUTH_SECRET` and `DATABASE_URL=file:./sailor.sqlite`. Fill in the extras you need (Turso/Postgres URL, S3 storage, SMTP, OAuth) right there.
 
 If you already had a `.env`, the installer leaves it alone. In that case make sure it has at minimum:
 
@@ -154,7 +156,7 @@ This happens when migration tracking thinks migrations are applied but the DB sc
 
 **Authentication issues?**
 
-- Ensure `BETTER_AUTH_SECRET` is exactly 32 characters
+- Ensure `BETTER_AUTH_SECRET` is at least 32 characters
 - Regenerate secret with `openssl rand -base64 32`
 - Clear browser cookies and try again
 
