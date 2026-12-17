@@ -31,7 +31,7 @@ Run `npx sailor db:update` after adding it. One audience setting per site.
 
 - **Shown to** sits under the anchor in each block's and group's settings (the settings icon). Tick the sides it's for; none ticked shows it to everyone, which is also what a new block gets.
 - Blocks and groups for some sides only show those sides as tags.
-- **Viewing as** above the page route shows only what the chosen side sees, in the route and the editor. Blocks keep their page numbers, so the gaps show where the other sides' blocks are.
+- The **audience menu** in the editor's header, after the language, shows only what the chosen side sees, in the page route and the editor. Blocks keep their page numbers, so the gaps show where the other sides' blocks are.
 - Blocks belong to their translation, so each language sets its sides on its own blocks.
 - MCP: `describe_type` lists the sides, `get_item` returns `audiences` as a list, and `update_item` takes one (`[]` for everyone). An unknown side is refused.
 

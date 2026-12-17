@@ -12,6 +12,7 @@
   import WaveHeader from './harbour/WaveHeader.svelte';
   import Breadcrumbs from './Breadcrumbs.svelte';
   import HeaderActions from './HeaderActions.svelte';
+  import HeaderDivider from './HeaderDivider.svelte';
   import Kbd from './Kbd.svelte';
   import { inDialog, isPower, isTyping } from './editor/editor-layout.svelte';
   import { headerMainDark } from './header-buttons';
@@ -86,6 +87,9 @@
   // Below md the icon actions fold into one menu
   const phone = new MediaQuery('max-width: 767px', false);
   // Only with something in it: the page's actions, fold, previews or history
+  const hasItemActions = $derived(
+    !!(page.data.headerActions as unknown[] | undefined)?.length || !!headerRevisions.openHandler
+  );
   const hasIconActions = $derived(
     !!actions ||
       showExpandCollapseButton ||
@@ -150,6 +154,10 @@
       onclick={handleExpandCollapse}
     />
   {/if}
+  <!-- The page's own view tools, then the item's: previews and revisions -->
+  {#if (actions || showExpandCollapseButton) && hasItemActions}
+    <HeaderDivider />
+  {/if}
   <HeaderActions />
 {/snippet}
 
@@ -212,7 +220,9 @@
         {/if}
         <!-- One line: a long title ends in an ellipsis (the whole of it is the tooltip),
              the count stays in view after it -->
-        <div class="col-start-1 row-start-2 flex min-w-0 items-center gap-3 self-center md:self-auto">
+        <div
+          class="col-start-1 row-start-2 flex min-w-0 items-center gap-3 self-center md:self-auto"
+        >
           <h1
             class="truncate text-[22px] leading-tight font-extrabold tracking-tight sm:text-[28px]"
             title={title || undefined}

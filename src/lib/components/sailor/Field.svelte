@@ -15,9 +15,9 @@
 
 <div class="flex flex-col gap-2">
   {#if id}
-    <label for={id} class="text-sm font-semibold">{label}</label>
+    <label for={id} class="text-muted-foreground text-sm font-medium">{label}</label>
   {:else}
-    <span class="text-sm font-semibold">{label}</span>
+    <span class="text-muted-foreground text-sm font-medium">{label}</span>
   {/if}
   {@render children()}
   {#if hint}<p class="text-muted-foreground text-hint">{hint}</p>{/if}

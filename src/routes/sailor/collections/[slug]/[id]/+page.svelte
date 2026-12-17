@@ -24,7 +24,6 @@
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import BlockPicker from 'sailorcms/components/sailor/editor/BlockPicker.svelte';
-  import * as Select from 'sailorcms/components/ui/select/index.js';
   import SettingsPopover from 'sailorcms/components/sailor/editor/SettingsPopover.svelte';
   import AnchorField from 'sailorcms/components/sailor/editor/AnchorField.svelte';
   import AudiencesField from 'sailorcms/components/sailor/editor/AudiencesField.svelte';
@@ -548,22 +547,9 @@
   });
   const stopPosition = $derived(new Map(stops.map((stop, i) => [stop.id, i + 1])));
 
-  // Focus mode: the focused stops, with each run of hidden ones folded into one row
-  const focusRows = $derived.by(() => {
-    const rows: ({ stop: RouteStop } | { hidden: RouteStop[] })[] = [];
-    let hidden: RouteStop[] = [];
-    for (const stop of stops) {
-      if (!focus.has(stop.id)) {
-        hidden.push(stop);
-        continue;
-      }
-      if (hidden.length) rows.push({ hidden });
-      hidden = [];
-      rows.push({ stop });
-    }
-    if (hidden.length) rows.push({ hidden });
-    return rows;
-  });
+  // Focus mode: the focused stops, out of those the side being viewed as sees
+  const inView = $derived(stops.filter((stop) => !unseen.has(stop.id)));
+  const focusedStops = $derived(inView.filter((stop) => focus.has(stop.id)));
 
   // insertAfter counts blocks; -1 means before the first one, right after Details
   const pickerWhere = $derived.by(() => {
@@ -1528,30 +1514,6 @@
     {#if sideView === 'items'}
       <ItemsPanel collectionSlug={data.slug} name={itemsName} currentId={data.page?.id} />
     {:else}
-      {#if audienceConfig}
-        <!-- '*' stands for everyone: side values are slugs, so it can't clash -->
-        <label class="flex items-center gap-2">
-          <span class="text-muted-foreground shrink-0 text-xs">{m.audiences_viewing_as()}</span>
-          <Select.Root
-            type="single"
-            value={viewingAs ?? '*'}
-            onValueChange={(side: string) => (viewingAs = side === '*' ? null : side)}
-          >
-            <Select.Trigger size="sm" class="min-w-0 flex-1 font-semibold">
-              <span class="truncate">
-                {audienceConfig.options.find((o) => o.value === viewingAs)?.label ??
-                  m.audiences_everyone()}
-              </span>
-            </Select.Trigger>
-            <Select.Content>
-              <Select.Item value="*">{m.audiences_everyone()}</Select.Item>
-              {#each audienceConfig.options as option (option.value)}
-                <Select.Item value={option.value}>{option.label}</Select.Item>
-              {/each}
-            </Select.Content>
-          </Select.Root>
-        </label>
-      {/if}
       <PageRoute
         {stops}
         {unseen}
@@ -1617,6 +1579,9 @@
         locales={data.localized ? data.availableLocales : []}
         current={data.currentLocale}
         translated={data.translatedLocales}
+        audience={audienceConfig && data.hasBlocks
+          ? { config: audienceConfig, value: viewingAs, onChange: (side) => (viewingAs = side) }
+          : null}
       />
     {/snippet}
     {#snippet primary()}
@@ -1659,22 +1624,19 @@
     {/if}
 
     {#if focus.active}
-      {#each focusRows as row ('stop' in row ? row.stop.id : `hidden-${row.hidden[0].id}`)}
-        {#if 'stop' in row}
-          {@render stopCard(row.stop)}
-        {:else}
-          <button
-            type="button"
-            onclick={() => focus.add(...row.hidden.map((stop) => stop.id))}
-            class="text-muted-foreground hover:text-foreground text-hint flex items-center gap-3 py-1"
-          >
-            <span class="border-border flex-1 border-t border-dashed"></span>
-            {row.hidden.length === 1
-              ? m.editor_focus_hidden_one({ name: row.hidden[0].name })
-              : m.editor_focus_hidden_many({ count: row.hidden.length })}
-            <span class="border-border flex-1 border-t border-dashed"></span>
-          </button>
-        {/if}
+      <!-- Says the editor is narrowed, and the way back when the route is out of view -->
+      <p class="text-muted-foreground text-hint flex items-center gap-2">
+        {m.editor_focus_showing({ shown: focusedStops.length, total: inView.length })}
+        <button
+          type="button"
+          onclick={() => focus.clear()}
+          class="text-primary hover:text-foreground font-semibold"
+        >
+          {m.editor_focus_show_all()}
+        </button>
+      </p>
+      {#each focusedStops as stop (stop.id)}
+        {@render stopCard(stop)}
       {/each}
     {:else if data.hasBlocks}
       {#if hasDetails}

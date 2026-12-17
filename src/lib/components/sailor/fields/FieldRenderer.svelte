@@ -148,7 +148,11 @@
     aria-describedby={composite ? describedBy : undefined}
   >
     {#if field.showLabel !== false}
-      <Label id={labelId} for={composite || showingValue ? undefined : inputId}>
+      <Label
+        id={labelId}
+        for={composite || showingValue ? undefined : inputId}
+        class="text-muted-foreground"
+      >
         {adminFieldLabel(fieldKey, field)}
         {#if field.required}
           <span class="text-primary" aria-hidden="true">*</span>

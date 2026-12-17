@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import Eye from '@lucide/svelte/icons/eye';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
   import PayloadPreview from './PayloadPreview.svelte';
   import HeaderActionButton from './HeaderActionButton.svelte';
   import HeaderRevisionsButton from './HeaderRevisionsButton.svelte';
@@ -17,7 +17,7 @@
   {#if action.type === 'payload-preview'}
     <PayloadPreview {...action.props as any} />
   {:else if action.type === 'preview-link'}
-    <HeaderActionButton icon={Eye} title={action.props.title} href={action.props.href} />
+    <HeaderActionButton icon={ExternalLink} title={action.props.title} href={action.props.href} />
   {/if}
 {/each}
 <HeaderRevisionsButton />

@@ -138,16 +138,17 @@
 
 /* Blockquotes */
 .ProseMirror blockquote {
-  border-left: 3px solid #ddd;
+  border-left: 3px solid var(--border);
   margin: 0.75em 0;
   padding-left: 1em;
   font-style: italic;
-  color: #666;
+  color: var(--muted-foreground);
 }
 
 /* Code */
 .ProseMirror code {
-  background-color: #f1f1f1;
+  background-color: var(--muted);
+  color: var(--foreground);
   padding: 0.2em 0.4em;
   border-radius: 3px;
   font-family: monospace;
@@ -155,7 +156,7 @@
 }
 
 .ProseMirror pre {
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: var(--muted);
   padding: 1em;
   border-radius: 4px;
   overflow-x: auto;
@@ -169,12 +170,12 @@
 
 /* Links */
 .ProseMirror a {
-  color: #3b82f6;
+  color: var(--primary);
   text-decoration: underline;
 }
 
 .ProseMirror a:hover {
-  color: #1d4ed8;
+  text-decoration-thickness: 2px;
 }
 
 /* Text alignment */
@@ -205,7 +206,7 @@
 }
 
 .ProseMirror img.ProseMirror-selectednode {
-  outline: 2px solid #3b82f6;
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -317,7 +318,7 @@
 
 /* Empty paragraph placeholder */
 .ProseMirror p.is-editor-empty:first-child::before {
-  color: #adb5bd;
+  color: var(--muted-foreground);
   content: attr(data-placeholder);
   float: left;
   height: 0;
