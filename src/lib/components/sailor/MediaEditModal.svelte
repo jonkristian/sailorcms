@@ -203,6 +203,8 @@
             <img
               src={file.url}
               alt={file.alt || file.name}
+              width={file.width ?? undefined}
+              height={file.height ?? undefined}
               class="max-h-96 w-auto max-w-full object-contain"
             />
           </div>

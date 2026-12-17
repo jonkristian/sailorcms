@@ -29,6 +29,8 @@ function summary(file: FileType) {
     name: file.name,
     mimeType: file.mime_type,
     size: file.size,
+    width: file.width ?? null,
+    height: file.height ?? null,
     url: file.url,
     alt: file.alt,
     title: file.title,

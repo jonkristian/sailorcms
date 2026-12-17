@@ -10,7 +10,7 @@
   import X from '@lucide/svelte/icons/x';
   import { formatDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
+  import { formatDimensions, formatFileSize, type FileType } from 'sailorcms/core/files/file';
   import { toast } from 'sailorcms/core/ui/toast';
   import { getFiles } from 'sailorcms/remote/files.remote.js';
   import { FilePicking, libraryPage, pickedFiles } from 'sailorcms/core/files/file-picking.svelte';
@@ -295,7 +295,9 @@
             <div class="flex flex-col gap-1 text-sm">
               <p class="font-medium break-words">{previewFile.name}</p>
               <p class="text-muted-foreground">
-                {formatFileSize(previewFile.size ?? 0)}{previewFile.created_at
+                {formatFileSize(previewFile.size ?? 0)}{formatDimensions(previewFile)
+                  ? ` · ${formatDimensions(previewFile)}`
+                  : ''}{previewFile.created_at
                   ? ` · ${formatDate(previewFile.created_at, getUserLocale())}`
                   : ''}
               </p>

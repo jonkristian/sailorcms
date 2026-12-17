@@ -2,6 +2,7 @@
 // the write tools take it: the admin editor's save payload.
 
 import type { FieldDefinition } from '../types';
+import { cropOption } from '../files/file-use';
 
 type JsonSchema = Record<string, unknown>;
 
@@ -15,12 +16,61 @@ function targetOf(field: FieldDefinition): string {
   return 'the related type';
 }
 
+/**
+ * A use's own settings, as get_item shows a use that has any. A plain id
+ * keeps whatever the use has; an object sets what it sends, null clears.
+ */
+function fileUseSchema(field: FieldDefinition): JsonSchema {
+  const option = cropOption(field);
+  const shape = option?.aspectRatio
+    ? ` Locked to ${Math.round(option.aspectRatio * 1000) / 1000} (width / height in pixels): ` +
+      `make the region that shape in the image's pixels (list_files gives width and height).`
+    : '';
+  return {
+    type: 'object',
+    properties: {
+      id: { type: 'string' },
+      alt_override: {
+        type: ['string', 'null'],
+        description: "Alt text for this use only; null uses the file's own"
+      },
+      ...(option
+        ? {
+            crop: {
+              type: ['object', 'null'],
+              description:
+                'Crop for this use only, in fractions (0 to 1) of the image; null shows the whole image.' +
+                shape,
+              properties: {
+                x: { type: 'number' },
+                y: { type: 'number' },
+                width: { type: 'number' },
+                height: { type: 'number' }
+              },
+              required: ['x', 'y', 'width', 'height']
+            }
+          }
+        : {})
+    },
+    required: ['id'],
+    description: 'A file id with settings for this use; a plain id keeps the settings it has'
+  };
+}
+
 function fileSchema(field: FieldDefinition): JsonSchema {
   const options = (field.items as { multiple?: boolean } | undefined) ?? field.file;
   const id = 'a file id from list_files or upload_file';
+  const use = fileUseSchema(field);
   return options?.multiple
-    ? { type: 'array', items: { type: 'string' }, description: `File ids: ${id}` }
-    : { type: 'string', description: `${id[0].toUpperCase()}${id.slice(1)}, or "" for none` };
+    ? {
+        type: 'array',
+        items: { anyOf: [{ type: 'string' }, use] },
+        description: `Files in order: ${id}, or { id, ... } to set this use's own settings`
+      }
+    : {
+        anyOf: [{ type: 'string' }, use],
+        description: `${id[0].toUpperCase()}${id.slice(1)} ("" for none), or { id, ... } to set this use's own settings`
+      };
 }
 
 function typeSchema(field: FieldDefinition): JsonSchema {

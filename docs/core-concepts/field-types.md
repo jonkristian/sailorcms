@@ -168,19 +168,56 @@ File upload with type restrictions.
 }
 ```
 
+**Crop per use:**
+
+Editors can crop a picked image for one spot without changing the file, with
+**Adjust here** on the image in the field. Turn it on where a layout shows the
+image at a set shape:
+
+```typescript
+{
+  type: 'file',
+  label: 'Background Image',
+  items: {
+    fileType: 'image',
+    crop: { aspectRatio: 16 / 9 } // or `true` for a free crop
+  }
+}
+```
+
+- With `aspectRatio` the crop is locked to that shape. Use the ratio the site
+  renders, and pass the same `aspectRatio` to `getImage()`.
+- The crop belongs to this use: deleting the block or removing the image
+  removes it, and the file in the media library is never changed. Uses without
+  a crop show the file's own edits and focal point.
+- If you change `aspectRatio` later, existing crops no longer fit. They are
+  ignored, so the image falls back to the whole file, and the field marks them
+  **Crop again**.
+- Turning `crop` off hides the tool and ignores stored crops without deleting
+  them.
+
+**Adjust here** also sets alt text for this use only, on any image field.
+
 **File Objects** (returned in frontend):
 
 ```javascript
 {
   id: "file-uuid",
+  name: "image.jpg",
   url: "https://bucket.s3.amazonaws.com/image.jpg",
-  alt: "Alt text",
-  filename: "image.jpg",
-  original_name: "My Image.jpg",
+  alt: "Alt text",           // this use's alt text when set, else the file's
+  title: "Title",
+  mime_type: "image/jpeg",
   size: 1024768,
-  mime_type: "image/jpeg"
+  width: 2400,               // pixels, null for non-images
+  height: 1600,
+  alt_override: null,        // this use's own alt text, if any
+  crop: null                 // this use's crop, if any; getImage() applies it
 }
 ```
+
+Pass the file object, not its id, to `getImage()` so the crop and focal point
+apply.
 
 ## Content Fields
 

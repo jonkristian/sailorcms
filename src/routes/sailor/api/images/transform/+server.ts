@@ -5,6 +5,7 @@ import { S3StorageService } from 'sailorcms/core/services/storage-s3.server';
 import { getFileObject } from 'sailorcms/utils/files/server';
 import { log } from 'sailorcms/core/utils/logger';
 import { focusApplies, focusOf, parseFocusParam } from 'sailorcms/core/files/image-edits';
+import { parseCropParam } from 'sailorcms/core/files/file-use';
 
 function isVector(file: { mime_type?: string | null; path?: string | null }): boolean {
   return file.mime_type === 'image/svg+xml' || /\.svg$/i.test(file.path ?? '');
@@ -33,6 +34,9 @@ export const GET: RequestHandler = async ({ url }) => {
     const position = url.searchParams.get('position') || undefined;
     const transform = url.searchParams.get('transform') !== 'false'; // Default to true unless explicitly set to false
     let focus = parseFocusParam(url.searchParams.get('focus'));
+    // A use's own crop: cut first, then resize. The focal point belongs to the
+    // whole image, so it does not apply inside a crop.
+    const crop = parseCropParam(url.searchParams.get('crop'));
 
     // Require either id or path parameter
     if (!fileId && !imagePath) {
@@ -144,8 +148,9 @@ export const GET: RequestHandler = async ({ url }) => {
       format,
       resize,
       position,
+      crop,
       // Dropped where it changes nothing, so it does not split the cache.
-      focus: focus && focusApplies({ width, height, resize }) ? focus : undefined
+      focus: !crop && focus && focusApplies({ width, height, resize }) ? focus : undefined
     };
     const cachedUrl = await ImageProcessor.getCacheRedirectUrl(fullImagePath, transformOptions);
     if (cachedUrl) {

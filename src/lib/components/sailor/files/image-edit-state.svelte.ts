@@ -104,6 +104,16 @@ export class ImageEditState {
     };
   }
 
+  /**
+   * Lock to `value` once the image is loaded: a crop that already has that
+   * shape is kept, anything else becomes the largest box of it.
+   */
+  lockAspect(value: number) {
+    const shape = (this.crop.width * this.frameW) / (this.crop.height * this.frameH);
+    if (Math.abs(shape - value) / value < 0.01) this.aspect = value;
+    else this.setAspect(value);
+  }
+
   reset() {
     this.rotate = 0;
     this.flipH = false;

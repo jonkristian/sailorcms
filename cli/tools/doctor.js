@@ -39,6 +39,7 @@ import {
   moveToTranslation
 } from './i18n-owners.js';
 import { loadTemplates } from './templates.js';
+import { clearStaleCrops, findStaleCrops } from './file-crops.js';
 
 const SOURCE_EXTS = new Set(['.svelte', '.ts', '.js', '.tsx', '.jsx', '.mjs', '.cjs']);
 
@@ -1175,6 +1176,50 @@ async function checkOrphanedChildren(targetDir) {
   };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Stale per-use crops
+//
+// A file field's `crop.aspectRatio` changed after editors cropped. The site
+// ignores those crops and the field marks them "Crop again"; this lists them.
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function checkStaleCrops(targetDir) {
+  const id = 'files:stale-crops';
+  const label = 'Image crops that no longer fit their field';
+  const db = await openLibsqlClientForDoctor(targetDir);
+  if (!db) {
+    return {
+      id,
+      label,
+      ok: true,
+      message: 'DATABASE_URL unset or Postgres — skipping (sqlite/libsql only)',
+      fixable: false
+    };
+  }
+
+  const found = await findStaleCrops(db, await loadTemplates(targetDir));
+  if (found.length === 0) {
+    return { id, label, ok: true, message: 'every crop fits its field', fixable: false };
+  }
+
+  const detail = found.map(
+    (f) => `    ${f.kind}:${f.slug} — ${f.path}: ${f.count} crop(s), field is now ${f.ratio}`
+  );
+  return {
+    id,
+    label,
+    ok: false,
+    message:
+      `the field's aspect ratio changed after these were cropped, so they show the whole ` +
+      `image; the field marks each one "Crop again"\n${detail.join('\n')}\n` +
+      `    Re-crop them in the editor, or --fix clears them (the site already ignores them).`,
+    fixable: true,
+    fix: async () => {
+      await clearStaleCrops(db, found);
+    }
+  };
+}
+
 /**
  * The statuses a template declares for itself (`status` with `options`), by
  * main table, with its default. Tables not listed take published|draft.
@@ -1454,6 +1499,7 @@ const DATABASE_CHECKS = new Set([
   checkFlatGlobalIdMismatch,
   checkLegacyContentStatus,
   checkOrphanedChildren,
+  checkStaleCrops,
   checkAccountIssuer,
   checkCredentialAccountId
 ]);
@@ -1479,6 +1525,7 @@ const CHECKS = [
   checkFlatGlobalIdMismatch,
   checkLegacyContentStatus,
   checkOrphanedChildren,
+  checkStaleCrops,
   checkAccountIssuer,
   checkCredentialAccountId
 ];

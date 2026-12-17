@@ -13,6 +13,7 @@ import { registerDbBackup } from './tools/db-backup.js';
 import { registerDbRestore } from './tools/db-restore.js';
 import { registerDbSeed } from './tools/db-seed.js';
 import { registerSearchReindex } from './tools/search-reindex.js';
+import { registerFilesDimensions } from './tools/files-dimensions.js';
 import { registerDbRepairTimestamps } from './tools/db-repair-timestamps.js';
 import { registerDbRepair } from './tools/db-repair.js';
 import { registerDbRepairAccounts } from './tools/db-repair-accounts.js';
@@ -53,6 +54,9 @@ import { registerContentPurgeLocale } from './tools/content-purge-locale.js';
 
   // search:* — index management
   registerSearchReindex(program);
+
+  // files:* — media library maintenance
+  registerFilesDimensions(program);
 
   // content:* — content lifecycle (locale purge, etc.)
   registerContentPurgeLocale(program);

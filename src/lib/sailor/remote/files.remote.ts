@@ -9,6 +9,7 @@ import { liveOnly } from 'sailorcms/core/db/soft-delete';
 import { StorageProviderFactory } from 'sailorcms/core/services/storage-provider.server';
 import { repairFileURLs } from 'sailorcms/scripts/repair-file-urls';
 import { checkUpload, hashFile, storeUpload } from 'sailorcms/core/files/store.server';
+import { readImageDimensions } from 'sailorcms/core/files/dimensions.server';
 import { ImageEditService } from 'sailorcms/core/services/image-edit.server';
 import { groupScannedFiles, parsePreviousCopies } from 'sailorcms/core/files/image-edits';
 import { fileUses, unusedFileIds } from 'sailorcms/core/files/file-usage.server';
@@ -684,6 +685,7 @@ export const replaceFile = command(
           path: stored.path,
           url: stored.url,
           hash: await hashFile(file),
+          ...(await readImageDimensions(new Uint8Array(await file.arrayBuffer()), file.type)),
           edits: null,
           original_path: null,
           original_url: null,

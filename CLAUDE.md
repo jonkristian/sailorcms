@@ -17,7 +17,7 @@ Status: 2.4.x, experimental/beta. Uses experimental SvelteKit remote functions a
 - `npm run format` — prettier write
 - `npm run build` — production build (adapter-node)
 - `npx sailor db:update` — regenerate schema + types + apply migrations from `templates/`. **Run after any template change.**
-- `npx sailor <cmd>` or `bun cli/index.js <cmd>` — full CLI (`core:*`, `db:*`, `users:*`, `content:purge-locale`, `search:reindex`, `doctor`, `dev:sync-ui`).
+- `npx sailor <cmd>` or `bun cli/index.js <cmd>` — full CLI (`core:*`, `db:*`, `users:*`, `content:purge-locale`, `search:reindex`, `files:dimensions`, `doctor`, `dev:sync-ui`).
 
 For UI-facing changes, run the dev server and exercise the feature; `npm test` covers the content storage and save modules only.
 

@@ -14,18 +14,24 @@
 
   /**
    * Editing surface for an `ImageEditState`: the image with crop, rotate,
-   * flip and focal point tools. Saving is up to the owner of the state.
+   * flip and focal point tools, or with `tools="crop"` the crop alone (a file
+   * field's per-use crop). Saving is up to the owner of the state.
    */
   let {
     editor,
     src,
     alt = '',
+    tools = 'all',
+    lockAspect = null,
     disabled = false
   }: {
     editor: ImageEditState;
-    /** The unedited upload; edits are drawn on top of it. */
+    /** The image the edits apply to: the upload, or for a per-use crop the edited file. */
     src: string;
     alt?: string;
+    tools?: 'all' | 'crop';
+    /** Crop aspect (width / height) the crop is held to, with no presets. */
+    lockAspect?: number | null;
     disabled?: boolean;
   } = $props();
 
@@ -279,87 +285,92 @@
     {src}
     alt=""
     class="hidden"
-    onload={(e) => (editor.image = e.currentTarget as HTMLImageElement)}
+    onload={(e) => {
+      editor.image = e.currentTarget as HTMLImageElement;
+      if (lockAspect) editor.lockAspect(lockAspect);
+    }}
     onerror={() => (loadFailed = true)}
   />
 
-  <div class="flex flex-wrap items-center gap-1">
-    <Button
-      size="sm"
-      variant={editor.tool === 'crop' ? 'secondary' : 'ghost'}
-      aria-pressed={editor.tool === 'crop'}
-      onclick={() => toggleTool('crop')}
-      {disabled}
-    >
-      <Crop />
-      {m.image_editor_crop()}
-    </Button>
-    <Button
-      size="sm"
-      variant={editor.tool === 'focus' ? 'secondary' : 'ghost'}
-      aria-pressed={editor.tool === 'focus'}
-      onclick={() => toggleTool('focus')}
-      {disabled}
-    >
-      <Focus />
-      {m.image_editor_focus()}
-    </Button>
-    <div class="bg-border mx-1 h-5 w-px"></div>
-    <Button
-      size="icon-sm"
-      variant="ghost"
-      title={m.image_editor_rotate_left()}
-      aria-label={m.image_editor_rotate_left()}
-      onclick={() => editor.rotateBy(-1)}
-      {disabled}
-    >
-      <RotateCcw />
-    </Button>
-    <Button
-      size="icon-sm"
-      variant="ghost"
-      title={m.image_editor_rotate_right()}
-      aria-label={m.image_editor_rotate_right()}
-      onclick={() => editor.rotateBy(1)}
-      {disabled}
-    >
-      <RotateCw />
-    </Button>
-    <Button
-      size="icon-sm"
-      variant={editor.flipH ? 'secondary' : 'ghost'}
-      title={m.image_editor_flip_h()}
-      aria-label={m.image_editor_flip_h()}
-      aria-pressed={editor.flipH}
-      onclick={() => editor.flip('h')}
-      {disabled}
-    >
-      <FlipHorizontal2 />
-    </Button>
-    <Button
-      size="icon-sm"
-      variant={editor.flipV ? 'secondary' : 'ghost'}
-      title={m.image_editor_flip_v()}
-      aria-label={m.image_editor_flip_v()}
-      aria-pressed={editor.flipV}
-      onclick={() => editor.flip('v')}
-      {disabled}
-    >
-      <FlipVertical2 />
-    </Button>
-    <Button
-      size="sm"
-      variant="ghost"
-      class="ml-auto"
-      onclick={() => editor.reset()}
-      disabled={disabled || Object.keys(editor.edits).length === 0}
-    >
-      <Undo2 />
-      {m.image_editor_reset()}
-    </Button>
-  </div>
+  {#if tools === 'all'}
+    <div class="flex flex-wrap items-center gap-1">
+      <Button
+        size="sm"
+        variant={editor.tool === 'crop' ? 'secondary' : 'ghost'}
+        aria-pressed={editor.tool === 'crop'}
+        onclick={() => toggleTool('crop')}
+        {disabled}
+      >
+        <Crop />
+        {m.image_editor_crop()}
+      </Button>
+      <Button
+        size="sm"
+        variant={editor.tool === 'focus' ? 'secondary' : 'ghost'}
+        aria-pressed={editor.tool === 'focus'}
+        onclick={() => toggleTool('focus')}
+        {disabled}
+      >
+        <Focus />
+        {m.image_editor_focus()}
+      </Button>
+      <div class="bg-border mx-1 h-5 w-px"></div>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        title={m.image_editor_rotate_left()}
+        aria-label={m.image_editor_rotate_left()}
+        onclick={() => editor.rotateBy(-1)}
+        {disabled}
+      >
+        <RotateCcw />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        title={m.image_editor_rotate_right()}
+        aria-label={m.image_editor_rotate_right()}
+        onclick={() => editor.rotateBy(1)}
+        {disabled}
+      >
+        <RotateCw />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant={editor.flipH ? 'secondary' : 'ghost'}
+        title={m.image_editor_flip_h()}
+        aria-label={m.image_editor_flip_h()}
+        aria-pressed={editor.flipH}
+        onclick={() => editor.flip('h')}
+        {disabled}
+      >
+        <FlipHorizontal2 />
+      </Button>
+      <Button
+        size="icon-sm"
+        variant={editor.flipV ? 'secondary' : 'ghost'}
+        title={m.image_editor_flip_v()}
+        aria-label={m.image_editor_flip_v()}
+        aria-pressed={editor.flipV}
+        onclick={() => editor.flip('v')}
+        {disabled}
+      >
+        <FlipVertical2 />
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        class="ml-auto"
+        onclick={() => editor.reset()}
+        disabled={disabled || Object.keys(editor.edits).length === 0}
+      >
+        <Undo2 />
+        {m.image_editor_reset()}
+      </Button>
+    </div>
+  {/if}
 
-  {#if editor.tool === 'crop'}
+  {#if editor.tool === 'crop' && !lockAspect}
     <div class="flex flex-wrap items-center gap-1">
       <Button
         size="xs"

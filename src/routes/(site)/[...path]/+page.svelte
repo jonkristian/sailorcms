@@ -37,7 +37,7 @@
     {#if block.blockType === 'hero'}
       {@const background = files(block.background_image)[0]}
       {@const image = background
-        ? getImage(background.id, {
+        ? getImage(background, {
             widths: [1920],
             aspectRatio: 16 / 9,
             quality: 90,
@@ -77,7 +77,7 @@
         {#if files(block.images).length}
           <ul class="gallery" {...edit(block, 'images')}>
             {#each files(block.images) as image, n (image.id ?? n)}
-              {@const img = getImage(image.id, {
+              {@const img = getImage(image, {
                 widths: [400, 800],
                 aspectRatio: 4 / 3,
                 quality: 85,
@@ -110,7 +110,7 @@
         {#if files(block.image).length}
           <div class="media" {...edit(block, 'image')}>
             {#each files(block.image) as image, n (image.id ?? n)}
-              {@const img = getImage(image.id, {
+              {@const img = getImage(image, {
                 widths: [600, 1200],
                 aspectRatio: 3 / 2,
                 quality: 90,

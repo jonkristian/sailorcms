@@ -156,6 +156,12 @@ export interface FieldDefinition {
         maxSize?: number; // Max file size in bytes
         multiple?: boolean; // Allow multiple file selection
         fileType?: 'image' | 'document' | 'all'; // Type of files to accept
+        /**
+         * Let editors crop each picked image for this use only, without
+         * changing the file. `true` for a free crop; `{ aspectRatio }` locks
+         * it to the shape the layout renders, e.g. `21 / 9`.
+         */
+        crop?: boolean | { aspectRatio: number };
       };
   nestable?: boolean; // Enable parent-child relationships for array items
   // For object fields

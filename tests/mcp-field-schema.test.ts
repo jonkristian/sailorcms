@@ -39,9 +39,24 @@ describe('fieldToJsonSchema', () => {
     expect(many.description).toContain('"categories" global');
   });
 
-  it('maps single and multiple files', () => {
-    expect(fieldToJsonSchema({ type: 'file' }).type).toBe('string');
-    expect(fieldToJsonSchema({ type: 'file', items: { multiple: true } }).type).toBe('array');
+  type Use = { type: string; properties?: Record<string, { description?: string }> };
+  type FileSchema = { type?: string; anyOf: Use[]; items: { anyOf: Use[] } };
+
+  it('maps single and multiple files, as ids or uses with settings', () => {
+    const single = fieldToJsonSchema({ type: 'file' }) as FileSchema;
+    expect(single.anyOf.map((s) => s.type)).toEqual(['string', 'object']);
+    expect(single.anyOf[1].properties).not.toHaveProperty('crop');
+    const many = fieldToJsonSchema({ type: 'file', items: { multiple: true } }) as FileSchema;
+    expect(many.type).toBe('array');
+    expect(many.items.anyOf[1].properties).toHaveProperty('alt_override');
+  });
+
+  it('offers a crop where the field takes one, naming a locked ratio', () => {
+    const schema = fieldToJsonSchema({
+      type: 'file',
+      items: { fileType: 'image', crop: { aspectRatio: 16 / 9 } }
+    }) as FileSchema;
+    expect(schema.anyOf[1].properties?.crop.description).toContain('1.778');
   });
 
   it('maps array rows as objects with an id', () => {

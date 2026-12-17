@@ -11,6 +11,7 @@ import { log } from 'sailorcms/core/utils/logger';
 import { StorageProviderFactory } from './storage-provider.server';
 import { ImageProcessor } from './image.server';
 import { TagService } from './tag.server';
+import { readImageDimensions } from '../files/dimensions.server';
 import {
   hasPixelEdits,
   isEditableImage,
@@ -153,6 +154,7 @@ export class ImageEditService {
         path: uploaded.path,
         url: uploaded.url,
         size: rendered.length,
+        ...(await readImageDimensions(rendered, file.mime_type)),
         original_path: originalPath,
         original_url: originalUrl
       };
@@ -163,6 +165,7 @@ export class ImageEditService {
         path: originalPath,
         url: originalUrl,
         size: source.length,
+        ...(await readImageDimensions(source, file.mime_type)),
         original_path: null,
         original_url: null
       };
@@ -219,7 +222,12 @@ export class ImageEditService {
     const name = `${basename(file.name, ext)} (copy)${ext}`;
 
     const original = await this.upload(source, name, file.mime_type);
-    let current = { path: original.path, url: original.url, size: source.length };
+    let current = {
+      path: original.path,
+      url: original.url,
+      size: source.length,
+      ...(await readImageDimensions(source, file.mime_type))
+    };
     let originalRef: { original_path: string | null; original_url: string | null } = {
       original_path: null,
       original_url: null
@@ -227,7 +235,12 @@ export class ImageEditService {
     if (hasPixelEdits(edits)) {
       const rendered = await this.render(source, edits, file.mime_type);
       const uploaded = await this.upload(rendered, renderedCopyName(original.path), file.mime_type);
-      current = { path: uploaded.path, url: uploaded.url, size: rendered.length };
+      current = {
+        path: uploaded.path,
+        url: uploaded.url,
+        size: rendered.length,
+        ...(await readImageDimensions(rendered, file.mime_type))
+      };
       originalRef = { original_path: original.path, original_url: original.url };
     }
 

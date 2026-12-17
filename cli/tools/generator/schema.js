@@ -97,6 +97,8 @@ export class SchemaGenerator {
         'path',
         'url',
         'hash',
+        'width',
+        'height',
         'original_path',
         'original_url',
         'edits',

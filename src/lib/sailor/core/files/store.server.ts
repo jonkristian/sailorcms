@@ -12,6 +12,7 @@ import { StorageProviderFactory } from '../services/storage-provider.server';
 import { ImageProcessor } from '../services/image.server';
 import { generateUUID } from '../utils/common';
 import { detectImageFormatFromBytes, validateFile } from './file.server';
+import { readImageDimensions } from './dimensions.server';
 
 export interface UploadOptions {
   alt?: string;
@@ -95,6 +96,7 @@ export async function storeUpload(file: File, options: UploadOptions = {}): Prom
     path: stored.path,
     url: stored.url,
     hash,
+    ...(await readImageDimensions(new Uint8Array(await file.arrayBuffer()), file.type)),
     alt: alt || null,
     title: title || null,
     description: description || null,

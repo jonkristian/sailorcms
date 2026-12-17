@@ -92,6 +92,30 @@ describe('collections', () => {
     ]);
   });
 
+  it("keeps a use's crop and alt text across saves that send plain ids", async () => {
+    const crop = { x: 0.1, y: 0, width: 0.5, height: 0.5 };
+    const uses = () =>
+      db
+        .select()
+        .from(schema.collection_articles_gallery)
+        .orderBy(asc(schema.collection_articles_gallery.sort));
+
+    await ok(article({ gallery: ['g1', { id: 'g2', crop, alt_override: 'Here' }] }));
+    expect(await uses()).toMatchObject([
+      { file_id: 'g1', crop: null, alt_override: null },
+      { file_id: 'g2', crop: JSON.stringify(crop), alt_override: 'Here' }
+    ]);
+
+    await ok(article({ gallery: ['g2', 'g1'] }));
+    expect(await uses()).toMatchObject([
+      { file_id: 'g2', crop: JSON.stringify(crop), alt_override: 'Here' },
+      { file_id: 'g1' }
+    ]);
+
+    await ok(article({ gallery: [{ id: 'g2', crop: null, alt_override: null }] }));
+    expect(await uses()).toMatchObject([{ file_id: 'g2', crop: null, alt_override: null }]);
+  });
+
   it('keeps a given author and leaves it when the form sends none', async () => {
     await ok(article({ author: [{ id: 'someone' }] }));
     await ok(article({ author: '' }));

@@ -20,8 +20,10 @@
   import Video from '@lucide/svelte/icons/video';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
   import { getImage } from 'sailorcms/core/files/file';
+  import type { ImageEditRect } from 'sailorcms/core/files/image-edits';
   import { m } from '$sailor/i18n';
   import type { Snippet } from 'svelte';
 
@@ -37,6 +39,7 @@
     width = 320,
     height = width,
     fit = 'cover',
+    crop,
     label = true,
     controls = [],
     selected = false,
@@ -44,6 +47,7 @@
     onSelect,
     onRemove,
     onReplace,
+    onAdjust,
     onCopy,
     onRestore,
     onOpen,
@@ -59,15 +63,19 @@
     height?: number;
     /** `cover` crops to the tile around the focal point; `contain` shows it whole. */
     fit?: 'cover' | 'contain';
+    /** A file field use's own crop, cut before the tile's. */
+    crop?: ImageEditRect | null;
     /** Name non-image files under their icon. */
     label?: boolean;
-    controls?: ('select' | 'drag' | 'replace' | 'copy' | 'remove')[];
+    controls?: ('select' | 'drag' | 'replace' | 'adjust' | 'copy' | 'remove')[];
     selected?: boolean;
     /** Keep the controls visible, e.g. while anything is selected. */
     selectionActive?: boolean;
     onSelect?: (checked: boolean) => void;
     onRemove?: () => void;
     onReplace?: () => void;
+    /** Open this use's own settings (crop, alt text). */
+    onAdjust?: () => void;
     onCopy?: (name: string) => void;
     onRestore?: () => void;
     /** Clicking the tile, under its controls. */
@@ -84,7 +92,15 @@
   const name = $derived(file?.title || file?.name || '');
   const src = $derived(
     file && isImage
-      ? getImage(file.id, { width, height, resize: fit === 'cover' ? 'cover' : 'inside' })
+      ? getImage(file.id, {
+          width,
+          height,
+          resize: fit === 'cover' ? 'cover' : 'inside',
+          // A stored focal point wins; without one, crop to the busiest
+          // region (usually a face) rather than the centre
+          position: fit === 'cover' ? 'attention' : undefined,
+          crop: crop ?? undefined
+        })
       : ''
   );
   const deleted = $derived(!!file?.deleted_at);
@@ -233,6 +249,20 @@
           }}
         >
           <RefreshCw class="size-3" />
+        </button>
+      {/if}
+      {#if controls.includes('adjust') && file && !deleted}
+        <button
+          type="button"
+          class="flex rounded p-1 text-white hover:bg-white/20"
+          aria-label={m.file_controls_adjust()}
+          title={m.file_controls_adjust()}
+          onclick={(e) => {
+            stop(e);
+            onAdjust?.();
+          }}
+        >
+          <SlidersHorizontal class="size-3" />
         </button>
       {/if}
       {#if controls.includes('copy') && file?.name}

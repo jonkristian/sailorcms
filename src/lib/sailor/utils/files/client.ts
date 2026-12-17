@@ -5,6 +5,7 @@ import {
 } from 'sailorcms/core/files/file';
 import type { ResponsiveImageData } from '../types';
 import { focusApplies, focusOf, formatFocusParam } from 'sailorcms/core/files/image-edits';
+import { formatCropParam, normalizeUsageCrop } from 'sailorcms/core/files/file-use';
 
 /**
  * Accepted shapes for a file reference: a path/id string, a CMS file-field
@@ -93,7 +94,8 @@ function getImageUrl(filePathOrId: string, options: FileTransformOptions = {}): 
     if (options.height) params.append('height', options.height.toString());
     if (options.resize) params.append('resize', options.resize);
     if (options.position) params.append('position', options.position);
-    if (options.focus && focusApplies(options)) {
+    if (options.crop) params.append('crop', formatCropParam(options.crop));
+    else if (options.focus && focusApplies(options)) {
       params.append('focus', formatFocusParam(options.focus));
     }
     if (options.quality) params.append('quality', options.quality.toString());
@@ -207,10 +209,16 @@ export function getImage(
   // rest of the function works with the resolved single path/id string.
   const filePathOrId = resolveFileRef(fileRef);
   const { html, alt, fallback, class: className, widths, aspectRatio, sizes, ...rest } = options;
-  // A file object carries its focal point; an explicit one still wins.
+  // A file object carries its focal point and, from a file field, the use's
+  // own crop; explicit options still win.
+  const first = Array.isArray(fileRef) ? fileRef[0] : fileRef;
   const transformOptions = {
     ...rest,
-    focus: rest.focus ?? focusOf(Array.isArray(fileRef) ? fileRef[0] : fileRef)
+    focus: rest.focus ?? focusOf(first),
+    crop:
+      rest.crop ??
+      (first && typeof first === 'object' ? normalizeUsageCrop(first.crop) : null) ??
+      undefined
   };
 
   // `widths` for a responsive set; a lone `width` asks for that one size

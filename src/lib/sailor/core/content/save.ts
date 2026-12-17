@@ -9,6 +9,7 @@ import { and, eq, inArray, isNull, max } from 'drizzle-orm';
 import { generateUUID, slugify } from '../utils/common';
 import { findUniqueSlug } from '../utils/unique-slug';
 import { replaceTags, toTagNames } from './tag-writes';
+import { cropOption, fileUsesInput, type FileUseInput } from '../files/file-use';
 import {
   childTable,
   junctionTable,
@@ -345,7 +346,14 @@ export function createSaveModule(deps: SaveDeps) {
           );
           break;
         case 'file':
-          await writeFiles(tx, childTable(mainName, name), owner, kind, value as string[], now);
+          await writeFiles(
+            tx,
+            childTable(mainName, name),
+            owner,
+            kind,
+            value as FileUseInput[],
+            now
+          );
           break;
         case 'junction':
           await writeEdges(
@@ -381,9 +389,14 @@ export function createSaveModule(deps: SaveDeps) {
     for (const [name, raw] of Object.entries(data)) {
       const field = fields[name];
       if (!field || SYSTEM_COLUMNS.has(name)) continue;
-      const value = normalizeInput(field, raw);
-      if (storageKind(field) === 'column') columns[name] = value;
-      else children.push([name, field, value]);
+      const kind = storageKind(field);
+      if (kind === 'column') columns[name] = normalizeInput(field, raw);
+      else
+        children.push([
+          name,
+          field,
+          kind === 'file' ? fileUsesInput(raw, cropOption(field)) : normalizeInput(field, raw)
+        ]);
     }
     return { columns, children };
   }
@@ -747,7 +760,7 @@ export function createSaveModule(deps: SaveDeps) {
             childTable(tableName, prop),
             id,
             kind,
-            normalizeInput(propField, row[prop]) as string[],
+            fileUsesInput(row[prop], cropOption(propField)),
             now
           );
         } else if (storage === 'array') {
@@ -800,20 +813,21 @@ export function createSaveModule(deps: SaveDeps) {
   }
 
   /**
-   * Bring a file field's links in line with `fileIds`. Links to files still
-   * picked are kept (with their alt text) and reordered.
+   * Bring a file field's links in line with `uses`. Links to files still
+   * picked are kept with their own settings (crop, alt text) and reordered;
+   * a setting a use sends replaces the stored one.
    */
   async function writeFiles(
     tx: Loose,
     tableName: string,
     parentId: string,
     parentType: EntityKind,
-    fileIds: string[],
+    uses: FileUseInput[],
     now: Date
   ): Promise<void> {
     const t = table(tableName);
     if (!t) return;
-    const wanted = [...new Set(fileIds)];
+    const wanted = new Set(uses.map((use) => use.id));
     const existing: Loose[] = await tx
       .select({ id: t.id, file_id: t.file_id })
       .from(t)
@@ -822,7 +836,7 @@ export function createSaveModule(deps: SaveDeps) {
     const linkByFile = new Map<string, string>();
     const stale: string[] = [];
     for (const link of existing) {
-      if (wanted.includes(link.file_id) && !linkByFile.has(link.file_id)) {
+      if (wanted.has(link.file_id) && !linkByFile.has(link.file_id)) {
         linkByFile.set(link.file_id, link.id);
       } else {
         stale.push(link.id);
@@ -830,17 +844,24 @@ export function createSaveModule(deps: SaveDeps) {
     }
     if (stale.length) await tx.delete(t).where(inArray(t.id, stale));
 
-    for (const [sort, fileId] of wanted.entries()) {
-      const linkId = linkByFile.get(fileId);
+    for (const [sort, use] of uses.entries()) {
+      const settings: Record<string, string | null> = {};
+      if (use.crop !== undefined && hasColumn(t, 'crop')) settings.crop = use.crop;
+      if (use.alt_override !== undefined) settings.alt_override = use.alt_override;
+      const linkId = linkByFile.get(use.id);
       if (linkId) {
-        await tx.update(t).set({ sort }).where(eq(t.id, linkId));
+        await tx
+          .update(t)
+          .set({ sort, ...settings })
+          .where(eq(t.id, linkId));
       } else {
         await tx.insert(t).values({
           id: generateUUID(),
           parent_id: parentId,
           parent_type: parentType,
-          file_id: fileId,
+          file_id: use.id,
           sort,
+          ...settings,
           created_at: now
         });
       }

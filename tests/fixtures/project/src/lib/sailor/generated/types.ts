@@ -219,6 +219,9 @@ export interface File {
   path: string;
   url: string;
   hash: string | null;
+  // Image pixel size as stored, orientation applied; null for other files.
+  width: number | null;
+  height: number | null;
   original_path: string | null;
   original_url: string | null;
   // JSON ImageEdits; read with parseImageEdits().

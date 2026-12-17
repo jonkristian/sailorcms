@@ -1,7 +1,13 @@
 // Client-safe file utilities (no Node.js imports)
 
 import { buildTransformUrl, type ImageTransformConfig } from './transform-provider';
-import { focusApplies, formatFocusParam, type ImageEditPoint } from './image-edits';
+import {
+  focusApplies,
+  formatFocusParam,
+  type ImageEditPoint,
+  type ImageEditRect
+} from './image-edits';
+import { formatCropParam } from './file-use';
 import { settings as generatedSettings } from '$sailor/generated/settings';
 import { getLocale } from '$sailor/i18n';
 
@@ -34,6 +40,12 @@ export type FileTransformOptions = {
    * fills it in from a file object's stored focal point.
    */
   focus?: ImageEditPoint;
+  /**
+   * Region to cut before resizing, in fractions of the image: a file
+   * field's per-use crop. `getImage()` fills it in from a file object.
+   * Replaces the focal point, which applies to the whole image.
+   */
+  crop?: ImageEditRect;
   quality?: number;
   format?: 'jpg' | 'png' | 'webp';
   transform?: boolean;
@@ -47,6 +59,9 @@ export type FileType = {
   path: string;
   url: string;
   hash?: string | null;
+  /** Image pixel size as stored, orientation applied; null for other files. */
+  width?: number | null;
+  height?: number | null;
   /** Set on edited images: the upload that `path`/`url` were rendered from. */
   original_path?: string | null;
   original_url?: string | null;
@@ -105,7 +120,10 @@ export function getFileUrl(
     // A configured transform service takes the job instead, resizing at the
     // edge so there is no origin hop and no cold sharp cost. Returns null
     // when unset or half-configured, which is the default path below.
-    const serviceUrl = buildTransformUrl(path, options, imageTransformConfig());
+    // Transform services take no crop, so a cropped use stays on the endpoint.
+    const serviceUrl = options.crop
+      ? null
+      : buildTransformUrl(path, options, imageTransformConfig());
     if (serviceUrl) return serviceUrl;
 
     const transformUrl = '/sailor/api/images/transform';
@@ -117,7 +135,8 @@ export function getFileUrl(
     if (options.height) params.append('height', options.height.toString());
     if (options.resize) params.append('resize', options.resize);
     if (options.position) params.append('position', options.position);
-    if (options.focus && focusApplies(options)) {
+    if (options.crop) params.append('crop', formatCropParam(options.crop));
+    else if (options.focus && focusApplies(options)) {
       params.append('focus', formatFocusParam(options.focus));
     }
     if (options.quality) params.append('quality', options.quality.toString() || '80');
@@ -229,6 +248,11 @@ export function formatFileSize(bytes: number, locale?: string): string {
   }).format(bytes / 1024 ** i);
 }
 
+/** An image's pixel size, e.g. `2400 × 3600`; empty when it has none stored. */
+export function formatDimensions(file: { width?: number | null; height?: number | null }): string {
+  return file.width && file.height ? `${file.width} × ${file.height}` : '';
+}
+
 export function validateFile(
   file: File,
   options: { maxSize?: number; accept?: string } = {}
@@ -262,7 +286,8 @@ export function getImage(fileId: string, options: FileTransformOptions = {}): st
     quality = 70,
     format = 'webp',
     resize = 'cover',
-    position
+    position,
+    crop
   } = options;
 
   const params = new URLSearchParams();
@@ -273,5 +298,6 @@ export function getImage(fileId: string, options: FileTransformOptions = {}): st
   params.append('format', format);
   params.append('resize', resize);
   if (position) params.append('position', position);
+  if (crop) params.append('crop', formatCropParam(crop));
   return `/sailor/api/images/transform?${params.toString()}`;
 }

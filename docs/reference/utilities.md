@@ -677,11 +677,35 @@ file everywhere it is used:
   focal point up itself; with an id it is applied when the image is
   generated. On Cloudflare it becomes `gravity`.
 
+A file field can also crop each use on its own, see the `crop` option under
+File Fields in [Field Types]({{ site.baseurl }}{% link core-concepts/field-types.md %}). `getImage()` reads that
+crop from the file object, cuts it first and sizes the result, and the focal
+point is then not used. Cropped uses are always served by sailor's own
+transform endpoint, since transform services take no crop.
+
 ```typescript
 // Same image, three shapes; each crop keeps the focal point in view.
 const hero = getImage(page.image, { aspectRatio: 21 / 9 });
 const card = getImage(page.image, { width: 400, height: 400 });
 ```
+
+### Image dimensions
+
+Every image's file row stores its `width` and `height` in pixels, as it displays
+(EXIF orientation applied, and after any crop or rotation). Use them to set
+`width`/`height` on an `<img>` so the browser reserves the space before it loads.
+They are recorded on upload, edit, reset and replace, and are `null` for files
+that are not images.
+
+Images stored before sailor kept sizes, or imported from storage, have none
+until you run:
+
+```bash
+npx sailor files:dimensions
+```
+
+Like `search:reindex`, it loads the app through Vite, so it needs a
+development install.
 
 ### The two hops, and why return visits feel slow
 

@@ -1,10 +1,11 @@
 import { getContext, setContext } from 'svelte';
 
 /**
- * The header's main buttons in dark mode: the sidebar's dark, like the main menu, with
- * the button's own white label. Light mode keeps the Button's own look.
+ * The header's main buttons in dark mode: raised on the accent, darkening on hover like
+ * the light-mode Button does, with the button's own white label. Light mode keeps the
+ * Button's own look.
  */
-export const headerMainDark = 'dark:bg-sidebar dark:hover:bg-accent';
+export const headerMainDark = 'dark:bg-accent dark:hover:bg-secondary';
 
 const MENU = Symbol('sailor-header-menu');
 

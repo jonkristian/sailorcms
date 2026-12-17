@@ -30,7 +30,8 @@ export const heroBlock = {
       description: 'Shown behind the title, darkened for contrast',
       items: {
         fileType: 'image',
-        accept: 'image/*'
+        accept: 'image/*',
+        crop: { aspectRatio: 16 / 9 }
       }
     },
     sort: {

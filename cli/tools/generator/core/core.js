@@ -128,6 +128,9 @@ export class CoreGenerator {
     path: ${this.adapter.getTextFieldDefinition('path', { notNull: true })},
     url: ${this.adapter.getTextFieldDefinition('url', { notNull: true })},
     hash: ${this.adapter.getTextFieldDefinition('hash')},
+    // Pixel size of an image as stored (after any edit), EXIF orientation applied.
+    width: ${this.adapter.getIntegerFieldDefinition('width')},
+    height: ${this.adapter.getIntegerFieldDefinition('height')},
     // Set once the image has been edited: \`path\`/\`url\` then point at the
     // rendered copy, these at the untouched upload that edits re-render from.
     original_path: ${this.adapter.getTextFieldDefinition('original_path')},

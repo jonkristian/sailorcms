@@ -818,6 +818,11 @@ function generateTypes(
   typeDefinitions.push('  path: string;');
   typeDefinitions.push('  url: string;');
   typeDefinitions.push('  hash: string | null;');
+  typeDefinitions.push(
+    '  // Image pixel size as stored, orientation applied; null for other files.'
+  );
+  typeDefinitions.push('  width: number | null;');
+  typeDefinitions.push('  height: number | null;');
   typeDefinitions.push('  original_path: string | null;');
   typeDefinitions.push('  original_url: string | null;');
   typeDefinitions.push('  // JSON ImageEdits; read with parseImageEdits().');

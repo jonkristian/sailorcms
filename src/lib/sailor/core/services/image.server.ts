@@ -24,6 +24,8 @@ interface ImageTransformOptions {
   position?: string;
   /** Point a cover crop keeps in view, in fractions; overrides `position`. */
   focus?: { x: number; y: number };
+  /** Region cut before resizing, in fractions of the oriented image. */
+  crop?: { x: number; y: number; width: number; height: number };
 }
 
 /** A stored file, as the files table holds it. */
@@ -133,7 +135,7 @@ export class ImageProcessor {
   // hand and drifted twice, collapsing width-only requests onto one entry and ignoring
   // the fit mode entirely, so a 150px thumbnail could serve the full-size original.
   private static generateCacheKey(imagePath: string, options: ImageTransformOptions): string {
-    const { width, height, position, focus } = options;
+    const { width, height, position, focus, crop } = options;
     const quality = options.quality || 80;
     const resize = options.resize || 'cover';
     const format = options.format || 'webp';
@@ -145,6 +147,7 @@ export class ImageProcessor {
       resize,
       position: position ? position.replace(/\s+/g, '-') : 'default',
       focus: focus ? `${focus.x},${focus.y}` : 'none',
+      crop: crop ? `${crop.x},${crop.y},${crop.width},${crop.height}` : 'none',
       format
     };
 
@@ -431,7 +434,7 @@ export class ImageProcessor {
     originalPath: string,
     options: ImageTransformOptions
   ): Promise<ProcessedImage> {
-    const { width, height, position, focus } = options;
+    const { width, height, position, focus, crop } = options;
     // `||`, not destructuring defaults: those only fire on undefined, and a
     // null reaching here silently skipped the encoder switch below, emitting
     // the source format under a webp name, MIME type and cache key.
@@ -471,10 +474,29 @@ export class ImageProcessor {
     // Honor EXIF orientation so processed output matches how browsers render the original
     sharpInstance = sharpInstance.rotate();
 
+    // A use's own crop: cut that region of the oriented image, and the resize
+    // below works on it as if it were the whole image.
+    if (crop) {
+      const meta = await sharpInstance.metadata();
+      const swap = (meta.orientation ?? 1) >= 5;
+      const srcW = (swap ? meta.height : meta.width) ?? 0;
+      const srcH = (swap ? meta.width : meta.height) ?? 0;
+      if (srcW && srcH) {
+        const left = Math.min(srcW - 1, Math.round(crop.x * srcW));
+        const top = Math.min(srcH - 1, Math.round(crop.y * srcH));
+        sharpInstance = sharpInstance.extract({
+          left,
+          top,
+          width: Math.max(1, Math.min(srcW - left, Math.round(crop.width * srcW))),
+          height: Math.max(1, Math.min(srcH - top, Math.round(crop.height * srcH)))
+        });
+      }
+    }
+
     // A focal point picks the cover window itself: cut the largest region of
     // the target shape centred on it (clamped to the image), and the resize
     // below then only scales. Sharp's own anchors cannot take a coordinate.
-    if (focus && width && height && resize === 'cover') {
+    if (!crop && focus && width && height && resize === 'cover') {
       const meta = await sharpInstance.metadata();
       const swap = (meta.orientation ?? 1) >= 5;
       const srcW = (swap ? meta.height : meta.width) ?? 0;

@@ -84,6 +84,9 @@ export const files = sqliteTable(
     path: text('path').notNull(),
     url: text('url').notNull(),
     hash: text('hash'),
+    // Pixel size of an image as stored (after any edit), EXIF orientation applied.
+    width: integer('width'),
+    height: integer('height'),
     // Set once the image has been edited: `path`/`url` then point at the
     // rendered copy, these at the untouched upload that edits re-render from.
     original_path: text('original_path'),
@@ -431,6 +434,7 @@ export const global_site_logo = sqliteTable('global_site_logo', {
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const global_site_social_links = sqliteTable('global_site_social_links', {
@@ -459,6 +463,7 @@ export const global_site_footer_columns_icon = sqliteTable('global_site_footer_c
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const global_site_footer_columns_links = sqliteTable('global_site_footer_columns_links', {
@@ -498,6 +503,7 @@ export const global_topics_image = sqliteTable('global_topics_image', {
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const global_topics_og_image = sqliteTable('global_topics_og_image', {
@@ -507,6 +513,7 @@ export const global_topics_og_image = sqliteTable('global_topics_og_image', {
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const global_faq = sqliteTable('global_faq', {
@@ -540,6 +547,7 @@ export const global_faq_attachments = sqliteTable('global_faq_attachments', {
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const junction_faq_related_topics = sqliteTable('junction_faq_related_topics', {
@@ -606,6 +614,7 @@ export const collection_articles_hero_image = sqliteTable('collection_articles_h
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const collection_articles_gallery = sqliteTable('collection_articles_gallery', {
@@ -615,6 +624,7 @@ export const collection_articles_gallery = sqliteTable('collection_articles_gall
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const collection_articles_link_groups = sqliteTable('collection_articles_link_groups', {
@@ -634,6 +644,7 @@ export const collection_articles_link_groups_icon = sqliteTable('collection_arti
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const collection_articles_link_groups_links = sqliteTable('collection_articles_link_groups_links', {
@@ -652,6 +663,7 @@ export const collection_articles_og_image = sqliteTable('collection_articles_og_
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const junction_articles_categories = sqliteTable('junction_articles_categories', {
@@ -693,6 +705,7 @@ export const collection_guides_cover = sqliteTable('collection_guides_cover', {
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const collection_guides_steps = sqliteTable('collection_guides_steps', {
@@ -732,6 +745,7 @@ export const block_hero_image = sqliteTable('block_hero_image', {
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const block_hero_cta_buttons = sqliteTable('block_hero_cta_buttons', {
@@ -773,6 +787,7 @@ export const block_cards_cards_image = sqliteTable('block_cards_cards_image', {
   file_id: text('file_id').notNull(),
   sort: integer('sort').notNull().default(0),
   alt_override: text('alt_override'),
+  crop: text('crop'),
   created_at: integer('created_at', { mode: 'timestamp' }).notNull().$defaultFn(() => new Date())
 });
 export const block_cards_cards_links = sqliteTable('block_cards_cards_links', {

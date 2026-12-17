@@ -26,7 +26,8 @@ export const mediaTextBlock = {
       type: 'file',
       label: 'Image',
       items: {
-        fileType: 'image'
+        fileType: 'image',
+        crop: { aspectRatio: 3 / 2 }
       }
     },
     image_position: {

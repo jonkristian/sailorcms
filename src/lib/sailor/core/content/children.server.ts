@@ -15,6 +15,7 @@ import {
 } from '../data/loaders/relation-loader';
 import { loadReverseRelations } from '../data/loaders/reverse-loader';
 import { fieldsOf } from './definitions';
+import { cropFits, cropOption, parseUsageCrop } from '../files/file-use';
 import { labelsOf } from './rows.server';
 import {
   childTable,
@@ -140,7 +141,12 @@ async function relationLabel(field: FieldConfig, value: unknown): Promise<unknow
   return label ? { id: value, title: label.title } : value;
 }
 
-/** A file field's value: ids in picker order, or file objects on the site with `fullFiles`. */
+/**
+ * A file field's value in picker order. Editor: ids, or `{ id, crop,
+ * alt_override }` for a use with settings of its own. Site with `fullFiles`:
+ * file objects, a use's alt text as `alt` and its crop as `crop` (dropped
+ * when the field's crop option no longer fits it).
+ */
 async function fileValue(
   tableName: string,
   parentId: string | null,
@@ -149,30 +155,59 @@ async function fileValue(
 ): Promise<unknown> {
   const multiple = !!(field.items || field.file || {}).multiple;
   const t = tables.get(tableName);
-  const ids: string[] =
+  const links: { file_id: string; alt_override: string | null; crop: string | null }[] =
     t && parentId
       ? (
           await db
-            .select({ file_id: t.file_id })
+            .select({
+              file_id: t.file_id,
+              alt_override: t.alt_override,
+              ...(t.crop ? { crop: t.crop } : {})
+            })
             .from(t)
             .where(eq(t.parent_id, parentId))
             .orderBy(asc(t.sort))
-        )
-          .map((row: Loose) => row.file_id)
-          .filter(Boolean)
+        ).filter((row: Loose) => row.file_id)
       : [];
 
-  if (opts.mode === 'site' && opts.fullFiles && ids.length) {
+  if (opts.mode === 'site' && opts.fullFiles && links.length) {
     const found: Loose[] = await db
       .select()
       .from(schema.files)
-      .where(and(inArray(schema.files.id, ids), liveOnly(schema.files)));
+      .where(
+        and(
+          inArray(
+            schema.files.id,
+            links.map((link) => link.file_id)
+          ),
+          liveOnly(schema.files)
+        )
+      );
     const byId = new Map(found.map((file) => [file.id, file]));
-    const objects = ids.map((id) => byId.get(id)).filter(Boolean);
+    const option = cropOption(field);
+    const objects = links
+      .map((link) => {
+        const file = byId.get(link.file_id);
+        if (!file) return null;
+        const crop = parseUsageCrop(link.crop);
+        return {
+          ...file,
+          alt: link.alt_override ?? file.alt,
+          alt_override: link.alt_override ?? null,
+          crop: cropFits(crop, option) ? crop : null
+        };
+      })
+      .filter(Boolean);
     return multiple ? objects : (objects[0] ?? null);
   }
-  if (multiple) return ids;
-  return ids[0] ?? (opts.mode === 'editor' ? '' : null);
+
+  const items = links.map((link) => {
+    const crop = parseUsageCrop(link.crop);
+    if (opts.mode !== 'editor' || (!crop && !link.alt_override)) return link.file_id;
+    return { id: link.file_id, crop, alt_override: link.alt_override ?? null };
+  });
+  if (multiple) return items;
+  return items[0] ?? (opts.mode === 'editor' ? '' : null);
 }
 
 /**

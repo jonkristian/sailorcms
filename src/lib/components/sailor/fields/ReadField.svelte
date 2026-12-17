@@ -4,6 +4,7 @@
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { m } from '$sailor/i18n';
   import FileGallery from 'sailorcms/components/sailor/files/FileGallery.svelte';
+  import { cropOption, fileValueItems } from 'sailorcms/core/files/file-use';
 
   const {
     field,
@@ -89,9 +90,10 @@
     </div>
   {:else if field.type === 'file'}
     <FileGallery
-      ids={Array.isArray(value) ? value : [value]}
+      items={fileValueItems(value)}
       multiple={!!(field.items || field.file)?.multiple}
       fileType={(field.items || field.file)?.fileType ?? 'all'}
+      crop={cropOption(field)}
     />
   {:else if field.type === 'relation'}
     {Array.isArray(value) ? value.join(', ') : value}

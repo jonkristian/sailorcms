@@ -14,7 +14,7 @@
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
   import FileMetaFields from 'sailorcms/components/sailor/files/FileMetaFields.svelte';
-  import { formatFileSize, type FileType } from 'sailorcms/core/files/file';
+  import { formatDimensions, formatFileSize, type FileType } from 'sailorcms/core/files/file';
   import { isEditableImage } from 'sailorcms/core/files/image-edits';
   import { replaceFile } from 'sailorcms/core/files/upload';
   import { getFileTypeLabel } from 'sailorcms/core/ui/file-type-badge';
@@ -136,7 +136,13 @@
 <SidePanel label={m.media_details()}>
   <PanelHeader
     title={file.title || file.name}
-    subtitle="{getFileTypeLabel(file.mime_type)}, {formatFileSize(file.size ?? 0)}"
+    subtitle={[
+      getFileTypeLabel(file.mime_type),
+      formatFileSize(file.size ?? 0),
+      formatDimensions(file)
+    ]
+      .filter(Boolean)
+      .join(', ')}
     {onClose}
   />
 
@@ -187,7 +193,9 @@
               href={use.href}
               class="text-primary flex items-center gap-2 text-sm font-medium hover:underline"
             >
-              <FileText class="size-3.5 shrink-0" /><span class="truncate">{plainTitle(use.title)}</span>
+              <FileText class="size-3.5 shrink-0" /><span class="truncate">
+                {plainTitle(use.title)}
+              </span>
             </a>
           </li>
         {/each}

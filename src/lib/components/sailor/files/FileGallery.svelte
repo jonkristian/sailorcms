@@ -13,25 +13,40 @@
   import { m } from '$sailor/i18n';
   import { refreshAll } from '$app/navigation';
   import { SvelteSet } from 'svelte/reactivity';
+  import Crop from '@lucide/svelte/icons/crop';
+  import FileUseDialog from './FileUseDialog.svelte';
+  import {
+    cropFits,
+    fileUseId,
+    type CropOption,
+    type FileUse,
+    type FileValueItem,
+    type UsageCrop
+  } from 'sailorcms/core/files/file-use';
 
   /**
    * Picked files as tiles, sized by the space they have. One image fills the
    * width; several form a grid that fits as many columns as the width allows,
-   * reordered by dragging; other files are listed by name. Without
-   * `onChange` it only shows them.
+   * reordered by dragging; other files are listed by name. Images can be
+   * adjusted for this use (crop, alt text). Without `onChange` it only shows
+   * them.
    */
   let {
-    ids,
+    items,
     multiple = false,
     fileType = 'all',
+    crop = null,
     onChange,
     onAdd
   }: {
-    ids: string[];
+    /** The field's value items: ids, or ids with this use's settings. */
+    items: FileValueItem[];
     multiple?: boolean;
     fileType?: 'image' | 'document' | 'all';
-    /** Called with the new ids on remove or reorder; leave out to only show. */
-    onChange?: (ids: string[]) => void;
+    /** The field's per-use crop option; null when it takes none. */
+    crop?: CropOption | null;
+    /** Called with the new items on remove, reorder or adjust; leave out to only show. */
+    onChange?: (items: FileValueItem[]) => void;
     /** Opens the picker; adds the add and replace affordances. */
     onAdd?: () => void;
   } = $props();
@@ -53,14 +68,38 @@
   const editable = $derived(!!onChange);
   const selected = new SvelteSet<string>();
 
-  /** Each picked id with its file row, or null when the file is gone. */
-  const picked: Array<{ id: string; file: TileFile | null }> = $derived.by(() => {
+  type Picked = { id: string; item: FileValueItem; use: FileUse; file: TileFile | null };
+
+  const ids = $derived(items.map((item) => fileUseId(item)!));
+
+  /** Each picked item with its file row, or null when the file is gone. */
+  const picked: Picked[] = $derived.by(() => {
     if (ids.length === 0) return [];
     const result = getFiles({ ids, limit: Math.max(50, ids.length), type: fileType }).current;
     const files: TileFile[] =
       result?.success && 'files' in result ? ((result.files as TileFile[]) ?? []) : [];
-    return ids.map((id) => ({ id, file: files.find((f) => f.id === id) ?? null }));
+    return items.map((item, i) => ({
+      id: ids[i],
+      item,
+      use: typeof item === 'string' ? { id: item } : item,
+      file: files.find((f) => f.id === ids[i]) ?? null
+    }));
   });
+
+  /** The use whose settings are open. */
+  let adjusting = $state<Picked | null>(null);
+
+  function adjust(
+    entry: Picked,
+    settings: { crop: UsageCrop | null; alt_override: string | null }
+  ) {
+    // Sent even when empty, so clearing a setting clears the stored one
+    const next: FileUse = { id: entry.id, ...settings };
+    onChange?.(items.map((item) => (fileUseId(item) === entry.id ? next : item)));
+  }
+
+  /** The use's crop for its thumbnail, while the field's option still fits it. */
+  const cropOf = (use: FileUse) => (cropFits(use.crop, crop) ? use.crop : null);
 
   // Images (and files that are gone, which were most likely images) go in tiles
   const allImages = $derived(
@@ -70,11 +109,11 @@
 
   function remove(id: string) {
     selected.delete(id);
-    onChange?.(ids.filter((v) => v !== id));
+    onChange?.(items.filter((item) => fileUseId(item) !== id));
   }
 
   function removeSelected() {
-    onChange?.(ids.filter((id) => !selected.has(id)));
+    onChange?.(items.filter((item) => !selected.has(fileUseId(item)!)));
     selected.clear();
   }
 
@@ -98,6 +137,34 @@
     }
   }
 </script>
+
+<!-- Marks a use with its own crop, or one the field's shape no longer fits -->
+{#snippet useBadge(use: FileUse)}
+  {#if crop && use.crop}
+    {@const fits = cropFits(use.crop, crop)}
+    <span
+      class={[
+        'pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium',
+        fits ? 'bg-black/70 text-white' : 'bg-warning text-white dark:text-black'
+      ]}
+      title={fits ? m.file_use_cropped() : m.file_use_crop_stale()}
+    >
+      <Crop class="size-3" />
+      {fits ? m.file_use_cropped() : m.file_use_recrop()}
+    </span>
+  {/if}
+{/snippet}
+
+{#if adjusting?.file}
+  {@const entry = adjusting}
+  <FileUseDialog
+    file={entry.file!}
+    use={entry.use}
+    {crop}
+    onSave={(settings) => adjust(entry, settings)}
+    onClose={() => (adjusting = null)}
+  />
+{/if}
 
 <div class="flex flex-col gap-2">
   {#if ids.length === 0}
@@ -155,13 +222,19 @@
         file={picked[0].file}
         width={960}
         height={480}
-        controls={editable ? [...(onAdd ? (['replace'] as const) : []), 'copy', 'remove'] : []}
+        crop={cropOf(picked[0].use)}
+        controls={editable
+          ? [...(onAdd ? (['replace'] as const) : []), 'adjust', 'copy', 'remove']
+          : []}
         onReplace={onAdd}
+        onAdjust={() => (adjusting = picked[0])}
         onOpen={onAdd}
         openLabel={m.file_controls_replace()}
         onRemove={() => remove(picked[0].id)}
         onRestore={() => restore(picked[0].id)}
-      />
+      >
+        {@render useBadge(picked[0].use)}
+      </FileTile>
     </div>
   {:else}
     {#if bulk && selected.size > 0}
@@ -180,7 +253,7 @@
     {/if}
     <Grid
       items={picked}
-      onItemsChange={(items) => onChange?.(items.map((item) => item.id))}
+      onItemsChange={(next) => onChange?.(next.map((entry) => entry.item))}
       onItemRemove={remove}
     >
       {#snippet children({
@@ -188,18 +261,20 @@
         dragHandleAttributes,
         isDragging
       }: {
-        item: { id: string; file: TileFile | null };
+        item: Picked;
         dragHandleAttributes: Record<string, unknown>;
         isDragging: boolean;
       })}
         <div class={['aspect-square', isDragging && 'opacity-50']}>
           <FileTile
             file={item.file}
+            crop={cropOf(item.use)}
             controls={!editable
               ? []
               : bulk
-                ? ['select', 'drag', 'copy', 'remove']
-                : ['drag', 'copy', 'remove']}
+                ? ['select', 'drag', 'adjust', 'copy', 'remove']
+                : ['drag', 'adjust', 'copy', 'remove']}
+            onAdjust={() => (adjusting = item)}
             selected={selected.has(item.id)}
             selectionActive={selected.size > 0}
             onSelect={(on) => toggle(item.id, on)}
@@ -208,7 +283,9 @@
             onOpen={onAdd}
             openLabel={addLabel}
             {dragHandleAttributes}
-          />
+          >
+            {@render useBadge(item.use)}
+          </FileTile>
         </div>
       {/snippet}
       {#snippet trailing()}

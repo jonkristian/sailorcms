@@ -90,6 +90,8 @@ export class TableGenerator {
       file_id: this.getTextField({ notNull: true }),
       sort: this.getIntegerField({ notNull: true, default: 0 }),
       alt_override: this.getTextField(),
+      // JSON UsageCrop: this use's own crop; see core/files/file-use.ts
+      crop: this.getTextField(),
       created_at: this.getTimestampField()
     };
 
