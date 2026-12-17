@@ -306,6 +306,10 @@ export function registerCoreUpdate(program) {
         }
 
         console.log('✅ Sailor CMS updated successfully!');
+        // Vite doesn't watch node_modules, so a running dev server keeps the old core
+        console.log(
+          '   Restart the dev server if it is running; until then it serves the old core.'
+        );
         printManualActionBanner(manual);
       } catch (error) {
         console.error('❌ Error updating Sailor CMS:', error.message);

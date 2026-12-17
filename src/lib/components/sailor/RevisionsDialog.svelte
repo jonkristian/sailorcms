@@ -19,6 +19,7 @@
   import { m } from '$sailor/i18n';
   import { highlightJsonSync } from 'sailorcms/core/ui/syntax-highlighting';
   import { toast } from 'sailorcms/core/ui/toast';
+  import { getAudienceConfig } from 'sailorcms/core/settings/audiences';
 
   type Revision = {
     id: string;
@@ -132,7 +133,14 @@
   });
   const changes = $derived<RevisionChange[]>(
     comparison
-      ? revisionChanges(comparison.from.data, comparison.to.data, fields, blocks, adminFieldLabel)
+      ? revisionChanges(
+          comparison.from.data,
+          comparison.to.data,
+          fields,
+          blocks,
+          adminFieldLabel,
+          getAudienceConfig()
+        )
       : []
   );
 

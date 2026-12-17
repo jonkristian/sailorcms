@@ -1,10 +1,46 @@
 import { blockGroupColumns } from '$sailor/generated/block-groups';
 import type { BlockGroupSettings, BlockTypes } from '$sailor/generated/types';
-import { anchorId } from './anchors';
-import { audiencesValue } from './audiences';
+import { createAttachmentKey } from 'svelte/attachments';
+import { getAudienceConfig } from '../settings/audiences';
+import { anchorAttrs, type AnchorAttrs } from './anchors';
+import { anchorFor } from './audience-page';
 
-export { anchorId, blockAttrs } from './anchors';
-export { audiencesOf, shownTo } from './audiences';
+export { anchorId } from './anchors';
+export { audiencesOf, shownTo, visibleBlocks } from './audiences';
+
+/**
+ * Keeps a one-sided block's id right for the side showing. Svelte sets attributes again
+ * when the block changes, and this runs after it, so the id doesn't fall back to the
+ * default side's.
+ */
+function keepAnchor(element: Element): void {
+  const side = element.ownerDocument.documentElement.getAttribute('data-audience');
+  const anchor = element.getAttribute('data-anchor');
+  if (side && anchor) element.id = anchorFor(anchor, element.getAttribute('data-audiences'), side);
+}
+
+/** Anchor and audience attributes for a block or group, with the id kept for the side showing. */
+function sideAttrs(node: { anchor?: unknown; audiences?: unknown } | null | undefined) {
+  const attrs: AnchorAttrs & { [key: symbol]: (element: Element) => void } = {
+    ...anchorAttrs(node, getAudienceConfig()?.default)
+  };
+  if (attrs['data-anchor']) attrs[createAttachmentKey()] = keepAnchor;
+  return attrs;
+}
+
+/**
+ * Spread onto a block's wrapper: `id` from the anchor set in the block's settings, so
+ * links can jump to it, and `data-audiences` with the sides it's shown to, which the
+ * page's CSS uses to show only the visitor's side. Either is left out when unset.
+ *
+ * @example
+ * ```svelte
+ * <section {...blockAttrs(block)}>…</section>
+ * ```
+ */
+export function blockAttrs(block: { anchor?: unknown; audiences?: unknown } | null | undefined) {
+  return sideAttrs(block);
+}
 
 // Pure, client-safe block types + guard. These live here (not in
 // `core/data/read/blocks.ts`, which pulls in `db`) so `.svelte` components can
@@ -97,18 +133,10 @@ export function blockGroupAttrs(
 ): Record<string, string> {
   const attrs: Record<string, string> = {};
   if (!group) return attrs;
+  Object.assign(attrs, sideAttrs(group));
   for (const key of blockGroupColumns) {
     const v = group[key];
-    if (key === 'anchor') {
-      const id = anchorId(v);
-      if (id) attrs.id = id;
-      continue;
-    }
-    if (key === 'audiences') {
-      const audiences = audiencesValue(v);
-      if (audiences) attrs['data-audiences'] = audiences;
-      continue;
-    }
+    if (key === 'anchor' || key === 'audiences') continue;
     if (v === null || v === undefined || v === '' || v === false) continue;
     attrs[`data-${key.replace(/_/g, '-')}`] = String(v);
   }

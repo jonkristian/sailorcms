@@ -24,10 +24,12 @@
   import DeleteDialog from 'sailorcms/components/sailor/dialogs/DeleteDialog.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import BlockPicker from 'sailorcms/components/sailor/editor/BlockPicker.svelte';
+  import * as Select from 'sailorcms/components/ui/select/index.js';
   import SettingsPopover from 'sailorcms/components/sailor/editor/SettingsPopover.svelte';
   import AnchorField from 'sailorcms/components/sailor/editor/AnchorField.svelte';
   import AudiencesField from 'sailorcms/components/sailor/editor/AudiencesField.svelte';
   import { audienceLabels, getAudienceConfig } from 'sailorcms/core/settings/audiences';
+  import { shownTo } from 'sailorcms/core/content/audiences';
   import PageRoute from 'sailorcms/components/sailor/editor/PageRoute.svelte';
   import { BlockFocus } from 'sailorcms/components/sailor/editor/block-focus.svelte';
   import {
@@ -506,6 +508,41 @@
       if (item.kind !== 'group') after = item.id;
       else if (!dragDropData.some((child) => child.parent_id === item.id))
         out.push({ id: item.id, after });
+    }
+    return out;
+  });
+  // The side the editor views the page as (null: everyone); what it won't see is left out
+  let viewingAs = $state<string | null>(null);
+  const unseen = $derived.by(() => {
+    const out = new Set<string>();
+    if (!viewingAs) return out;
+    const groups = new Map(
+      dragDropData.filter((item) => item.kind === 'group').map((item) => [item.id, item])
+    );
+    for (const item of orderedBlocks) {
+      const group = item.parent_id ? groups.get(item.parent_id) : null;
+      if (
+        !shownTo(item.content?.audiences, viewingAs) ||
+        (group && !shownTo((group as any).audiences, viewingAs))
+      ) {
+        out.add(item.id);
+      }
+    }
+    return out;
+  });
+  // In the editor: those blocks, and groups the side doesn't see at all
+  const unseenNodes = $derived.by(() => {
+    if (!viewingAs) return unseen;
+    const out = new Set(unseen);
+    for (const item of dragDropData) {
+      if (item.kind !== 'group') continue;
+      const members = orderedBlocks.filter((block) => block.parent_id === item.id);
+      if (
+        !shownTo((item as any).audiences, viewingAs) ||
+        (members.length > 0 && members.every((block) => unseen.has(block.id)))
+      ) {
+        out.add(item.id);
+      }
     }
     return out;
   });
@@ -1491,8 +1528,33 @@
     {#if sideView === 'items'}
       <ItemsPanel collectionSlug={data.slug} name={itemsName} currentId={data.page?.id} />
     {:else}
+      {#if audienceConfig}
+        <!-- '*' stands for everyone: side values are slugs, so it can't clash -->
+        <label class="flex items-center gap-2">
+          <span class="text-muted-foreground shrink-0 text-xs">{m.audiences_viewing_as()}</span>
+          <Select.Root
+            type="single"
+            value={viewingAs ?? '*'}
+            onValueChange={(side: string) => (viewingAs = side === '*' ? null : side)}
+          >
+            <Select.Trigger size="sm" class="min-w-0 flex-1 font-semibold">
+              <span class="truncate">
+                {audienceConfig.options.find((o) => o.value === viewingAs)?.label ??
+                  m.audiences_everyone()}
+              </span>
+            </Select.Trigger>
+            <Select.Content>
+              <Select.Item value="*">{m.audiences_everyone()}</Select.Item>
+              {#each audienceConfig.options as option (option.value)}
+                <Select.Item value={option.value}>{option.label}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </label>
+      {/if}
       <PageRoute
         {stops}
+        {unseen}
         {focus}
         active={activeBlock}
         onOpen={(id) => {
@@ -1621,6 +1683,7 @@
       {#if blocks.length > 0 || groups.length > 0}
         <NestedList
           data={dragDropData}
+          hidden={unseenNodes}
           onDataChange={handleDragDropDataChange}
           nestable={true}
           {canAcceptChild}

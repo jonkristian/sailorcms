@@ -50,6 +50,12 @@ declare global {
        */
       contentLocale?: string;
       /**
+       * The visitor's side (`content.audiences`), when the site picks it with
+       * `resolveAudience` in `handleSailorHooks`. Undefined when visitors pick it
+       * themselves, since every side is in the page then.
+       */
+      audience?: string;
+      /**
        * Set on MCP requests: the personal access token the request signed in
        * with. `security.hasPermission` is already narrowed to its scopes.
        */

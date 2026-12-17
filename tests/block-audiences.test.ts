@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { audiencesOf, audiencesValue, shownTo } from '../src/lib/sailor/core/content/audiences';
-import { blockAttrs } from '../src/lib/sailor/core/content/anchors';
+import {
+  audiencesOf,
+  audiencesValue,
+  shownTo,
+  visibleBlocks
+} from '../src/lib/sailor/core/content/audiences';
+import { anchorAttrs } from '../src/lib/sailor/core/content/anchors';
 
 describe('block audiences', () => {
   it('reads stored audiences and lists as a list', () => {
@@ -24,10 +29,32 @@ describe('block audiences', () => {
   });
 
   it('puts them on the block as data-audiences', () => {
-    expect(blockAttrs({ anchor: 'features', audiences: 'developers' })).toEqual({
-      id: 'features',
-      'data-audiences': 'developers'
+    expect(anchorAttrs({ audiences: 'developers business' }, 'business')).toEqual({
+      'data-audiences': 'developers business'
     });
-    expect(blockAttrs({ audiences: null })).toEqual({});
+    expect(anchorAttrs({ audiences: null }, 'business')).toEqual({});
+  });
+
+  it('keeps the blocks and groups a side sees, with their audiences cleared', () => {
+    const tree = [
+      { id: 'a', audiences: null },
+      { id: 'b', audiences: 'developers' },
+      {
+        id: 'g',
+        _type: 'group',
+        audiences: 'business',
+        blocks: [
+          { id: 'c', audiences: null },
+          { id: 'd', audiences: 'developers' }
+        ]
+      },
+      { id: 'h', _type: 'group', audiences: null, blocks: [{ id: 'e', audiences: 'business' }] }
+    ];
+    expect(visibleBlocks(tree, 'business')).toEqual([
+      { id: 'a', audiences: null },
+      { id: 'g', _type: 'group', audiences: null, blocks: [{ id: 'c', audiences: null }] },
+      { id: 'h', _type: 'group', audiences: null, blocks: [{ id: 'e', audiences: null }] }
+    ]);
+    expect(visibleBlocks(tree, 'developers').map((n) => n.id)).toEqual(['a', 'b', 'h']);
   });
 });

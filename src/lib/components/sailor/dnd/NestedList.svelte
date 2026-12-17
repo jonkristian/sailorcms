@@ -44,6 +44,7 @@
     groupOuterClass,
     groupInnerClass,
     fold: foldProp,
+    hidden,
     header
   }: {
     data: FlatItem[];
@@ -83,6 +84,8 @@
     fold?: FoldState;
     /** A row at the top of the card, e.g. naming the count columns. */
     header?: Snippet;
+    /** Rows left out of view (and out of the layout's gaps), still in the data. */
+    hidden?: Set<string>;
   } = $props();
 
   // Drag state
@@ -999,13 +1002,16 @@
            animate: lives on each keyed-each direct child (wrapper / row holder),
            never inside the row snippet. -->
       {#each tree as node (node.id)}
-        <div animate:verticalFlip={{ duration: 300 }}>
+        <div class={{ hidden: hidden?.has(node.id) }} animate:verticalFlip={{ duration: 300 }}>
           {#if isGroupNode ? isGroupNode(node) : node.children.length > 0}
             <div class={groupOuterClass ? groupOuterClass(node) : ''} data-drag-group={node.id}>
               {@render row(node, flatIndexById.get(node.id) ?? -1, 0)}
               <div class={groupInnerClass ?? ''}>
                 {#each node.children as child (child.id)}
-                  <div animate:verticalFlip={{ duration: 300 }}>
+                  <div
+                    class={{ hidden: hidden?.has(child.id) }}
+                    animate:verticalFlip={{ duration: 300 }}
+                  >
                     {@render row(child, flatIndexById.get(child.id) ?? -1, 0)}
                   </div>
                 {/each}
@@ -1021,7 +1027,10 @@
         <!-- One card: flat, a line between every row; as a tree, only between
              top-level items, so each item reads together with what's under it -->
         <div
-          class={joined && index > 0 && (!nestable || depth === 0) ? 'border-t' : undefined}
+          class={[
+            joined && index > 0 && (!nestable || depth === 0) && 'border-t',
+            hidden?.has(node.id) && 'hidden'
+          ]}
           animate:verticalFlip={{ duration: 300 }}
         >
           {@render row(node, index, depth)}

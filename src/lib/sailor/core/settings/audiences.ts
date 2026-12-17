@@ -16,6 +16,13 @@ export interface AudienceConfig {
  * and the default filled in. Null when none are configured.
  */
 export function getAudienceConfig(): AudienceConfig | null {
+  if (cached === undefined) cached = readAudienceConfig();
+  return cached;
+}
+
+let cached: AudienceConfig | null | undefined;
+
+function readAudienceConfig(): AudienceConfig | null {
   const audiences = (generatedSettings as any).settings?.content?.audiences as
     Partial<ContentAudienceSettings> | undefined;
   if (!audiences || !Array.isArray(audiences.options)) return null;

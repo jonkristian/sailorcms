@@ -104,4 +104,58 @@ describe('revisionChanges', () => {
       revisionChanges({ updated_at: 1, title: 'A' }, { updated_at: 2, title: 'A' }, fields)
     ).toEqual([]);
   });
+
+  it("names a block's audiences by their sides", () => {
+    const block = (audiences: string | null) => ({
+      blocks: [{ id: 'b1', blockType: 'hero', content: { title: 'Hi', audiences } }]
+    });
+    const sides = {
+      label: 'For',
+      options: [
+        { value: 'developers', label: 'Developers' },
+        { value: 'business', label: 'Business' }
+      ]
+    };
+    expect(
+      revisionChanges(
+        block(null),
+        block('developers business'),
+        fields,
+        blockDefs,
+        undefined,
+        sides
+      )
+    ).toEqual([
+      {
+        type: 'field',
+        label: 'For',
+        block: 'Hero Section: Hi',
+        from: { kind: 'empty' },
+        to: { kind: 'list', items: ['Developers', 'Business'] }
+      }
+    ]);
+  });
+
+  it('leaves out array rows whose only change is their timestamps', () => {
+    const steps = (at: number) => ({
+      blocks: [
+        {
+          id: 'b1',
+          blockType: 'steps',
+          content: { steps: [{ id: 's1', text: 'One', updated_at: at }] }
+        }
+      ]
+    });
+    const defs = { steps: { name: 'Steps', fields: { steps: { type: 'array', title: 'Steps' } } } };
+    expect(revisionChanges(steps(1), steps(2), fields, defs)).toEqual([]);
+  });
+
+  it('leaves out a field the template no longer has', () => {
+    const block = (content: Record<string, unknown>) => ({
+      blocks: [{ id: 'b1', blockType: 'hero', content: { title: 'Hi', ...content } }]
+    });
+    expect(
+      revisionChanges(block({ audience: 'developers' }), block({}), fields, blockDefs)
+    ).toEqual([]);
+  });
 });

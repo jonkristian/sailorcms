@@ -4,6 +4,7 @@
 // diff stays available behind its toggle.
 
 import { fieldLabel, stripHtml } from './display';
+import { audiencesOf } from './audiences';
 
 type FieldDef = {
   type?: string;
@@ -15,6 +16,8 @@ type BlockDef = { name?: string; fields?: Record<string, FieldDef> };
 type Snapshot = Record<string, unknown>;
 type StoredBlock = { id?: string; blockType?: string; content?: Snapshot };
 type LabelFn = (key: string, field: FieldDef | undefined) => string;
+/** `content.audiences`: the name of block audiences, and their sides. */
+type Sides = { label: string | null; options: { value: string; label: string }[] };
 
 export type ChangeValue =
   | { kind: 'empty' }
@@ -49,8 +52,21 @@ function isBookkeeping(key: string): boolean {
   return BOOKKEEPING.has(key) || /_(name|email)$/.test(key);
 }
 
+/** Row timestamps change on every save, since saving rewrites array rows. */
+const STAMPS = new Set(['created_at', 'updated_at', 'deleted_at', 'deleted_by']);
+
+function withoutStamps(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutStamps);
+  if (!value || typeof value !== 'object' || value instanceof Date) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !STAMPS.has(key))
+      .map(([key, v]) => [key, withoutStamps(v)])
+  );
+}
+
 function same(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  return JSON.stringify(withoutStamps(a ?? null)) === JSON.stringify(withoutStamps(b ?? null));
 }
 
 function itemTitle(value: unknown): string {
@@ -92,7 +108,8 @@ function fieldChanges(
   to: Snapshot,
   fields: Record<string, FieldDef>,
   block?: string,
-  label: LabelFn = fieldLabel
+  label: LabelFn = fieldLabel,
+  sides: Sides | null = null
 ): RevisionChange[] {
   const keys = [...Object.keys(fields)];
   for (const key of [...Object.keys(from), ...Object.keys(to)]) {
@@ -102,19 +119,36 @@ function fieldChanges(
   for (const key of keys) {
     if (isBookkeeping(key) || same(from[key], to[key])) continue;
     const field = fields[key];
-    const fromValue = toValue(field, from[key]);
-    const toValue_ = toValue(field, to[key]);
+    const isSides = key === 'audiences' && block !== undefined;
+    // A key one snapshot lacks and the template no longer has: a field added or removed
+    // in the template, not an edit
+    const known = !!field || (isSides && !!sides);
+    if (!known && (!(key in from) || !(key in to))) continue;
+    const read = (raw: unknown) => (isSides ? sideNames(raw, sides) : toValue(field, raw));
+    const fromValue = read(from[key]);
+    const toValue_ = read(to[key]);
     // Two empty forms ('' and null) aren't a change an editor would see
     if (fromValue.kind === 'empty' && toValue_.kind === 'empty') continue;
     out.push({
       type: 'field',
-      label: label(key, field),
+      // Named as in the block settings: the site's own name, else Sailor's (translated)
+      label: isSides ? (sides?.label ?? label(key, { title: 'Shown to' })) : label(key, field),
       block,
       from: fromValue,
       to: toValue_
     });
   }
   return out;
+}
+
+/** A block's audiences by the sides' names; none is everyone, shown as empty. */
+function sideNames(raw: unknown, sides: Sides | null): ChangeValue {
+  const values = audiencesOf(raw);
+  if (values.length === 0) return { kind: 'empty' };
+  return {
+    kind: 'list',
+    items: values.map((v) => sides?.options.find((side) => side.value === v)?.label ?? v)
+  };
 }
 
 function blockTitle(block: StoredBlock): string {
@@ -133,7 +167,8 @@ export function revisionChanges(
   to: Snapshot,
   fields: Record<string, FieldDef>,
   blockDefs: Record<string, BlockDef> = {},
-  label: LabelFn = fieldLabel
+  label: LabelFn = fieldLabel,
+  sides: Sides | null = null
 ): RevisionChange[] {
   const changes = fieldChanges(from, to, fields, undefined, label);
 
@@ -161,7 +196,8 @@ export function revisionChanges(
         block.content ?? {},
         blockDefs[block.blockType ?? '']?.fields ?? {},
         where,
-        label
+        label,
+        sides
       )
     );
   }

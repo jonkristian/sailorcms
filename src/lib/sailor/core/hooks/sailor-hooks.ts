@@ -26,6 +26,8 @@ import {
   recordBrokenLink
 } from 'sailorcms/core/redirects/redirects.server';
 import { redirectLocation } from 'sailorcms/core/redirects/paths';
+import { getAudienceConfig } from '../settings/audiences';
+import { injectAudienceMarkup } from '../content/audience-page';
 
 // Per-request locale via the official Paraglide pattern: we own a single
 // AsyncLocalStorage, override `getLocale()` once at module load to read from
@@ -169,6 +171,24 @@ export interface SailorHookOptions {
    * UI locale.
    */
   resolveContentLocale?: (event: RequestEvent) => string | null | undefined;
+
+  /**
+   * Pick the visitor's side (`content.audiences`) on the server: from the session, a
+   * cookie, a geo header, a sticky random pick. Return one of the configured sides, or a
+   * falsy value for the default. Sailor sets `event.locals.audience` to it, and the site
+   * renders `visibleBlocks(blocks, event.locals.audience)`.
+   *
+   * Without it the visitor picks: every side's blocks go out in the page and CSS shows
+   * theirs, so the page is the same for everyone and caches as one. With it the page
+   * differs per visitor, so set `Vary` on what it reads, or cache it privately.
+   *
+   * ```ts
+   * handleSailorHooks(event, resolve, {
+   *   resolveAudience: (event) => (event.locals.user ? 'members' : 'visitors')
+   * });
+   * ```
+   */
+  resolveAudience?: (event: RequestEvent) => string | null | undefined;
 }
 
 /**
@@ -340,16 +360,40 @@ async function handleSailorRequest(
   }
 
   const langForHtml = isAdminRoute ? locale : publicLangForHtml;
+  // When visitors pick their side, every side's blocks go out in the page and CSS shows
+  // theirs (see audience-page.ts). When the site picks, only that side's are rendered.
+  const audienceConfig = isAdminRoute ? null : getAudienceConfig();
+  if (audienceConfig && options?.resolveAudience) {
+    let picked: string | null | undefined = null;
+    try {
+      picked = options.resolveAudience(event);
+    } catch (err) {
+      log.warn('resolveAudience threw; showing the default side', { error: err });
+    }
+    event.locals.audience = audienceConfig.options.some((o) => o.value === picked)
+      ? picked!
+      : audienceConfig.default;
+  }
+  const audiences = options?.resolveAudience ? null : audienceConfig;
+  const withLang = (html: string) =>
+    langForHtml
+      ? html.replace(/<html(\s+[^>]*)?>/, (_match, attrs) => {
+          const cleaned = (attrs ?? '').replace(/\s+lang="[^"]*"/i, '');
+          return `<html lang="${langForHtml}"${cleaned}>`;
+        })
+      : html;
   const response = await localeStore.run(locale, () =>
     resolve(
       event,
-      langForHtml
+      langForHtml || audiences
         ? {
-            transformPageChunk: ({ html }) =>
-              html.replace(/<html(\s+[^>]*)?>/, (_match, attrs) => {
-                const cleaned = (attrs ?? '').replace(/\s+lang="[^"]*"/i, '');
-                return `<html lang="${langForHtml}"${cleaned}>`;
-              })
+            transformPageChunk: ({ html }) => {
+              const page = withLang(html);
+              if (!audiences) return page;
+              // Under a CSP, the inline scripts take the nonce SvelteKit gave its own
+              const nonce = /<script[^>]*\snonce="([^"]+)"/.exec(page)?.[1];
+              return injectAudienceMarkup(page, audiences, nonce);
+            }
           }
         : undefined
     )

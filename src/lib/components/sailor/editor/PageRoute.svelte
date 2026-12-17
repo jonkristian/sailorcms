@@ -24,6 +24,7 @@
     emptyGroups = [],
     focus,
     active = null,
+    unseen,
     onOpen,
     onInsert,
     onInsertInto,
@@ -34,6 +35,8 @@
     emptyGroups?: { id: string; after: string | null }[];
     focus: BlockFocus;
     active?: string | null;
+    /** Stops the side the editor is viewing as won't see, left out (the rest keep their numbers). */
+    unseen?: Set<string>;
     onOpen: (id: string) => void;
     /** Add a block after the stop at this index; `outside` puts it after the stop's group. */
     onInsert: (index: number, outside?: boolean) => void;
@@ -189,7 +192,9 @@
     out.push(...emptyAfter(null));
     stops.forEach((stop, index) => {
       const last = out.at(-1);
-      if (stop.group && last?.group === stop.group) last.stops.push({ ...stop, index });
+      if (unseen?.has(stop.id)) {
+        // Left out; numbers count every stop, so the gap shows
+      } else if (stop.group && last?.group === stop.group) last.stops.push({ ...stop, index });
       else out.push({ group: stop.group, stops: [{ ...stop, index }] });
       // An empty group after a grouped stop follows that stop's whole group
       const next = stops[index + 1];

@@ -51,6 +51,10 @@ Turn on the MCP server and give Claude, or another assistant, an access token: i
 
 Old addresses are sent on to where the content lives now, and addresses that lead nowhere are listed with suggested targets under Settings → Redirects.
 
+### Audiences
+
+Declare the sides of your site in settings, such as private and business customers, and every block gets a Shown to setting. Visitors switch between sides on the same page, or the site picks one for them.
+
 ---
 
 ## Next Steps
@@ -61,3 +65,4 @@ Old addresses are sent on to where the content lives now, and addresses that lea
 - [Edit on the Page]({{ site.baseurl }}{% link core-concepts/on-page-editing.md %})
 - [Connect Claude]({{ site.baseurl }}{% link core-concepts/connecting-claude.md %})
 - [Set up Redirects]({{ site.baseurl }}{% link core-concepts/redirects.md %})
+- [Show Blocks per Audience]({{ site.baseurl }}{% link core-concepts/audiences.md %})

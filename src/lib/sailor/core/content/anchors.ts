@@ -2,6 +2,7 @@
 
 import { slugify } from '../utils/common';
 import { audiencesValue } from './audiences';
+import { anchorFor } from './audience-page';
 
 /**
  * An anchor as an element id: lowercase letters, digits and hyphens, so
@@ -12,24 +13,31 @@ export function anchorId(anchor: unknown): string {
   return slugify(anchor.replace(/^#+/, ''), { maxLength: 80 });
 }
 
-/**
- * Spread onto a block's wrapper: `id` from the anchor set in the block's settings, so
- * links can jump to it, and `data-audiences` with the audiences it's shown to. Either is
- * left out when unset.
- *
- * @example
- * ```svelte
- * <section {...blockAttrs(block)}>…</section>
- * ```
- */
-export function blockAttrs(block: { anchor?: unknown; audiences?: unknown } | null | undefined): {
+export interface AnchorAttrs {
   id?: string;
+  'data-anchor'?: string;
   'data-audiences'?: string;
-} {
-  const attrs: { id?: string; 'data-audiences'?: string } = {};
-  const id = anchorId(block?.anchor);
-  if (id) attrs.id = id;
-  const audiences = audiencesValue(block?.audiences);
+}
+
+/**
+ * A block's or group's anchor and audiences as attributes: `id` from the anchor, and
+ * `data-audiences` with the sides it's shown to. A one-sided block that isn't for
+ * `defaultSide` gets its side added to the id (`features--developers`), so the default
+ * side's block owns the plain id, and keeps the anchor in `data-anchor` for the switch.
+ */
+export function anchorAttrs(
+  node: { anchor?: unknown; audiences?: unknown } | null | undefined,
+  defaultSide?: string | null
+): AnchorAttrs {
+  const attrs: AnchorAttrs = {};
+  const id = anchorId(node?.anchor);
+  const audiences = defaultSide ? audiencesValue(node?.audiences) : null;
   if (audiences) attrs['data-audiences'] = audiences;
+  if (id && audiences) {
+    attrs.id = anchorFor(id, audiences, defaultSide!);
+    attrs['data-anchor'] = id;
+  } else if (id) {
+    attrs.id = id;
+  }
   return attrs;
 }

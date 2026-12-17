@@ -83,6 +83,7 @@
     "./scripts/*": "./src/lib/sailor/scripts/*",
     "./utils": "./src/lib/sailor/utils/index.ts",
     "./utils/*": "./src/lib/sailor/utils/*",
+    "./utils/audience": "./src/lib/sailor/utils/audience.ts",
     "./utils/content": "./src/lib/sailor/utils/content/index.ts",
     "./utils/data": "./src/lib/sailor/utils/data/index.ts",
     "./utils/files": "./src/lib/sailor/utils/files/index.ts",

@@ -312,6 +312,7 @@ to the block anchored `contact`. `blockGroupAttrs(group)` gives a group its
 anchor as `id`; spread `blockAttrs(block)` on a block's wrapper for the same.
 Both tidy the anchor into a valid id (`Opening hours` → `opening-hours`), and a
 copied block leaves its anchor behind.
+With [audiences](audiences.md), they also mark which sides a block is for.
 
 ```svelte
 <script lang="ts">
