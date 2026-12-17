@@ -28,17 +28,15 @@ export interface CropOption {
   aspectRatio?: number;
 }
 
-type FileFieldLike = {
-  items?: { crop?: unknown } | Record<string, unknown>;
-  file?: { crop?: unknown } | Record<string, unknown>;
-};
+// `items` is an array field's row definition on other field types, so any object
+type FileFieldLike = { items?: object; file?: object };
 
 const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const round = (n: number) => Math.round(n * 1e5) / 1e5;
 
 /** The field's `crop` option, or null when the field takes no per-use crop. */
 export function cropOption(field: FileFieldLike | null | undefined): CropOption | null {
-  const crop = (field?.items ?? field?.file)?.crop;
+  const crop = ((field?.items ?? field?.file) as { crop?: unknown } | undefined)?.crop;
   if (crop === true) return {};
   if (!crop || typeof crop !== 'object') return null;
   const ratio = (crop as { aspectRatio?: unknown }).aspectRatio;
