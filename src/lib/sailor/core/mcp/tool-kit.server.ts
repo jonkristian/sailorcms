@@ -148,8 +148,14 @@ export async function guardPublished(
 }
 
 /** A save's result, or a ToolError with the save's reason. */
-export function saved(result: SaveResult): { itemId: string; entityId: string } {
+export function saved(result: SaveResult): { itemId: string; entityId: string; updatedAt: Date } {
   if (!result.success) {
+    if (result.conflict) {
+      const { at, byName } = result.conflict;
+      throw new ToolError(
+        `${byName ?? 'Someone'} saved this item at ${at.toISOString()}, after the updatedAt you sent. Get the item again and redo the change on top of theirs.`
+      );
+    }
     throw new ToolError(result.field ? `${result.field}: ${result.error}` : result.error);
   }
   return result;

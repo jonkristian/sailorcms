@@ -2,7 +2,7 @@ import { browser } from '$app/env';
 import type { Component } from 'svelte';
 import Box from '@lucide/svelte/icons/box';
 import { getLucideIcon } from 'sailorcms/core/ui/lucide-icon';
-import { fieldLabel } from 'sailorcms/core/content/display';
+import { adminFieldLabel } from 'sailorcms/core/ui/field-text';
 
 /** A block type the editor can add, as the collection item loader provides it. */
 export interface BlockOption {
@@ -38,7 +38,7 @@ export function blockIcon(option: Pick<BlockOption, 'icon'> | undefined | null):
 export function blockFieldLabels(option: BlockOption): string[] {
   return Object.entries(option.fields ?? {})
     .filter(([, field]) => !field?.hidden)
-    .map(([key, field]) => fieldLabel(key, field));
+    .map(([key, field]) => adminFieldLabel(key, field));
 }
 
 const RECENT_KEY = 'sailor:recent-blocks';

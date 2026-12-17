@@ -11,3 +11,20 @@
   background: rgb(244 63 94 / 0.12);
   border-left-color: rgb(244 63 94 / 0.7);
 }
+
+/* Changes view: the value being replaced and the one replacing it, tinted like the raw diff */
+.revision-values dd {
+  min-width: 0;
+  padding: 0 0.5rem;
+  border-left: 3px solid transparent;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.revision-values .revision-from {
+  background: rgb(244 63 94 / 0.12);
+  border-left-color: rgb(244 63 94 / 0.7);
+}
+.revision-values .revision-to {
+  background: rgb(16 185 129 / 0.12);
+  border-left-color: rgb(16 185 129 / 0.7);
+}

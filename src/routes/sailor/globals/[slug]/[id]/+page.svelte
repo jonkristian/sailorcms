@@ -22,12 +22,13 @@
       back={{ label: data.global.name.plural, href: `/sailor/globals/${data.slug}` }}
       locale={data}
       readonly={!!data.global.options?.readonly}
-      save={(values) =>
+      save={(values, expected) =>
         saveGlobal({
           globalSlug: data.global.slug,
           itemId: data.item.id,
           data: values,
-          locale: data.currentLocale ?? undefined
+          locale: data.currentLocale ?? undefined,
+          expected
         })}
     />
   {/key}

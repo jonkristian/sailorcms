@@ -58,15 +58,33 @@ export interface SaveInput {
   dates?: { created?: Date; updated?: Date };
   /** Run the template's lifecycle hooks and add redirects for URLs the save moves. Defaults to true; imports turn them off and add their own redirects. */
   hooks?: boolean;
+  /**
+   * The `updated_at` the caller's copy was loaded at. If the stored row is
+   * newer, someone else saved in between and the save fails with `conflict`
+   * instead of overwriting their changes. Left out, the save always writes.
+   */
+  expected?: Date | string | number | null;
 }
 
+/** Who saved over the copy a conflicting save started from, and when. */
+export interface SaveConflict {
+  at: Date;
+  by: string | null;
+  byName: string | null;
+}
+
+export type SaveFailure = {
+  success: false;
+  error: string;
+  field?: string;
+  conflict?: SaveConflict;
+};
+
 export type SaveResult =
-  | { success: true; itemId: string; entityId: string }
-  | { success: false; error: string; field?: string };
+  { success: true; itemId: string; entityId: string; updatedAt: Date } | SaveFailure;
 
 export type SaveManyResult =
-  | { success: true; items: { itemId: string; entityId: string }[] }
-  | { success: false; error: string; field?: string };
+  { success: true; items: { itemId: string; entityId: string; updatedAt: Date }[] } | SaveFailure;
 
 /** What a save wrote, handed to the after-save steps. */
 export interface SavedEntity {
@@ -80,6 +98,8 @@ export interface SavedEntity {
   data: Record<string, unknown>;
   user: SaveUser | null;
   hooks: boolean;
+  /** The `updated_at` the save stamped. */
+  updatedAt: Date;
 }
 
 /** A many-to-many as `generated/relations.ts` lists it. */
@@ -133,6 +153,21 @@ class SaveError extends Error {
   }
 }
 
+class ConflictError extends SaveError {
+  constructor(readonly conflict: SaveConflict) {
+    super('Someone else saved this after you opened it');
+  }
+}
+
+function toDate(value: unknown): Date | null {
+  if (value === null || value === undefined || value === '') return null;
+  const date = value instanceof Date ? value : new Date(value as string | number);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Timestamps are stored in seconds, so compare at that precision. */
+const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
+
 export function createSaveModule(deps: SaveDeps) {
   const { db, schema } = deps;
 
@@ -145,6 +180,31 @@ export function createSaveModule(deps: SaveDeps) {
   const table = (name: string): Loose => byName.get(name);
   const hasColumn = (t: Loose, column: string): boolean =>
     !!t && typeof t === 'object' && column in t && !!t[column]?.name;
+
+  /** Fail with a conflict if row `id` in `t` was saved after `expected`. */
+  async function checkExpected(tx: Loose, t: Loose, id: string, expected: unknown): Promise<void> {
+    const since = toDate(expected);
+    if (!since || !hasColumn(t, 'updated_at')) return;
+    const by = hasColumn(t, 'last_modified_by');
+    const [row] = await tx
+      .select({ at: t.updated_at, ...(by ? { by: t.last_modified_by } : {}) })
+      .from(t)
+      .where(eq(t.id, id))
+      .limit(1);
+    const at = toDate(row?.at);
+    if (!at || seconds(at) <= seconds(since)) return;
+    const users = table('users');
+    let byName: string | null = null;
+    if (row.by && users) {
+      const [user] = await tx
+        .select({ name: users.name, email: users.email })
+        .from(users)
+        .where(eq(users.id, row.by))
+        .limit(1);
+      byName = user?.name || user?.email || null;
+    }
+    throw new ConflictError({ at, by: row.by ?? null, byName });
+  }
 
   function definitionOf(kind: EntityKind, slug: string): FieldConfig {
     const definition = deps.definitions[GROUP[kind]]?.[slug];
@@ -207,6 +267,7 @@ export function createSaveModule(deps: SaveDeps) {
       }
       if (existingMain) {
         if (!allow.update) throw new SaveError('You do not have permission to update content');
+        await checkExpected(tx, main, itemId, input.expected);
         await tx
           .update(main)
           .set({ ...values, ...stamp(main, now, user) })
@@ -270,6 +331,7 @@ export function createSaveModule(deps: SaveDeps) {
       if (existingLocale) {
         entityId = existingLocale.id;
         created = false;
+        await checkExpected(tx, locales, entityId, input.expected);
         await tx
           .update(locales)
           .set({ ...localeValues, ...stamp(locales, now, user) })
@@ -311,7 +373,8 @@ export function createSaveModule(deps: SaveDeps) {
       created,
       data,
       user,
-      hooks: input.hooks !== false
+      hooks: input.hooks !== false,
+      updatedAt: now
     };
   }
 
@@ -645,7 +708,9 @@ export function createSaveModule(deps: SaveDeps) {
     if (input.allow && !input.allow.update) {
       throw new SaveError('You do not have permission to update content');
     }
-    await writeBlock(tx, slug, existing.id, input.data ?? {}, null, true, new Date(), user);
+    await checkExpected(tx, t, existing.id, input.expected);
+    const now = new Date();
+    await writeBlock(tx, slug, existing.id, input.data ?? {}, null, true, now, user);
     return {
       kind: 'block',
       slug,
@@ -655,7 +720,8 @@ export function createSaveModule(deps: SaveDeps) {
       created: false,
       data: input.data ?? {},
       user,
-      hooks: input.hooks !== false
+      hooks: input.hooks !== false,
+      updatedAt: now
     };
   }
 
@@ -1057,7 +1123,7 @@ export function createSaveModule(deps: SaveDeps) {
     await afterCommit?.(saved);
     return {
       success: true,
-      items: saved.map(({ itemId, entityId }) => ({ itemId, entityId }))
+      items: saved.map(({ itemId, entityId, updatedAt }) => ({ itemId, entityId, updatedAt }))
     };
   }
 
@@ -1073,7 +1139,8 @@ export function createSaveModule(deps: SaveDeps) {
 export type SaveModule = ReturnType<typeof createSaveModule>;
 
 /** A failed save as a message an editor can act on, naming the field when known. */
-export function describeFailure(error: unknown): { error: string; field?: string } {
+export function describeFailure(error: unknown): Omit<SaveFailure, 'success'> {
+  if (error instanceof ConflictError) return { error: error.message, conflict: error.conflict };
   if (error instanceof SaveError) return { error: error.message, field: error.field };
 
   // libsql and drizzle put the database's reason on `cause`

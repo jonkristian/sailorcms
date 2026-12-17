@@ -272,12 +272,14 @@ async function handleSailorRequest(
     event.request.headers.get('accept-language')
   );
 
-  // Mirror the resolved locale into Paraglide's cookie so the client-side
-  // runtime (which uses the default cookie → global → baseLocale strategy
-  // chain after hydration) picks up the same value. Without this, the
-  // browser hydrates with the en fallback and visibly flips Norwegian back
-  // to English a tick after first paint.
-  if (event.cookies.get(paraglideCookieName) !== locale) {
+  const isAdminRoute = event.url.pathname.startsWith('/sailor');
+
+  // Mirror the resolved locale into the admin runtime's cookie so the browser
+  // picks up the same value after hydration; without it the admin flips back
+  // to English a tick after first paint. Only for the admin and signed-in
+  // users (who see its editing tools on the site): anonymous site responses
+  // set no cookie, and the browser falls back to its own languages.
+  if ((isAdminRoute || event.locals.user) && event.cookies.get(paraglideCookieName) !== locale) {
     event.cookies.set(paraglideCookieName, locale, {
       path: '/',
       maxAge: paraglideCookieMaxAge,
@@ -294,7 +296,6 @@ async function handleSailorRequest(
   // rewrites `<html lang>` on the response. Consumers without the hook
   // option keep owning their public-site lang attribute via `app.html` or
   // their own `transformPageChunk`.
-  const isAdminRoute = event.url.pathname.startsWith('/sailor');
 
   let publicLangForHtml: string | null = null;
   if (!isAdminRoute && options?.resolveContentLocale) {

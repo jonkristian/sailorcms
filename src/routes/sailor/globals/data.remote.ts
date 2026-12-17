@@ -428,6 +428,8 @@ type SaveRequest = {
   data: Record<string, unknown>;
   /** For localized globals: the translation to write. Defaults to the default locale. */
   locale?: string;
+  /** The `updated_at` the editor loaded; a newer save fails with a conflict. Left out to overwrite. */
+  expected?: unknown;
 };
 
 async function saver() {
@@ -442,7 +444,7 @@ async function saver() {
  */
 export const saveGlobal = command(
   'unchecked',
-  async ({ globalSlug, itemId, data, locale }: SaveRequest) => {
+  async ({ globalSlug, itemId, data, locale, expected }: SaveRequest) => {
     const { user, allow } = await saver();
     if (!user?.id) return { success: false as const, error: 'Unauthorized' };
     if (!allow.create && !allow.update) return { success: false as const, error: 'Forbidden' };
@@ -453,7 +455,8 @@ export const saveGlobal = command(
       data,
       locale,
       user,
-      allow
+      allow,
+      expected: expected as Date | string | null
     });
   }
 );
@@ -464,12 +467,15 @@ export const saveGlobals = command(
   async ({
     globalSlug,
     items,
-    locale
+    locale,
+    expected
   }: {
     globalSlug: string;
     /** Each item's values, with its id. */
     items: Array<Record<string, unknown> & { id: string }>;
     locale?: string;
+    /** The `updated_at` each item was loaded at, by id; a newer save fails the lot with a conflict. */
+    expected?: Record<string, unknown>;
   }) => {
     const { user, allow } = await saver();
     if (!user?.id) return { success: false as const, error: 'Unauthorized' };
@@ -485,7 +491,8 @@ export const saveGlobals = command(
         data: item,
         locale,
         user,
-        allow
+        allow,
+        expected: expected?.[item.id] as Date | string | null | undefined
       }))
     );
   }

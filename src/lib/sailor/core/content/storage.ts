@@ -87,6 +87,38 @@ export function childTable(parent: string, fieldName: string): string {
 }
 
 /**
+ * Every array and file-field table, mapped to the table it hangs off, from the
+ * generated definitions (`generated/fields.ts`'s `fieldConfigurations`). Table
+ * names can't tell: `block_shot_image_dark` could hang off `block_shot` or off
+ * `block_shot_image`.
+ */
+export function childTableParents(
+  definitions: Partial<Record<'collections' | 'globals' | 'blocks', Record<string, FieldConfig>>>
+): Map<string, string> {
+  const parents = new Map<string, string>();
+  const walk = (table: string, fields: Record<string, StoredField> | undefined) => {
+    for (const [name, field] of Object.entries(fields ?? {})) {
+      const kind = storageKind(field);
+      if (kind !== 'array' && kind !== 'file') continue;
+      const child = childTable(table, name);
+      parents.set(child, table);
+      if (kind === 'array') walk(child, field.items?.properties);
+    }
+  };
+  const groups = [
+    ['collections', 'collection'],
+    ['globals', 'global'],
+    ['blocks', 'block']
+  ] as const;
+  for (const [group, kind] of groups) {
+    for (const [slug, definition] of Object.entries(definitions[group] ?? {})) {
+      walk(mainTable(kind, slug), definition.fields);
+    }
+  }
+  return parents;
+}
+
+/**
  * The column on an array table that points at its owner: `<kind>_id` for a
  * top-level array, `parent_id` (the enclosing array row) when nested.
  */

@@ -116,7 +116,7 @@
   title={m.account_tokens_title()}
   description={m.account_tokens_description({ url: mcpUrl })}
 >
-  {#each tokens.current ?? [] as token (token.id)}
+  {#each await tokens as token (token.id)}
     <SettingRow label={token.name} hint={`${token.prefix}… · ${usage(token)}`}>
       <div class="flex items-start gap-3">
         <div class="flex min-w-0 flex-1 flex-wrap gap-2">

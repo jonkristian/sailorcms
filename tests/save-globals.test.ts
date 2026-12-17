@@ -63,7 +63,12 @@ describe('flat globals', () => {
         }
       })
     );
-    expect(result).toEqual({ success: true, itemId: 'site', entityId: 'site' });
+    expect(result).toEqual({
+      success: true,
+      itemId: 'site',
+      entityId: 'site',
+      updatedAt: expect.any(Date)
+    });
 
     const [row] = await db.select().from(schema.global_site);
     expect(row).toMatchObject({ id: 'site', email: 'hi@example.com', maintenance: true });

@@ -299,14 +299,7 @@ export const load = async (event) => {
 
 ### SPA navigation: keep `<html lang>` in sync
 
-`<html lang>` is on the static document — Sailor's `transformPageChunk` only fires on full page loads, so client-side navigation between locales doesn't update it. Add this to the localized layout so the attribute tracks `data.locale` on SPA nav too:
-
-```svelte
-<!-- src/routes/(site)/[[lang=lang]]/+layout.svelte -->
-<svelte:html lang={data.locale} />
-```
-
-`<svelte:html>` (Svelte 5+) lets you set attributes on the document's `<html>` element from inside the app tree. Reactive — no `$effect` needed.
+`<html lang>` is on the static document. Sailor's `transformPageChunk` sets it on full page loads (when `resolveContentLocale` is set); on client-side navigation between locales, `watchContentLocale` in the layout updates it. The switcher example below sets that up, so there's nothing extra to add.
 
 ### Language switcher — omits prefix for the default locale
 

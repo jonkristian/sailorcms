@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminFieldLabel } from 'sailorcms/core/ui/field-text';
   import TagChip from 'sailorcms/components/sailor/TagChip.svelte';
   import { formatDetailedDate } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
@@ -19,7 +20,7 @@
     variant?: 'default' | 'sidebar' | 'value';
   } = $props();
 
-  const label = $derived(field.label || fieldKey.charAt(0).toUpperCase() + fieldKey.slice(1));
+  const label = $derived(adminFieldLabel(fieldKey, field));
 
   const isEmpty = $derived(
     value === null ||

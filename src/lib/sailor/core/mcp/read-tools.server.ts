@@ -1,16 +1,14 @@
 // The read tools: what content types exist, their fields, and their items.
 
 import { and, count, desc } from 'drizzle-orm';
-import { collectionDefinitions } from '$sailor/templates/collections';
-import { globalDefinitions } from '$sailor/templates/globals';
-import { blockDefinitions } from '$sailor/templates/blocks';
-import type {
-  BlockDefinition,
-  CollectionDefinition,
-  FieldDefinition,
-  GlobalDefinition
-} from '../types';
-import { definitionOf, fieldsOf } from '../content/definitions';
+import type { FieldDefinition } from '../types';
+import {
+  definitionOf,
+  definitionSlugs,
+  fieldsOf,
+  type DefinitionKind
+} from '../content/definitions';
+import type { FieldConfig } from '../content/storage';
 import { listSource, resolveItem } from '../content/rows.server';
 import { RevisionsService } from '../services/revisions.server';
 import { loadStoredItem } from '../content/stored-item.server';
@@ -38,11 +36,9 @@ const listTypes: McpTool = {
   annotations: { readOnlyHint: true },
   access: ['read', 'content'],
   async run() {
-    const collections = Object.values(
-      collectionDefinitions as Record<string, CollectionDefinition>
-    );
-    const globals = Object.values(globalDefinitions as Record<string, GlobalDefinition>);
-    const blocks = Object.values(blockDefinitions as Record<string, BlockDefinition>);
+    const collections = definitionsOf('collection');
+    const globals = definitionsOf('global');
+    const blocks = definitionsOf('block');
     return {
       collections: collections.map((c) => ({
         slug: c.slug,
@@ -67,6 +63,15 @@ const listTypes: McpTool = {
     };
   }
 };
+
+/**
+ * Every generated definition of a kind with `slug` set to its key: the slug
+ * content is stored and saved under, which for blocks can differ from the
+ * template's own (`latest-posts` is keyed `latest_posts`).
+ */
+function definitionsOf(kind: DefinitionKind): FieldConfig[] {
+  return definitionSlugs(kind).map((slug) => ({ ...definitionOf(kind, slug), slug }));
+}
 
 const describeType: McpTool = {
   name: 'describe_type',
@@ -103,7 +108,7 @@ const describeType: McpTool = {
       fields: objectSchema(fields)
     };
     if (kind === 'collection' && definition.options?.blocks !== false) {
-      const blocks = Object.values(blockDefinitions as Record<string, BlockDefinition>);
+      const blocks = definitionsOf('block');
       result.blocks = {
         description:
           'An item\'s blocks are its "blocks" list: [{ id, blockType, content }], in page order. Sending blocks replaces the whole list: blocks left out are removed, and a block without an id is added. Keep the id of blocks you keep.',
@@ -306,6 +311,7 @@ const getItem: McpTool = {
       slug,
       id: (stored.data.id as string) ?? id,
       ...(locale ? { locale } : {}),
+      updatedAt: timestampToDate(stored.data.updated_at)?.toISOString() ?? null,
       data
     };
   }

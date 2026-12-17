@@ -8,6 +8,7 @@ import { db } from '../db/index.server';
 import * as schema from '$sailor/generated/schema';
 import { labelsOf } from '../content/rows.server';
 import { fieldConfigurations } from '$sailor/generated/fields';
+import { childTableParents } from '../content/storage';
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
@@ -94,14 +95,11 @@ async function rowById(table: string, id: unknown): Promise<Row | null> {
   return row ?? null;
 }
 
-/** The table a child table hangs off: the longest other table name it starts with. */
+const parents = childTableParents(fieldConfigurations as never);
+
+/** The table an array or file-field table hangs off; null for main tables. */
 function parentTable(name: string) {
-  const parts = name.split('_');
-  for (let i = parts.length - 1; i > 1; i--) {
-    const candidate = parts.slice(0, i).join('_');
-    if (tables.has(candidate)) return candidate;
-  }
-  return null;
+  return parents.get(name) ?? null;
 }
 
 async function ownerOf(table: string, row: Row, depth: number): Promise<FileUse | null> {

@@ -144,11 +144,12 @@
         description={data.global.description}
         locale={data}
         readonly={!!data.global.options?.readonly || !data.permissions.globals.update}
-        save={(values) =>
+        save={(values, expected) =>
           saveGlobal({
             globalSlug: data.global.slug,
             data: values,
-            locale: data.currentLocale ?? undefined
+            locale: data.currentLocale ?? undefined,
+            expected
           })}
       />
     {:else}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import WakeLoader from 'sailorcms/components/sailor/harbour/WakeLoader.svelte';
-  import { fieldLabel, plainTitle } from 'sailorcms/core/content/display';
+  import { plainTitle } from 'sailorcms/core/content/display';
+  import { adminFieldLabel, adminFieldText } from 'sailorcms/core/ui/field-text';
   const {
     field,
     value,
@@ -58,9 +59,7 @@
   const inputId = `${uid}-input`;
   const labelId = `${uid}-label`;
   const descriptionId = `${uid}-description`;
-  const description = $derived(
-    typeof field.description === 'string' && field.description.trim() ? field.description : null
-  );
+  const description = $derived(adminFieldText(fieldKey, field, 'description')?.trim() || null);
   const describedBy = $derived(description ? descriptionId : undefined);
   const composite = $derived(
     field.type === 'array' ||
@@ -150,7 +149,7 @@
   >
     {#if field.showLabel !== false}
       <Label id={labelId} for={composite || showingValue ? undefined : inputId}>
-        {fieldLabel(fieldKey, field)}
+        {adminFieldLabel(fieldKey, field)}
         {#if field.required}
           <span class="text-primary" aria-hidden="true">*</span>
         {/if}
@@ -167,7 +166,7 @@
             aria-describedby={describedBy}
             type="text"
             value={value || ''}
-            placeholder={field.placeholder}
+            placeholder={adminFieldText(fieldKey, field, 'placeholder')}
             required={field.required}
             oninput={(e) => updateValue((e.target as HTMLInputElement).value)}
             onblur={normalizeSlugOnBlur}
@@ -196,7 +195,7 @@
             value={value || ''}
             mode={field.mode}
             enterKey={field.enterKey}
-            placeholder={field.placeholder}
+            placeholder={adminFieldText(fieldKey, field, 'placeholder')}
             required={field.required}
             onChange={updateValue}
           />
@@ -211,7 +210,7 @@
           {describedBy}
           value={value || ''}
           marks={field.marks}
-          placeholder={field.placeholder}
+          placeholder={adminFieldText(fieldKey, field, 'placeholder')}
           onChange={updateValue}
         />
       {:else if field.type === 'textarea'}
@@ -219,7 +218,7 @@
           id={inputId}
           {describedBy}
           value={value || ''}
-          placeholder={field.placeholder}
+          placeholder={adminFieldText(fieldKey, field, 'placeholder')}
           required={field.required}
           onChange={updateValue}
         />
@@ -228,14 +227,14 @@
           id={inputId}
           {describedBy}
           value={value || ''}
-          placeholder={field.placeholder}
+          placeholder={adminFieldText(fieldKey, field, 'placeholder')}
           required={field.required}
           onChange={updateValue}
         />
       {/if}
     {:else if field.type === 'array' && field.items?.type === 'object'}
       <ArrayField
-        label={field.showLabel !== false ? fieldLabel(fieldKey, field) : ''}
+        label={field.showLabel !== false ? adminFieldLabel(fieldKey, field) : ''}
         items={value || []}
         itemSchema={field.items.properties || {}}
         required={field.required}
@@ -247,7 +246,7 @@
         id={inputId}
         {describedBy}
         value={value || ''}
-        placeholder={field.placeholder}
+        placeholder={adminFieldText(fieldKey, field, 'placeholder')}
         required={field.required}
         onChange={updateValue}
       />
@@ -258,7 +257,7 @@
         aria-describedby={describedBy}
         type="number"
         value={value ?? ''}
-        placeholder={field.placeholder}
+        placeholder={adminFieldText(fieldKey, field, 'placeholder')}
         required={field.required}
         disabled={readonly}
         oninput={(e) =>
@@ -272,7 +271,7 @@
         {describedBy}
         value={value || ''}
         options={field.options || []}
-        placeholder={field.placeholder}
+        placeholder={adminFieldText(fieldKey, field, 'placeholder')}
         required={field.required}
         onChange={updateValue}
       />
@@ -281,7 +280,7 @@
         id={inputId}
         {describedBy}
         value={value || ''}
-        placeholder={field.placeholder}
+        placeholder={adminFieldText(fieldKey, field, 'placeholder')}
         required={field.required}
         onChange={updateValue}
       />
@@ -333,7 +332,7 @@
         id={inputId}
         {describedBy}
         value={value || ''}
-        placeholder={field.placeholder}
+        placeholder={adminFieldText(fieldKey, field, 'placeholder')}
         required={field.required}
         onChange={updateValue}
       />

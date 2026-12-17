@@ -13,7 +13,7 @@ A **smooth Sailin'** template-driven CMS that installs into your existing Svelte
 - **Template-Driven** - Define collections, blocks, and globals as templates to build your own CMS
 - **Auto-Generated Schema** - Database tables and migrations created from your templates
 - **Modern Admin UI** - Responsive interface built with shadcn-svelte, in English and Norwegian
-- **Revision History** - Opt-in per-collection snapshots with inline diff and one-click restore
+- **Revision History** - Every save of a collection item kept (opt in for globals), with the changes listed and one-click restore
 - **On-Page Editing** - Editors change text and images right on the site
 - **AI Assistants** - Built-in MCP server lets Claude read and edit content with scoped access tokens
 - **Redirects** - Moved content keeps its old URLs working, and broken links come with suggested targets
@@ -64,7 +64,7 @@ Sailor CMS uses a **template-driven approach**:
 - **Dynamic Collections** - Create any content type (posts, pages, products)
 - **Flexible Blocks** - Reusable content components with drag & drop
 - **Rich Text Editor** - TipTap-powered WYSIWYG with syntax highlighting
-- **Revision History** - Opt in per template; browse past saves with inline diff and restore in one click
+- **Revision History** - On for collections by default (last 50 saves), opt in for globals; see what each save changed and restore in one click
 - **File Management** - Upload, organize, crop, rotate and set focal points, with S3 support; see where each file is used
 - **Home Page Switch** - Editors pick which item is served at `/`, right from the editor
 - **Dashboard** - Your drafts, recent changes by everyone, and images missing alt text

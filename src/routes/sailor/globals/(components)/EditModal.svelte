@@ -14,6 +14,8 @@
   import { m } from '$sailor/i18n';
   import { refreshAll } from '$app/navigation';
   import { saveGlobal } from '../data.remote.js';
+  import SaveConflictDialog from 'sailorcms/components/sailor/dialogs/SaveConflictDialog.svelte';
+  import type { SaveConflict } from 'sailorcms/core/content/save';
 
   const {
     global,
@@ -36,10 +38,17 @@
   } = $props();
 
   let saving = $state(false);
+  // A save refused because someone else saved the item after it was opened
+  let conflict = $state<SaveConflict | null>(null);
+  let conflictOpen = $state(false);
 
-  // Handle form submission with remote functions
-  async function handleSubmit(event: Event) {
+  function handleSubmit(event: Event) {
     event.preventDefault();
+    void submit();
+  }
+
+  // `overwrite` saves over someone else's save
+  async function submit(overwrite = false) {
     saving = true;
 
     try {
@@ -47,9 +56,15 @@
         globalSlug: global.slug,
         itemId: editingItem?.id,
         data: formData,
-        locale
+        locale,
+        expected: overwrite || isNewItem ? null : (editingItem?.updated_at ?? null)
       });
 
+      if (!result.success && 'conflict' in result && result.conflict) {
+        conflict = result.conflict;
+        conflictOpen = true;
+        return;
+      }
       if (
         toastResult(
           result,
@@ -144,10 +159,27 @@
       <DialogFooter>
         <Button type="button" variant="outline" onclick={onClose}>{m.global_cancel()}</Button>
         <Button type="submit" disabled={saving}>
-          {#if saving}<WakeLoader label={isNewItem ? m.global_modal_create() : m.global_modal_save()} />{/if}
+          {#if saving}<WakeLoader
+              label={isNewItem ? m.global_modal_create() : m.global_modal_save()}
+            />{/if}
           {isNewItem ? m.global_modal_create() : m.global_modal_save()}
         </Button>
       </DialogFooter>
     </form>
   </DialogContent>
 </Dialog>
+
+<SaveConflictDialog
+  bind:open={conflictOpen}
+  {conflict}
+  isLoading={saving}
+  onOverwrite={async () => {
+    await submit(true);
+    conflictOpen = false;
+  }}
+  onDiscard={async () => {
+    conflictOpen = false;
+    await refreshAll();
+    onClose();
+  }}
+/>

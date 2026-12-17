@@ -25,6 +25,8 @@
   import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import { toast } from 'sailorcms/core/ui/toast';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
+  import SaveConflictDialog from 'sailorcms/components/sailor/dialogs/SaveConflictDialog.svelte';
+  import type { SaveConflict } from 'sailorcms/core/content/save';
 
   type Field = Record<string, any>;
 
@@ -58,7 +60,11 @@
       translatedLocales?: string[];
     };
     readonly?: boolean;
-    save: (data: Record<string, any>) => Promise<{ success: boolean; error?: string }>;
+    /** `expected` is the version the editor shows, or null to save over whatever is stored. */
+    save: (
+      data: Record<string, any>,
+      expected: unknown
+    ) => Promise<{ success: boolean; error?: string; conflict?: SaveConflict }>;
   } = $props();
 
   const fields = $derived(
@@ -112,14 +118,24 @@
   const entityType = $derived(`global_${global.slug}`);
 
   let submitting = $state(false);
+  let conflict = $state<SaveConflict | null>(null);
+  let conflictOpen = $state(false);
+  let conflictNext: string | undefined;
 
-  async function handleSave(next?: string) {
+  // `overwrite` saves over someone else's save
+  async function handleSave(next?: string, overwrite = false) {
     if (submitting || !editing) return;
     submitting = true;
     try {
       const data: Record<string, any> = { ...values, ...(next ? { status: next } : {}) };
       for (const key of ['id', 'created_at', 'updated_at']) if (item?.[key]) data[key] = item[key];
-      const result = await save(data);
+      const result = await save(data, overwrite || isNew ? null : (item?.updated_at ?? null));
+      if (result?.conflict) {
+        conflict = result.conflict;
+        conflictNext = next;
+        conflictOpen = true;
+        return;
+      }
       if (!result?.success) {
         toast.error(result?.error || m.toast_save_global_failed(), { id: 'global-save' });
         return;
@@ -139,6 +155,17 @@
     } finally {
       submitting = false;
     }
+  }
+
+  async function overwriteConflict() {
+    await handleSave(conflictNext, true);
+    conflictOpen = false;
+  }
+
+  async function discardForConflict() {
+    await refreshAll();
+    changes = {};
+    conflictOpen = false;
   }
 
   function cancel() {
@@ -271,3 +298,11 @@
   {/if}
   {#if !power && !sidebarFields.length}<ItemHistory {item} inline />{/if}
 </EditorLayout>
+
+<SaveConflictDialog
+  bind:open={conflictOpen}
+  {conflict}
+  isLoading={submitting}
+  onOverwrite={overwriteConflict}
+  onDiscard={discardForConflict}
+/>

@@ -26,7 +26,7 @@ Single-line text input.
 
 ### Text
 
-Multi-line plain text.
+Plain text on one line, edited like `string`. For text with line breaks, use `textarea`.
 
 ```typescript
 {
@@ -38,7 +38,7 @@ Multi-line plain text.
 
 ### Textarea
 
-Multi-line text with basic formatting.
+Plain text over several lines, with its line breaks kept. No formatting; for that, use `wysiwyg`.
 
 ```typescript
 {

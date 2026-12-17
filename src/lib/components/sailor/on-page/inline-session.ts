@@ -13,6 +13,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { PlainBulletList } from 'sailorcms/core/editor/extensions/PlainBulletList';
 import { inlineExtensions, inlineHtml, inlineMarks } from 'sailorcms/core/editor/inline';
 import type { EditOption, EditType } from 'sailorcms/core/edit/edit-ref';
+import { plainText } from 'sailorcms/core/edit/plain-text';
 
 export interface FieldInfo {
   key: string;
@@ -84,20 +85,6 @@ function richTextExtensions(placeholder?: string) {
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
     Underline
   ];
-}
-
-/** Text of a plain text editing surface, with line breaks kept. */
-function plainText(node: Node): string {
-  let out = '';
-  for (const child of Array.from(node.childNodes)) {
-    if (child.nodeType === Node.TEXT_NODE) out += child.textContent ?? '';
-    else if (child.nodeName === 'BR') out += '\n';
-    else {
-      if (out && !out.endsWith('\n') && /^(DIV|P)$/.test(child.nodeName)) out += '\n';
-      out += plainText(child);
-    }
-  }
-  return out;
 }
 
 function placeCaret(clone: HTMLElement, x: number, y: number) {

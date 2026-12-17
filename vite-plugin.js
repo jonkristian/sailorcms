@@ -124,7 +124,8 @@ export function sailor() {
   return [
     // Admin i18n: compiles src/lib/sailor/i18n/messages into the runtime the
     // admin imports. A consumer's own Paraglide instance (separate project
-    // and outdir) can sit next to it.
+    // and outdir) can sit next to it: the admin keeps its language in its own
+    // cookie, so it never steers the site's messages.
     // Loaded lazily so the CLI can import this module before dependencies
     // are installed (Vite accepts a promised plugin).
     import('@inlang/paraglide-js').then(({ paraglideVitePlugin }) =>
@@ -134,7 +135,11 @@ export function sailor() {
         // Served by Vite, not written as a file per message: editing a message
         // doesn't rewrite thousands of files mid-session, and builds still
         // tree-shake per message (Paraglide's recommendation for Vite)
-        outputStructure: 'virtual-modules'
+        outputStructure: 'virtual-modules',
+        cookieName: 'SAILOR_ADMIN_LOCALE',
+        // Without the cookie (a visitor who never signed in), the browser's
+        // languages, as the server picks from Accept-Language
+        strategy: ['cookie', 'preferredLanguage', 'globalVariable', 'baseLocale']
       })
     ),
     {

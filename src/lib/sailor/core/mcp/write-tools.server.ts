@@ -6,7 +6,7 @@
 import { can } from '../security.server';
 import { saveEntity } from '../content/save.server';
 import { restoreRevision, revisionItem } from '../content/revisions.server';
-import { fieldsOf } from '../content/definitions';
+import { definitionSlugs, fieldsOf } from '../content/definitions';
 import { publishedItems, restoreItems } from '../content/trash.server';
 import { ToolError, type McpTool } from './protocol';
 import {
@@ -58,6 +58,7 @@ const createItem: McpTool = {
       throw new ToolError(`"${slug}" is a single item: change it with update_item.`);
     }
     const data = { ...objectArg(args, 'data') };
+    checkBlockTypes(data);
     if (hasStatus(kind, slug)) {
       data.status ??= 'draft';
       if (data.status !== 'draft' && !mayPublish()) {
@@ -79,6 +80,20 @@ const createItem: McpTool = {
   }
 };
 
+/** The save keeps only blocks of a known type, so an unknown one is refused here, not dropped. */
+function checkBlockTypes(data: Record<string, unknown>): void {
+  if (!Array.isArray(data.blocks)) return;
+  const known = definitionSlugs('block');
+  for (const block of data.blocks) {
+    const type = (block as { blockType?: unknown } | null)?.blockType;
+    if (typeof type !== 'string' || !known.includes(type)) {
+      throw new ToolError(
+        `Unknown blockType ${JSON.stringify(type)}. Block types: ${known.join(', ')}.`
+      );
+    }
+  }
+}
+
 const updateItem: McpTool = {
   name: 'update_item',
   title: 'Update an item',
@@ -91,7 +106,12 @@ const updateItem: McpTool = {
       slug: { type: 'string' },
       id: { type: 'string' },
       data: { type: 'object', description: DATA_DESCRIPTION },
-      locale: LOCALE_PROPERTY
+      locale: LOCALE_PROPERTY,
+      updatedAt: {
+        type: 'string',
+        description:
+          "The updatedAt get_item returned. If someone saved the item since, the update is refused so their changes aren't lost: get the item again and redo the change on top of theirs."
+      }
     },
     required: ['kind', 'slug', 'data'],
     additionalProperties: false
@@ -104,13 +124,14 @@ const updateItem: McpTool = {
     const id = flat ? slug : requiredString(args, 'id');
     if (!flat) await requireItem(kind, slug, id);
     const data = objectArg(args, 'data');
+    checkBlockTypes(data);
     const locale = stringArg(args, 'locale') ?? null;
     const status = await guardPublished(kind, slug, id, locale, data.status);
     if (status === null && hasStatus(kind, slug) && data.status === undefined) {
       // A new translation starts as a draft, like a new item
       data.status = 'draft';
     }
-    saved(
+    const result = saved(
       await saveEntity({
         kind,
         slug,
@@ -118,10 +139,18 @@ const updateItem: McpTool = {
         data,
         locale,
         user: currentUser(),
-        allow: { create: can('create', 'content'), update: true }
+        allow: { create: can('create', 'content'), update: true },
+        expected: stringArg(args, 'updatedAt') ?? null
       })
     );
-    return { kind, slug, id, ...(locale ? { locale } : {}), updated: Object.keys(data) };
+    return {
+      kind,
+      slug,
+      id,
+      ...(locale ? { locale } : {}),
+      updated: Object.keys(data),
+      updatedAt: result.updatedAt.toISOString()
+    };
   }
 };
 

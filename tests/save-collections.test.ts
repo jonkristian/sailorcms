@@ -338,3 +338,45 @@ describe('reverse fields with a localized owner', () => {
     expect(left).toHaveLength(2);
   });
 });
+
+describe('stale saves', () => {
+  const at = (s: number) => new Date(s * 1000);
+  const kari = { id: 'kari' };
+
+  beforeEach(async () => {
+    await db.insert(schema.users).values({ id: 'kari', email: 'kari@example.com', name: 'Kari' });
+    await ok({ ...article(), dates: { updated: at(1000) } });
+  });
+
+  it('refuses a save started from an older copy, naming who saved', async () => {
+    await ok({ ...article({ title: 'Kari' }), user: kari, dates: { updated: at(2000) } });
+    const result = await save.saveEntity({ ...article({ title: 'Mine' }), expected: at(1000) });
+    expect(result).toMatchObject({
+      success: false,
+      conflict: { at: at(2000), by: 'kari', byName: 'Kari' }
+    });
+    expect(await db.select().from(schema.collection_articles)).toMatchObject([{ title: 'Kari' }]);
+  });
+
+  it('saves from the current copy, and from the version its own save returned', async () => {
+    const first = await ok({ ...article({ title: 'One' }), expected: at(1000) });
+    await ok({ ...article({ title: 'Two' }), expected: first.updatedAt });
+    expect(await db.select().from(schema.collection_articles)).toMatchObject([{ title: 'Two' }]);
+  });
+
+  it('overwrites when no version is given', async () => {
+    await ok({ ...article({ title: 'Kari' }), user: kari, dates: { updated: at(2000) } });
+    await ok(article({ title: 'Mine' }));
+    expect(await db.select().from(schema.collection_articles)).toMatchObject([{ title: 'Mine' }]);
+  });
+
+  it('checks the translation being saved, not the other locales', async () => {
+    const guide = (locale: string, title: string) =>
+      collection('guides', { id: 'g1', locale, data: { title, status: 'draft' } });
+    await ok({ ...guide('en', 'Guide'), dates: { updated: at(1000) } });
+    await ok({ ...guide('nb', 'Veiledning'), user: kari, dates: { updated: at(2000) } });
+    await ok({ ...guide('en', 'Guide 2'), expected: at(1000) });
+    const result = await save.saveEntity({ ...guide('nb', 'Mine'), expected: at(1000) });
+    expect(result).toMatchObject({ success: false, conflict: { by: 'kari' } });
+  });
+});

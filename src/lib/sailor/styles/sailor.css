@@ -99,7 +99,7 @@
   --muted-foreground: #4d6479;
   --accent: #dcebf3;
   --accent-foreground: #13283d;
-  --destructive: #b42318;
+  --destructive: #b91f2a;
   --destructive-soft: #fdeceb;
   --border: #b9cfdd; /* chart rule */
   --input: #b9cfdd;
@@ -107,14 +107,14 @@
   --ring: #0b6e7f;
   --surface: #dcebf3;
 
-  --success: #2f7d3a; /* published, saved */
+  --success: #067748; /* published, saved */
   --info: #2450c4;
-  --warning: #8a5a0b;
+  --warning: #a74d09;
   --wave: #b9cfdd; /* header contour lines at rest */
 
   --chart-1: #0b6e7f;
-  --chart-2: #2f7d3a;
-  --chart-3: #8a5a0b;
+  --chart-2: #067748;
+  --chart-3: #a74d09;
   --chart-4: #2450c4;
   --chart-5: #4d6479;
 

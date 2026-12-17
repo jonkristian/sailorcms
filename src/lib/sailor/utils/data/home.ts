@@ -4,6 +4,7 @@
 // `sailorcms/utils/i18n` (client-safe).
 
 import { resolveHomeTarget } from '../../core/settings/home.server';
+import { definitionOf } from '../../core/content/definitions';
 import { getCollections } from './collections';
 import type { CollectionsOptions, CollectionsSingleResult } from './collections';
 import type { CollectionTypes } from '$sailor/generated/types';
@@ -35,9 +36,21 @@ export async function getHomeItem<T extends CollectionTypes = CollectionTypes>(
 ): Promise<CollectionsSingleResult<T>> {
   const target = await resolveHomeTarget();
   if (!target) return null;
-  return target.itemSlug !== undefined
-    ? getCollections<T>(target.collectionSlug, { ...options, itemSlug: target.itemSlug })
-    : getCollections<T>(target.collectionSlug, { ...options, itemId: target.itemId });
+  if (target.itemSlug === undefined) {
+    return getCollections<T>(target.collectionSlug, { ...options, itemId: target.itemId });
+  }
+  if (!definitionOf('collection', target.collectionSlug)?.localized) {
+    return getCollections<T>(target.collectionSlug, { ...options, itemSlug: target.itemSlug });
+  }
+  // The declared slug is the default language's; a translation may have its own
+  const item = (await getCollections(target.collectionSlug, {
+    itemSlug: target.itemSlug,
+    status: options.status,
+    user: options.user
+  })) as { id?: string } | null;
+  return item?.id
+    ? getCollections<T>(target.collectionSlug, { ...options, itemId: item.id })
+    : null;
 }
 
 /**

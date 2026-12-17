@@ -17,6 +17,8 @@ All notable changes to SailorCMS are documented here.
 - Images store their pixel `width` and `height`, shown in file details and the picker. `npx sailor files:dimensions` fills them in for older images.
 - `doctor` lists crops whose field changed its aspect ratio, and `--fix` clears them.
 - MCP: file fields take `{ id, crop, alt_override }` as well as ids, and `list_files` returns image sizes.
+- A save is refused when someone else saved the item after you opened it, naming who and when; see their changes, discard yours or overwrite. In the collection and global editors, the global item dialog and inline lists.
+- `saveEntity` takes `expected`, the `updated_at` the copy was loaded at, and returns the new `updatedAt`. MCP `get_item` returns `updatedAt`, and `update_item` takes it to refuse overwriting newer edits.
 
 ### Changed
 
@@ -25,6 +27,22 @@ All notable changes to SailorCMS are documented here.
 - `core:init` removes the welcome page and root layout left by `sv create`; edited ones stay and are listed to move into `(site)/`.
 - `doctor --fix` no longer deletes edited root `+page.svelte` / `+layout.svelte` files, only untouched `sv create` ones.
 - Getting started: one-line `sv create` command, `.env` comes filled from `.env.sailor`, `BETTER_AUTH_SECRET` needs at least 32 characters (not exactly 32).
+- Revision history lists the fields and blocks that changed, by name, with the old and new value; the raw JSON diff is behind **Show raw**. Dates read as 'December 17, 2026 at 08:18 AM', and the line is translated.
+- The fields Sailor adds itself (Title, Slug, Status, the SEO fields) are labelled in the admin's language; a label a template sets stays as written.
+- Dark mode: the selection and save bars sit on a darker background than the page.
+- The app icon's waterline and the loading wave in buttons have the emblem's wave shape.
+- Light mode: clearer success, warning and danger colours (`#067748`, `#a74d09`, `#b91f2a`), still readable as text on their own tints.
+- README and content translation docs: revisions are on by default for collections; the `<svelte:html>` snippet is gone, as `watchContentLocale` keeps `<html lang>` in sync.
+
+### Fixed
+
+- MCP lists and describes blocks by their stored names (`latest_posts`, not `latest-posts`), with their fields; an unknown `blockType` is refused instead of silently dropped.
+- Account: access tokens render on the server, so the list no longer reads 'No tokens yet' before the page loads.
+- The admin's language cookie is now `SAILOR_ADMIN_LOCALE`, set only in the admin and for signed-in users, so it no longer steers a site's own Paraglide messages.
+- `getHomeItem` finds a translated home page with its own slug in each language, instead of falling back to the default one.
+- On the page, a `textarea` keeps line breaks marked by list items, headings and other blocks, not only `<br>`, `<div>` and `<p>`.
+- Field types docs: `text` is one line like `string`; `textarea` is plain multi-line text, without formatting.
+- A file's 'Used in' lists the item for fields whose name extends another's (`image` and `image_dark`) and for block types named after another (`hero` and `hero_large`).
 
 ## [2.6.5] - 15 December 2026
 

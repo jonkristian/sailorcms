@@ -16,6 +16,8 @@
   import { FoldState } from 'sailorcms/components/sailor/fold-state.svelte';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
   import { saveGlobals, reorderGlobalItems, updateGlobalItemStatus } from '../data.remote.js';
+  import SaveConflictDialog from 'sailorcms/components/sailor/dialogs/SaveConflictDialog.svelte';
+  import type { SaveConflict } from 'sailorcms/core/content/save';
 
   let {
     global,
@@ -76,15 +78,27 @@
     return rows.toSorted((a, b) => at(a.id) - at(b.id));
   });
 
+  // The version each edited row was loaded at, for the save to check against
+  const versions = new Map<string, unknown>();
+
   function edit(row: FlatItem) {
+    if (!versions.has(row.id)) {
+      versions.set(row.id, items.find((item: any) => item.id === row.id)?.updated_at ?? null);
+    }
     pending.set(row.id, row);
     unsaved = pending.size;
   }
 
   function forget(id: string) {
     pending.delete(id);
+    versions.delete(id);
     unsaved = pending.size;
   }
+
+  // A save refused because someone else saved one of the rows after they were loaded
+  let conflict = $state<SaveConflict | null>(null);
+  let conflictOpen = $state(false);
+  let conflictSaving = $state(false);
   const ownFold = new FoldState({ startOpen: false, ids: () => localItems.map((item) => item.id) });
   const fold = $derived(foldProp ?? ownFold);
 
@@ -132,7 +146,7 @@
   }
 
   addFn = addItem;
-  saveFn = saveAllItems;
+  saveFn = () => saveAllItems();
 
   // A drag saves the new order straight away
   async function handleDataChange(updatedData: FlatItem[]) {
@@ -221,8 +235,9 @@
     return null;
   }
 
-  // Save the rows waiting for it, at the places they now sit
-  async function saveAllItems() {
+  // Save the rows waiting for it, at the places they now sit. `overwrite` saves over
+  // someone else's save.
+  async function saveAllItems(overwrite = false) {
     if (!requirePermission(canUpdate, m.toast_perm_save_items)) return;
     if (!pending.size) return;
 
@@ -236,9 +251,15 @@
       const result = await saveGlobals({
         globalSlug: global.slug,
         items: itemsToSave,
-        locale: locale ?? undefined
+        locale: locale ?? undefined,
+        expected: overwrite ? undefined : Object.fromEntries(versions)
       });
 
+      if (!result.success && 'conflict' in result && result.conflict) {
+        conflict = result.conflict;
+        conflictOpen = true;
+        return;
+      }
       if (!result.success) throw new Error(result.error || m.toast_save_items_failed());
       // New rows take their places among the saved ones
       if (itemsToSave.some((item) => !isSaved(item.id))) {
@@ -251,6 +272,7 @@
       toast.success(m.toast_all_items_saved());
       await refreshAll();
       pending.clear();
+      versions.clear();
       moved = null;
       unsaved = 0;
     } catch (error) {
@@ -258,7 +280,34 @@
       toast.error(m.toast_save_items_failed());
     }
   }
+
+  async function overwriteConflict() {
+    conflictSaving = true;
+    try {
+      await saveAllItems(true);
+    } finally {
+      conflictSaving = false;
+      conflictOpen = false;
+    }
+  }
+
+  async function discardForConflict() {
+    await refreshAll();
+    pending.clear();
+    versions.clear();
+    moved = null;
+    unsaved = 0;
+    conflictOpen = false;
+  }
 </script>
+
+<SaveConflictDialog
+  bind:open={conflictOpen}
+  {conflict}
+  isLoading={conflictSaving}
+  onOverwrite={overwriteConflict}
+  onDiscard={discardForConflict}
+/>
 
 {#if localItems.length === 0}
   <GlobalEmpty {global} {canCreate} onAdd={addItem} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminFieldLabel } from 'sailorcms/core/ui/field-text';
   import { plainTitle } from 'sailorcms/core/content/display';
   import SortSelect from 'sailorcms/components/sailor/table/SortSelect.svelte';
   import CountPill from 'sailorcms/components/sailor/CountPill.svelte';
@@ -261,7 +262,7 @@
       .sort(([, a], [, b]) => (a?.order ?? 99) - (b?.order ?? 99))
       .map(([key, field]) => ({
         key,
-        label: field?.label || field?.title || key,
+        label: adminFieldLabel(key, field),
         sortable: field?.type === 'relation' && field?.relation?.type === 'many-to-many',
         width: 200
       }))

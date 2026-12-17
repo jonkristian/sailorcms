@@ -20,13 +20,16 @@ export const saveCollection = command(
     collectionSlug,
     itemId,
     data,
-    locale
+    locale,
+    expected
   }: {
     collectionSlug: string;
     itemId: string;
     data: Record<string, unknown>;
     /** For localized collections: the translation to write. Defaults to the default locale. */
     locale?: string;
+    /** The `updated_at` the editor loaded; a newer save fails with a conflict. Left out to overwrite. */
+    expected?: Date | string | null;
   }) => {
     const { locals } = getRequestEvent();
     if (!locals.user?.id) return { success: false as const, error: 'Unauthorized' };
@@ -43,7 +46,8 @@ export const saveCollection = command(
       data,
       locale,
       user: locals.user,
-      allow: { create, update }
+      allow: { create, update },
+      expected
     });
     if (!result.success) return result;
 

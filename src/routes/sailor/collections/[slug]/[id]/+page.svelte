@@ -73,6 +73,8 @@
   import SEOFields, { refreshSeoFromContent } from 'sailorcms/components/sailor/SEOFields.svelte';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import RevisionsDialog from 'sailorcms/components/sailor/RevisionsDialog.svelte';
+  import SaveConflictDialog from 'sailorcms/components/sailor/dialogs/SaveConflictDialog.svelte';
+  import type { SaveConflict } from 'sailorcms/core/content/save';
   import OverlayLoader from 'sailorcms/components/sailor/OverlayLoader.svelte';
   import { headerRevisions } from 'sailorcms/core/ui/header-revisions.svelte';
   import type { FlatItem } from 'sailorcms/components/sailor/dnd/types.ts';
@@ -83,7 +85,8 @@
   import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
-  import { getDisplayTitle, fieldLabel, plainTitle } from 'sailorcms/core/content/display';
+  import { getDisplayTitle, plainTitle } from 'sailorcms/core/content/display';
+  import { adminFieldLabel } from 'sailorcms/core/ui/field-text';
   import { MediaQuery, SvelteMap } from 'svelte/reactivity';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
   import { onMount, tick, untrack, type Component } from 'svelte';
@@ -186,9 +189,14 @@
     }
   }
 
+  // A save refused because someone else saved after this copy was loaded
+  let conflict = $state<SaveConflict | null>(null);
+  let conflictOpen = $state(false);
+  let conflictNext: string | undefined;
+
   // Saves the item; `next` is the status to save with (Publish, Unpublish). The status on
-  // screen only changes once the save succeeds.
-  async function handleSave(next?: string) {
+  // screen only changes once the save succeeds. `overwrite` saves over someone else's save.
+  async function handleSave(next?: string, overwrite = false) {
     if (submitting) return;
 
     submitting = true;
@@ -232,7 +240,8 @@
         collectionSlug: data.slug,
         itemId: data.page.id,
         data: formPayload,
-        locale: data.currentLocale ?? undefined
+        locale: data.currentLocale ?? undefined,
+        expected: overwrite || data.isNewItem ? null : (formData.updated_at ?? null)
       });
 
       if (result.success) {
@@ -275,6 +284,10 @@
           // won't be clobbered by the data refresh.
           void refreshAll();
         }
+      } else if ('conflict' in result && result.conflict) {
+        conflict = result.conflict;
+        conflictNext = next;
+        conflictOpen = true;
       } else {
         toast.error(result.error || m.toast_save_collection_failed(), { id: 'collection-save' });
       }
@@ -284,6 +297,24 @@
     } finally {
       submitting = false;
     }
+  }
+
+  async function overwriteConflict() {
+    await handleSave(conflictNext, true);
+    conflictOpen = false;
+  }
+
+  async function discardForConflict() {
+    await refreshAll();
+    resetFromPage();
+    conflictOpen = false;
+  }
+
+  // Their save is the newest revision; the dialog shows what it changed
+  async function showConflictChanges() {
+    await refreshAll();
+    conflictOpen = false;
+    revisionsDialogOpen = true;
   }
 
   // Block picker: where the new block goes, null meaning at the end
@@ -449,7 +480,7 @@
             summary:
               plainTitle(formData.title) ||
               new Intl.ListFormat(getUserLocale(), { type: 'conjunction' }).format(
-                mainFields.map(([key, field]) => fieldLabel(key, field as Record<string, any>))
+                mainFields.map(([key, field]) => adminFieldLabel(key, field as Record<string, any>))
               ),
             icon: FileText,
             group: null
@@ -1546,6 +1577,8 @@
       <RevisionsDialog
         revisions={(data.revisions ?? []) as any}
         activeLocale={data.currentLocale ?? null}
+        fields={data.collectionType.fields}
+        blocks={Object.fromEntries(data.availableBlocks.map((b: any) => [b.slug, b]))}
         onClose={() => (revisionsDialogOpen = false)}
         onRestore={handleRestoreRevision}
       />
@@ -1681,6 +1714,15 @@
     : m.editor_blocks_remove_many({ count: removing.length })}
   onConfirm={confirmRemove}
   onCancel={() => (removing = [])}
+/>
+
+<SaveConflictDialog
+  bind:open={conflictOpen}
+  {conflict}
+  isLoading={submitting}
+  onOverwrite={overwriteConflict}
+  onDiscard={discardForConflict}
+  onShowChanges={revisionsEnabled ? showConflictChanges : undefined}
 />
 
 <Sheet.Root bind:open={sideSheet}>

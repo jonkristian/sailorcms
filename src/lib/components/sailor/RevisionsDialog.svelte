@@ -8,7 +8,13 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { diffLines } from 'diff';
-  import { formatRelativeTime, formatTimestamp } from 'sailorcms/core/utils/date';
+  import { formatDetailedDate, formatRelativeTime } from 'sailorcms/core/utils/date';
+  import {
+    revisionChanges,
+    type ChangeValue,
+    type RevisionChange
+  } from 'sailorcms/core/content/revision-changes';
+  import { adminFieldLabel } from 'sailorcms/core/ui/field-text';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import { m } from '$sailor/i18n';
   import { highlightJsonSync } from 'sailorcms/core/ui/syntax-highlighting';
@@ -45,10 +51,16 @@
   let {
     revisions,
     activeLocale = null,
+    fields = {},
+    blocks = {},
     onClose,
     onRestore
   }: {
     revisions: Revision[];
+    /** The item's fields, for labels and value shapes in the changes view. */
+    fields?: Record<string, any>;
+    /** Block definitions by type, for block names and their fields. */
+    blocks?: Record<string, { name?: string; fields?: Record<string, any> }>;
     /** BCP-47 locale currently being edited in the parent page. When the
      *  selected revision's `locale` doesn't match, the restore button is
      *  disabled — admins switch translations via the editor's existing
@@ -61,6 +73,7 @@
 
   let currentIndex = $state(0);
   let restoring = $state(false);
+  let showRaw = $state(false);
 
   const current = $derived<Revision | null>(revisions[currentIndex] ?? null);
   const total = $derived(revisions.length);
@@ -91,6 +104,59 @@
   // older index produces real add/remove chunks against revisions[0].
   const diffLinesHtml = $derived.by(() => buildDiff(current, latest));
 
+  // Same-locale revision saved just before this one, for what the latest save changed
+  const previous = $derived<Revision | null>(
+    current
+      ? (revisions.slice(currentIndex + 1).find((r) => r.locale === current.locale) ?? null)
+      : null
+  );
+  // An older revision shows what restoring it changes (latest → this version); the
+  // latest shows what its own save changed (previous → latest).
+  const comparison = $derived.by(() => {
+    if (!current || !latest) return null;
+    if (!isLatest) {
+      return {
+        from: latest,
+        to: current,
+        fromLabel: m.revisions_label_latest(),
+        toLabel: m.revisions_label_this()
+      };
+    }
+    if (!previous) return null;
+    return {
+      from: previous,
+      to: current,
+      fromLabel: m.revisions_label_before(),
+      toLabel: m.revisions_label_after()
+    };
+  });
+  const changes = $derived<RevisionChange[]>(
+    comparison
+      ? revisionChanges(comparison.from.data, comparison.to.data, fields, blocks, adminFieldLabel)
+      : []
+  );
+
+  const scopeNote = $derived(
+    !isLatest ? m.revisions_changes_vs_latest() : previous ? m.revisions_changed_in_save() : ''
+  );
+
+  function valueText(value: ChangeValue): string {
+    switch (value.kind) {
+      case 'empty':
+        return m.revisions_empty_value();
+      case 'text':
+        return value.text;
+      case 'bool':
+        return value.value ? m.common_yes() : m.common_no();
+      case 'list':
+        return value.items.join(', ');
+      case 'files':
+        return m.revisions_files_count({ count: value.count });
+      case 'rows':
+        return m.revisions_rows_count({ count: value.count });
+    }
+  }
+
   function goNewer() {
     if (canGoNewer) currentIndex -= 1;
   }
@@ -115,7 +181,7 @@
   }
 
   function authorLabel(rev: Revision) {
-    const who = rev.created_by_name || rev.created_by_email || 'Unknown';
+    const who = rev.created_by_name || rev.created_by_email || m.revisions_unknown_author();
     if (!rev.token_id) return who;
     return rev.token_name
       ? m.revisions_via_token({ who, token: rev.token_name })
@@ -123,7 +189,7 @@
   }
 
   function fullTimestamp(date: Date | string) {
-    return formatTimestamp(date, getUserLocale());
+    return formatDetailedDate(date, getUserLocale());
   }
 
   // ---------- Diff rendering ----------
@@ -201,7 +267,7 @@
                 <span
                   class="bg-muted mr-1 inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold uppercase"
                   data-locale={current.locale}
-                  aria-label={`Locale: ${current.locale}`}
+                  aria-label={m.revisions_locale_label({ locale: current.locale })}
                 >
                   {current.locale}
                 </span>
@@ -209,9 +275,9 @@
               {fullTimestamp(current.created_at)} · {formatRelativeTime(
                 current.created_at,
                 getUserLocale()
-              )} · by
-              {authorLabel(current)}{#if !isLatest}
-                · {m.revisions_changes_vs_latest()}{/if}
+              )} · {m.revisions_by({ who: authorLabel(current) })}{scopeNote
+                ? ` · ${scopeNote}`
+                : ''}
             {/if}
           </Dialog.Description>
         </div>
@@ -246,17 +312,63 @@
         </Button>
       </div>
 
-      <div class="diff-source bg-muted/40 h-[55vh] shrink-0 overflow-auto rounded-md border">
-        <div class="hljs language-json m-0 p-3 font-mono text-xs leading-snug whitespace-pre">
-          {#each diffLinesHtml as line, i (i)}<span
-              class="diff-line"
-              class:added={line.kind === 'added'}
-              class:removed={line.kind === 'removed'}
-            >
-              {@html line.html}{'\n'}
-            </span>{/each}
+      {#if showRaw}
+        <div class="diff-source bg-muted/40 h-[55vh] shrink-0 overflow-auto rounded-md border">
+          <div class="hljs language-json m-0 p-3 font-mono text-xs leading-snug whitespace-pre">
+            {#each diffLinesHtml as line, i (i)}<span
+                class="diff-line"
+                class:added={line.kind === 'added'}
+                class:removed={line.kind === 'removed'}
+              >
+                {@html line.html}{'\n'}
+              </span>{/each}
+          </div>
         </div>
-      </div>
+      {:else}
+        <div class="h-[55vh] shrink-0 overflow-auto">
+          {#if !comparison}
+            <p class="text-muted-foreground text-hint py-8 text-center">
+              {m.revisions_first_version()}
+            </p>
+          {:else if changes.length === 0}
+            <p class="text-muted-foreground text-hint py-8 text-center">
+              {m.revisions_no_changes()}
+            </p>
+          {:else}
+            <ul class="divide-border flex flex-col divide-y rounded-md border">
+              {#each changes as change, i (i)}
+                <li class="flex flex-col gap-2 p-4">
+                  {#if change.type === 'field'}
+                    <p class="text-sm font-semibold">
+                      {#if change.block}<span class="text-muted-foreground font-normal">
+                          {change.block} ›
+                        </span>{/if}{change.label}
+                    </p>
+                    <dl class="revision-values grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
+                      <dt class="text-muted-foreground">{comparison.fromLabel}</dt>
+                      <dd class="revision-from">{valueText(change.from)}</dd>
+                      <dt class="text-muted-foreground">{comparison.toLabel}</dt>
+                      <dd class="revision-to">{valueText(change.to)}</dd>
+                    </dl>
+                  {:else if change.type === 'blocks-reordered'}
+                    <p class="text-sm font-semibold">{m.revisions_blocks_reordered()}</p>
+                  {:else}
+                    <p class="text-sm font-semibold">
+                      {change.type === 'block-added'
+                        ? m.revisions_block_added({ block: change.block })
+                        : m.revisions_block_removed({ block: change.block })}{#if change.title}<span
+                          class="text-muted-foreground font-normal"
+                        >
+                          : {change.title}
+                        </span>{/if}
+                    </p>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      {/if}
     {:else}
       <div class="text-muted-foreground text-hint py-8 text-center">
         {m.revisions_empty_save_first()}
@@ -264,6 +376,11 @@
     {/if}
 
     <Dialog.Footer>
+      {#if total > 0 && current}
+        <Button variant="ghost" class="sm:mr-auto" onclick={() => (showRaw = !showRaw)}>
+          {showRaw ? m.revisions_show_changes() : m.revisions_show_raw()}
+        </Button>
+      {/if}
       <Button variant="outline" onclick={onClose} disabled={restoring}>{m.common_close()}</Button>
       {#if total > 0 && current && !isLatest}
         {#if restoreLocaleMismatch}

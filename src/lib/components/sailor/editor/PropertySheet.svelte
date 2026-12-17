@@ -3,7 +3,7 @@
   import FieldRenderer from '../fields/FieldRenderer.svelte';
   import SheetRow from './SheetRow.svelte';
   import { m } from '$sailor/i18n';
-  import { fieldLabel } from 'sailorcms/core/content/display';
+  import { adminFieldLabel } from 'sailorcms/core/ui/field-text';
   import { fieldIcon, isFilled, isWideField } from './field-icons';
 
   /**
@@ -56,7 +56,7 @@
       {:else}
         <SheetRow
           icon={fieldIcon(key, field)}
-          label={fieldLabel(key, field)}
+          label={adminFieldLabel(key, field)}
           wide={isWideField(field)}
           missing={field.required && !isFilled(values[key])}
           missingTitle={m.editor_required_empty()}

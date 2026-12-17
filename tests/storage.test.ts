@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   childTable,
+  childTableParents,
   junctionTable,
   localesTable,
   mainTable,
@@ -144,5 +145,42 @@ describe('ownedTables', () => {
     );
     expect(articles.map((t) => t.table)).toContain('collection_articles_og_image');
     expect(articles.map((t) => t.table)).not.toContain('collection_articles_link_groups_links');
+  });
+});
+
+describe('childTableParents', () => {
+  it('finds parents from the definitions, not from name prefixes', () => {
+    const image = { type: 'file' };
+    const parents = childTableParents({
+      blocks: {
+        shot: {
+          fields: {
+            image,
+            image_dark: image,
+            stops: { type: 'array', items: { properties: { image, image_dark: image } } }
+          }
+        },
+        shot_large: { fields: { image } }
+      },
+      collections: { posts: { fields: { title: { type: 'text' }, cover: image } } }
+    });
+    expect(Object.fromEntries(parents)).toEqual({
+      block_shot_image: 'block_shot',
+      block_shot_image_dark: 'block_shot',
+      block_shot_stops: 'block_shot',
+      block_shot_stops_image: 'block_shot_stops',
+      block_shot_stops_image_dark: 'block_shot_stops',
+      block_shot_large_image: 'block_shot_large',
+      collection_posts_cover: 'collection_posts'
+    });
+    expect(parents.has('block_shot_large')).toBe(false);
+  });
+
+  it('covers nested arrays in the fixture project', async () => {
+    const { fieldConfigurations } = await import('./helpers/fixture');
+    const parents = childTableParents(fieldConfigurations as never);
+    expect(parents.get('block_cards_cards_image')).toBe('block_cards_cards');
+    expect(parents.get('block_cards_cards_links')).toBe('block_cards_cards');
+    expect(parents.get('block_cards_cards')).toBe('block_cards');
   });
 });
