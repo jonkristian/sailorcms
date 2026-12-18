@@ -1,6 +1,7 @@
 // On-page editing, server side: whether the current request is an editor's in
 // edit mode, and the `_edit` refs the site loaders attach to what they return.
 
+import { isAdminPath } from '../utils/admin-path';
 import { getRequestEvent } from '$app/server';
 import type { RequestEvent } from '@sveltejs/kit';
 import { definitionOf, fieldsOf } from '../content/definitions';
@@ -70,7 +71,7 @@ export function inEditMode(): Promise<boolean> {
   } catch {
     return Promise.resolve(false);
   }
-  if (!pathname || pathname.startsWith('/sailor')) return Promise.resolve(false);
+  if (!pathname || isAdminPath(pathname)) return Promise.resolve(false);
 
   let answer = decided.get(locals);
   if (!answer) {

@@ -2,6 +2,7 @@
 // remove redirects; review the broken links visitors hit, with a suggestion
 // for where each should go, and turn them into redirects.
 
+import { isAdminPath } from '../utils/admin-path';
 import { and, count, desc, eq, inArray, isNotNull, isNull, like, or, type SQL } from 'drizzle-orm';
 import { db } from '../db/index.server';
 import * as schema from '$sailor/generated/schema';
@@ -108,7 +109,7 @@ export async function saveRedirect(
   userId: string | null
 ): Promise<{ ok: true } | { problem: RedirectProblem }> {
   const from = normalizePath(input.from);
-  if (!from || from.startsWith('/sailor')) return { problem: 'from_invalid' };
+  if (!from || isAdminPath(from)) return { problem: 'from_invalid' };
   let to = cleanTarget(input.to);
   if (!to) return { problem: 'to_invalid' };
   const status = (STATUS_CODES as readonly number[]).includes(Number(input.status))

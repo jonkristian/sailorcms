@@ -2,6 +2,7 @@
  * Main Sailor hooks handler - single entry point for all hook logic
  */
 
+import { isAdminPath } from '../utils/admin-path';
 import { redirect, error, isHttpError, isRedirect, type RequestEvent } from '@sveltejs/kit';
 import type { ResolveOptions } from '@sveltejs/kit/hooks';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -132,7 +133,7 @@ async function checkRouteAccess(pathname: string, user: User | null | undefined)
   }
 
   // All /sailor routes require authentication (authorization handled by individual routes)
-  if (pathname.startsWith('/sailor') && !pathname.startsWith('/sailor/auth')) {
+  if (isAdminPath(pathname) && !pathname.startsWith('/sailor/auth/')) {
     if (!user?.id) {
       throw redirect(302, '/sailor/auth/login');
     }
@@ -248,7 +249,7 @@ async function handleSailorRequest(
   };
 
   // Apply ACL protection for admin routes
-  if (event.url.pathname.startsWith('/sailor')) {
+  if (isAdminPath(event.url.pathname)) {
     // Redirect authenticated users away from auth pages
     if (event.url.pathname.startsWith('/sailor/auth/') && session?.user) {
       throw redirect(302, '/sailor');
@@ -292,7 +293,7 @@ async function handleSailorRequest(
     event.request.headers.get('accept-language')
   );
 
-  const isAdminRoute = event.url.pathname.startsWith('/sailor');
+  const isAdminRoute = isAdminPath(event.url.pathname);
 
   // Mirror the resolved locale into the admin runtime's cookie so the browser
   // picks up the same value after hydration; without it the admin flips back

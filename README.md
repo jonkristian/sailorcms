@@ -24,14 +24,14 @@ A **smooth Sailin'** template-driven CMS that installs into your existing Svelte
 
 **Install Sailor CMS into an existing SvelteKit project:**
 
-> Requires SvelteKit 3 and Node.js 22.17+. Upgrading from a SvelteKit 2 project? `npx sailor core:update` migrates most of it; see [Getting Started](https://jonkristian.github.io/sailorcms/getting-started).
+> Requires SvelteKit 3 and Node.js 22.17+. Upgrading from a SvelteKit 2 project? `npx sailor core:update` migrates most of it; see [Getting Started](https://sailorcms.io/docs/getting-started).
 
 ```bash
-npm install github:jonkristian/sailorcms
+npm install github:sailorcms/cms
 npx sailor core:init
 ```
 
-See the [Getting Started Guide](https://jonkristian.github.io/sailorcms/getting-started) for complete setup instructions.
+See the [Getting Started Guide](https://sailorcms.io/docs/getting-started) for complete setup instructions.
 
 ## How It Works
 
@@ -54,7 +54,7 @@ Sailor CMS uses a **template-driven approach**:
 
 ### CLI Installation System
 
-- **GitHub Install** - `npm install github:jonkristian/sailorcms` from source
+- **GitHub Install** - `npm install github:sailorcms/cms` from source
 - **Core Updates** - `npx sailor core:update` keeps CMS files up-to-date
 - **Database Management** - Schema generation and migration commands
 - **Setup Diagnostics** - `npx sailor doctor` healthchecks consumer setup with auto-fixes
@@ -86,21 +86,21 @@ Sailor CMS uses a **template-driven approach**:
 
 ## Documentation
 
-**[Complete Documentation](https://jonkristian.github.io/sailorcms/)** - Full guides and API reference
+**[Complete Documentation](https://sailorcms.io/docs)** - Full guides and API reference
 
 Key sections:
 
-- **[Getting Started](https://jonkristian.github.io/sailorcms/getting-started)** - Setup and first steps
-- **[Deployment](https://jonkristian.github.io/sailorcms/deployment-guide)** - Production deployment with Coolify
-- **[Templates](https://jonkristian.github.io/sailorcms/core-concepts/templates)** - Creating collections, blocks, and globals
-- **[Field Types](https://jonkristian.github.io/sailorcms/core-concepts/field-types)** - Complete field reference
-- **[Content Translation](https://jonkristian.github.io/sailorcms/core-concepts/content-translation)** - Localized content and routing
-- **[On-Page Editing](https://jonkristian.github.io/sailorcms/core-concepts/on-page-editing)** - Editing on the site itself
-- **[Connecting Claude](https://jonkristian.github.io/sailorcms/core-concepts/connecting-claude)** - MCP server and access tokens
-- **[Redirects](https://jonkristian.github.io/sailorcms/core-concepts/redirects)** - Redirects and broken links
-- **[Environment Variables](https://jonkristian.github.io/sailorcms/environment-variables)** - Declaring env vars in `src/env.ts`
-- **[Utilities](https://jonkristian.github.io/sailorcms/reference/utilities)** - Frontend helpers and API reference
-- **[ACL](https://jonkristian.github.io/sailorcms/rbac/acl)** - User roles and permissions
+- **[Getting Started](https://sailorcms.io/docs/getting-started)** - Setup and first steps
+- **[Deployment](https://sailorcms.io/docs/deployment-guide)** - Production deployment with Coolify
+- **[Templates](https://sailorcms.io/docs/core-concepts/templates)** - Creating collections, blocks, and globals
+- **[Field Types](https://sailorcms.io/docs/core-concepts/field-types)** - Complete field reference
+- **[Content Translation](https://sailorcms.io/docs/core-concepts/content-translation)** - Localized content and routing
+- **[On-Page Editing](https://sailorcms.io/docs/core-concepts/on-page-editing)** - Editing on the site itself
+- **[Connecting Claude](https://sailorcms.io/docs/core-concepts/connecting-claude)** - MCP server and access tokens
+- **[Redirects](https://sailorcms.io/docs/core-concepts/redirects)** - Redirects and broken links
+- **[Environment Variables](https://sailorcms.io/docs/environment-variables)** - Declaring env vars in `src/env.ts`
+- **[Utilities](https://sailorcms.io/docs/reference/utilities)** - Frontend helpers and API reference
+- **[ACL](https://sailorcms.io/docs/rbac/acl)** - User roles and permissions
 
 ## Commands
 
@@ -108,7 +108,7 @@ Key sections:
 
 ```bash
 # Installation & Updates
-npm install github:jonkristian/sailorcms  # Install from GitHub
+npm install github:sailorcms/cms  # Install from GitHub
 npx sailor core:init                      # Initialize CMS in your project
 npx sailor core:update                    # Update core CMS files
 
@@ -140,7 +140,7 @@ npx sailor doctor --fix  # Auto-fix any fixable issues
 
 ## Deployment
 
-Sailor CMS works with any SvelteKit-compatible platform. See the **[Deployment Guide](https://jonkristian.github.io/sailorcms/deployment-guide)** for detailed instructions on:
+Sailor CMS works with any SvelteKit-compatible platform. See the **[Deployment Guide](https://sailorcms.io/docs/deployment-guide)** for detailed instructions on:
 
 - **Coolify** - Step-by-step containerized deployment
 - **SQLite with persistent storage** - Database configuration
@@ -149,11 +149,11 @@ Sailor CMS works with any SvelteKit-compatible platform. See the **[Deployment G
 ## Community
 
 - [Join Discord](https://discord.gg/7nfRqRyTZx) - Get help, share ideas, and connect with other users
-- [Report bugs](https://github.com/jonkristian/sailorcms/issues) - Found an issue? Let us know!
+- [Report bugs](https://github.com/sailorcms/cms/issues) - Found an issue? Let us know!
 
 ## Contributing
 
-We welcome contributions! Please see our [Contributing Guide](docs/contributing.md) for details on:
+We welcome contributions! Please see our [Contributing Guide](https://sailorcms.io/docs/contributing) for details on:
 
 - Setting up the development environment
 - Code style and conventions

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project shape
 
-Sailor CMS is a template-driven headless CMS that installs into other SvelteKit projects (`npm install github:jonkristian/sailorcms` → `npx sailor core:init`). This repo is both the library source _and_ a working dev instance of it — the `src/lib/sailor/` tree is what gets copied/imported into consumer projects.
+Sailor CMS is a template-driven headless CMS that installs into other SvelteKit projects (`npm install github:sailorcms/cms` → `npx sailor core:init`). This repo is both the library source _and_ a working dev instance of it — the `src/lib/sailor/` tree is what gets copied/imported into consumer projects.
 
 Status: 2.4.x, experimental/beta. Uses experimental SvelteKit remote functions and Svelte 5 async components.
 
@@ -66,4 +66,4 @@ For UI-facing changes, run the dev server and exercise the feature; `npm test` c
 
 ## Docs
 
-`docs/` is user-facing (getting-started, deployment, RBAC, field-types, utilities, environment-variables). For questions about template/field semantics or ACL model, read there before spelunking in `src/`.
+The user-facing docs live in their own repo, `../docs` (`sailorcms/docs`), published at sailorcms.io/docs (getting-started, deployment, RBAC, field-types, utilities, environment-variables). For questions about template/field semantics or ACL model, read there before spelunking in `src/`.

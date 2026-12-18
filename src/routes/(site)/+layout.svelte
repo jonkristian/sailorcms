@@ -60,7 +60,7 @@
       {/if}
       <p class="footer-small">
         {data.details?.footerText || `© ${new Date().getFullYear()} ${siteName}`}
-        <span>Runs on <a href="https://github.com/jonkristian/sailorcms">Sailor</a></span>
+        <span>Runs on <a href="https://github.com/sailorcms/cms">Sailor</a></span>
       </p>
     </div>
   </footer>

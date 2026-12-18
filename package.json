@@ -17,13 +17,13 @@
   ],
   "author": "Jon Kristian Nilsen",
   "license": "MIT",
-  "homepage": "https://jonkristian.github.io/sailorcms/",
+  "homepage": "https://sailorcms.io/docs",
   "repository": {
     "type": "git",
-    "url": "https://github.com/jonkristian/sailorcms.git"
+    "url": "https://github.com/sailorcms/cms.git"
   },
   "bugs": {
-    "url": "https://github.com/jonkristian/sailorcms/issues"
+    "url": "https://github.com/sailorcms/cms/issues"
   },
   "bin": {
     "sailor": "./bin/sailor.js"

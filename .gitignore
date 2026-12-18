@@ -41,12 +41,6 @@ vite.config.ts.timestamp-*
 # Drizzle generated files
 drizzle/
 
-# Jekyll (docs)
-docs/_site/
-docs/.jekyll-cache/
-docs/Gemfile.lock
-docs/.bundle/
-docs/vendor/
 
 # Sailor
 src/lib/sailor/generated/

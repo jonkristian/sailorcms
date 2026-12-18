@@ -10,7 +10,7 @@
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import { m } from '$sailor/i18n';
 
-  const baseDocsUrl = 'https://jonkristian.github.io/sailorcms';
+  const baseDocsUrl = 'https://sailorcms.io/docs';
 </script>
 
 <svelte:head>
@@ -43,7 +43,7 @@
         </div>
       </div>
       <Button
-        href="{baseDocsUrl}/getting-started.html"
+        href="{baseDocsUrl}/getting-started"
         target="_blank"
         rel="noopener noreferrer"
         class="self-start"
@@ -57,7 +57,7 @@
     <div class="flex flex-wrap gap-3">
       <Button
         variant="outline"
-        href="https://github.com/jonkristian/sailorcms/tree/master/docs"
+        href="https://github.com/sailorcms/docs"
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -65,7 +65,7 @@
       </Button>
       <Button
         variant="outline"
-        href="{baseDocsUrl}/contributing.html"
+        href="{baseDocsUrl}/contributing"
         target="_blank"
         rel="noopener noreferrer"
       >

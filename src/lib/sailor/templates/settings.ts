@@ -85,7 +85,7 @@ export const settings: Partial<CMSSettings> = {
   // the `block_groups` table and render in the group settings popover.
   // Edit these freely; supported types: string, number, boolean, select
   // (with `options`), color. Keys are snake_case column names. Run `db:update`
-  // after changing `fields`. See docs/core-concepts/templates.md#block-grouping.
+  // after changing `fields`. See https://sailorcms.io/docs/core-concepts/templates#block-grouping.
   blocks: {
     groups: {
       enabled: true,
@@ -144,5 +144,5 @@ export const settings: Partial<CMSSettings> = {
   system: {}
 
   // Roles come from Sailor's defaults (user, editor, admin). To change them,
-  // declare `roles: { definitions, defaultRole, adminRoles }` here; see docs/rbac.
+  // declare `roles: { definitions, defaultRole, adminRoles }` here; see https://sailorcms.io/docs/rbac.
 };

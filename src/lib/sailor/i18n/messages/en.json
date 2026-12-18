@@ -11,7 +11,7 @@
   "account_connect_dropdown_trigger": "Connect account",
   "account_connect_dialog_description": "Continue to {provider} to authorize Sailor with the purposes below. You'll be redirected back when done.",
   "account_connect_dialog_continue": "Continue",
-  "account_connect_unconfigured_hint": "More providers available: set OAuth env credentials to enable {providers}. See docs/environment-variables.md.",
+  "account_connect_unconfigured_hint": "More providers available: set OAuth env credentials to enable {providers}. See https://sailorcms.io/docs/environment-variables.",
   "account_mail_reconnect": "Reconnect",
   "account_oauth_unlink": "Disconnect",
   "account_oauth_unlink_confirm": "Confirm disconnect",

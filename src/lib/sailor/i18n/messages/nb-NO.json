@@ -11,7 +11,7 @@
   "account_connect_dropdown_trigger": "Koble til konto",
   "account_connect_dialog_description": "Fortsett til {provider} for å gi Sailor tillatelse til formålene under. Du blir sendt tilbake når du er ferdig.",
   "account_connect_dialog_continue": "Fortsett",
-  "account_connect_unconfigured_hint": "Flere leverandører tilgjengelig: sett OAuth-miljøvariabler for å aktivere {providers}. Se docs/environment-variables.md.",
+  "account_connect_unconfigured_hint": "Flere leverandører tilgjengelig: sett OAuth-miljøvariabler for å aktivere {providers}. Se https://sailorcms.io/docs/environment-variables.",
   "account_mail_reconnect": "Koble til på nytt",
   "account_oauth_unlink": "Koble fra",
   "account_oauth_unlink_confirm": "Bekreft frakobling",
