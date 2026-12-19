@@ -15,7 +15,7 @@
   import HeaderDivider from './HeaderDivider.svelte';
   import Kbd from './Kbd.svelte';
   import { inDialog, isCompact, isTyping } from './editor/editor-layout.svelte';
-  import { headerMainDark } from './header-buttons';
+  import { headerMainDark, siteLink } from './header-buttons';
   import HeaderMenuScope from './HeaderMenuScope.svelte';
   import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -88,14 +88,11 @@
   const phone = new MediaQuery('max-width: 767px', false);
   // Only with something in it: the page's actions, fold, previews or history
   const hasItemActions = $derived(
-    !!(page.data.headerActions as unknown[] | undefined)?.length || !!headerRevisions.openHandler
+    !!(page.data.headerActions as unknown[] | undefined)?.length ||
+      !!headerRevisions.openHandler ||
+      !!siteLink(page.data)
   );
-  const hasIconActions = $derived(
-    !!actions ||
-      showExpandCollapseButton ||
-      !!(page.data.headerActions as unknown[] | undefined)?.length ||
-      !!headerRevisions.openHandler
-  );
+  const hasIconActions = $derived(!!actions || showExpandCollapseButton || hasItemActions);
   const AddIcon = $derived(addIcon);
   const slim = $derived(compact ?? isCompact());
 

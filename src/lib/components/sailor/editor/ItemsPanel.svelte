@@ -9,7 +9,7 @@
   import { formatRelativeTime } from 'sailorcms/core/utils/date';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import StatusDot from '../StatusDot.svelte';
-  import { itemList, loadItems, relatedItems } from './item-list.svelte';
+  import { itemList, loadItems, loadMore, relatedItems } from './item-list.svelte';
 
   /**
    * The collection's items beside the editor, with a title search: the most recently
@@ -36,9 +36,10 @@
     timer = setTimeout(() => loadItems(collectionSlug, itemList.search), 250);
   }
 
-  // Fresh on open, keeping a search already typed in this collection
+  // Fresh on open, keeping the search and how many were shown in this collection
   onMount(() => {
-    loadItems(collectionSlug, itemList.slug === collectionSlug ? itemList.search : '');
+    const same = itemList.slug === collectionSlug;
+    loadItems(collectionSlug, same ? itemList.search : '', same ? itemList.limit : undefined);
     return () => clearTimeout(timer);
   });
 
@@ -142,6 +143,18 @@
           <li class="text-muted-foreground text-hint px-2 py-4">{m.editor_items_empty()}</li>
         {/if}
       {/each}
+      {#if itemList.more}
+        <li>
+          <button
+            type="button"
+            onclick={() => loadMore(collectionSlug)}
+            disabled={itemList.loading}
+            class="text-primary-ink hover:bg-muted w-full rounded-lg px-2 py-2 text-left text-sm font-medium"
+          >
+            {m.editor_items_more()}
+          </button>
+        </li>
+      {/if}
     </ol>
   {/if}
 </section>

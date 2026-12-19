@@ -191,6 +191,13 @@ export async function itemPaths(
   return paths;
 }
 
+/** Where a collection's (or URL'd global's) items live on the site, with the language prefix. */
+export function sitePathOf(kind: PathKind, slug: string, locale?: string | null): string | null {
+  const base = basePathOf(kind, slug);
+  if (!base) return null;
+  return locale ? buildLocalePath(base, locale) : base;
+}
+
 /**
  * Where the admin's preview button opens a saved item: its canonical URL
  * when one is set, else its own URL with the language prefix. Null for a

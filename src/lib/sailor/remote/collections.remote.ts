@@ -129,22 +129,23 @@ export type ItemListEntry = {
 
 /**
  * A collection's items for the list beside the editor: most recently updated first,
- * optionally narrowed by title. Localized collections list the default locale's titles.
+ * optionally narrowed by title, `limit` at a time; `more` says whether there are others.
+ * Localized collections list the default locale's titles.
  */
 export const listCollectionItems = query(
   'unchecked',
   async ({
     collectionSlug,
     search,
-    limit = 50
+    limit = 15
   }: {
     collectionSlug: string;
     search?: string;
     limit?: number;
-  }): Promise<{ success: boolean; items: ItemListEntry[] }> => {
-    if (!(await canReadContent())) return { success: false, items: [] };
+  }): Promise<{ success: boolean; items: ItemListEntry[]; more: boolean }> => {
+    if (!(await canReadContent())) return { success: false, items: [], more: false };
     const target = resolveTarget({ targetCollection: collectionSlug });
-    if (!target) return { success: false, items: [] };
+    if (!target) return { success: false, items: [], more: false };
 
     const { mainTable, localesTable, usesLocales, joinCondition } = target;
     const { titleColumn, statusColumn, updatedColumn } = target;
@@ -161,12 +162,17 @@ export const listCollectionItems = query(
     const from = usesLocales
       ? db.select(columns).from(mainTable).innerJoin(localesTable, joinCondition)
       : db.select(columns).from(mainTable);
+    const count = Math.min(Math.max(limit, 1), 200);
     const rows = await (from as any)
       .where(and(...conditions))
       .orderBy(desc(updatedColumn))
-      .limit(Math.min(Math.max(limit, 1), 200));
+      .limit(count + 1);
 
-    return { success: true, items: rows as ItemListEntry[] };
+    return {
+      success: true,
+      items: rows.slice(0, count) as ItemListEntry[],
+      more: rows.length > count
+    };
   }
 );
 

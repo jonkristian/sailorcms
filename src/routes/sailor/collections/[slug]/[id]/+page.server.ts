@@ -5,9 +5,8 @@
 // loader. Localized + non-localized branching all happens inside the loader.
 
 import { error, redirect, isHttpError, isRedirect } from '@sveltejs/kit';
-import { SystemSettingsService } from 'sailorcms/core/services/settings.server';
 import { loadCollectionItem } from 'sailorcms/core/data/loaders/collection-item.server';
-import { previewHref } from 'sailorcms/core/content/item-path.server';
+import { previewHref, sitePathOf } from 'sailorcms/core/content/item-path.server';
 import type { PageServerLoad } from './$types';
 import { m } from '$sailor/i18n';
 
@@ -55,9 +54,6 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     }
   }
 
-  // Get site URL for SEO canonical URL generation
-  const siteUrl = await SystemSettingsService.getSetting('site.url');
-
   // Setup header actions
   const headerActions = [];
 
@@ -104,7 +100,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     availableBlocks: loaded.availableBlocks,
     slug,
     hasBlocks: loaded.hasBlocks,
-    siteUrl: siteUrl || '',
+    sitePath: sitePathOf('collection', slug, loaded.currentLocale),
     headerActions,
     revisions: loaded.revisions,
     localized: loaded.localized,

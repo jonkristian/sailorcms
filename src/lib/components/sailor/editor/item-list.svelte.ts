@@ -4,6 +4,8 @@ import {
   type ItemListEntry
 } from 'sailorcms/remote/collections.remote';
 
+const PAGE = 15;
+
 /**
  * A collection's items for the editor: the most recently updated, or those related to an
  * item. Shared by the items panel and the J/K shortcuts, so both walk the same list, search
@@ -14,14 +16,27 @@ export const itemList = $state<{
   slug: string | null;
   search: string;
   items: ItemListEntry[];
+  /** How many to list; grows with "Show more". */
+  limit: number;
+  /** Whether there are more than are listed. */
+  more: boolean;
   loading: boolean;
   /** The item the related list is for, while showing related items. */
   relatedTo: string | null;
-}>({ slug: null, search: '', items: [], loading: false, relatedTo: null });
+}>({
+  slug: null,
+  search: '',
+  items: [],
+  limit: PAGE,
+  more: false,
+  loading: false,
+  relatedTo: null
+});
 
 let token = 0;
 
-export async function loadItems(slug: string, search = '') {
+/** Lists a collection's items; a new collection or search starts again from the first page. */
+export async function loadItems(slug: string, search = '', limit = PAGE) {
   const mine = ++token;
   if (itemList.slug !== slug) {
     itemList.items = [];
@@ -29,13 +44,22 @@ export async function loadItems(slug: string, search = '') {
   }
   itemList.slug = slug;
   itemList.search = search;
+  itemList.limit = limit;
   itemList.loading = true;
   try {
-    const result = await listCollectionItems({ collectionSlug: slug, search });
-    if (mine === token) itemList.items = result.items;
+    const result = await listCollectionItems({ collectionSlug: slug, search, limit });
+    if (mine === token) {
+      itemList.items = result.items;
+      itemList.more = result.more;
+    }
   } finally {
     if (mine === token) itemList.loading = false;
   }
+}
+
+/** The next page of items, below those listed. */
+export function loadMore(slug: string) {
+  return loadItems(slug, itemList.search, itemList.limit + PAGE);
 }
 
 /** The items related to the one the related list is for; cached per item. */

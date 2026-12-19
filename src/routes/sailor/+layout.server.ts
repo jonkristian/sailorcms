@@ -4,6 +4,7 @@ import { db, users } from 'sailorcms/core/db/index.server';
 import { eq } from 'drizzle-orm';
 import { getAdminAlerts } from 'sailorcms/core/admin/alerts.server';
 import type { AdminAlert } from 'sailorcms/core/admin/alerts';
+import { SystemSettingsService } from 'sailorcms/core/services/settings.server';
 
 export const load: LayoutServerLoad = async (event) => {
   const { locals } = event;
@@ -81,7 +82,13 @@ export const load: LayoutServerLoad = async (event) => {
     }
   }
 
+  // The site's address from settings, for the website link in every page header
+  const siteUrl = String((await SystemSettingsService.getSetting('site.url').catch(() => '')) ?? '')
+    .trim()
+    .replace(/\/+$/, '');
+
   return {
+    siteUrl: siteUrl || null,
     user: locals?.user
       ? ({ ...(locals.user as object), preferences } as User & { preferences: string | null })
       : undefined,

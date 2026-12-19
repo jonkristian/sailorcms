@@ -2,7 +2,6 @@
   import Page from 'sailorcms/components/sailor/Page.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import ExternalLink from '@lucide/svelte/icons/external-link';
   import Plus from '@lucide/svelte/icons/plus';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Upload from '@lucide/svelte/icons/upload';
@@ -14,7 +13,6 @@
   import { Button } from 'sailorcms/components/ui/button/index.js';
   import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
   import Header from 'sailorcms/components/sailor/Header.svelte';
-  import HeaderActionButton from 'sailorcms/components/sailor/HeaderActionButton.svelte';
   import NeedsYou, { type Need } from 'sailorcms/components/sailor/dashboard/NeedsYou.svelte';
   import PickUp from 'sailorcms/components/sailor/dashboard/PickUp.svelte';
   import Logbook from 'sailorcms/components/sailor/dashboard/Logbook.svelte';
@@ -112,18 +110,8 @@
   <title>{m.dashboard_page_title()} - Sailor CMS</title>
 </svelte:head>
 
-<!-- Given to the header only with a site address, so its phone menu is never empty. An
-     icon like the header's other page buttons; the address shows on hover -->
-{#snippet siteLink()}
-  <HeaderActionButton
-    icon={ExternalLink}
-    href={dash.siteInfo.url}
-    title={m.dashboard_visit_site({ url: (dash.siteInfo.url ?? '').replace(/^https?:\/\//, '') })}
-  />
-{/snippet}
-
 <Page>
-  <Header title={greeting} actions={dash.siteInfo.url ? siteLink : undefined}>
+  <Header title={greeting}>
     {#snippet eyebrow()}
       <p class="text-muted-foreground text-hint first-letter:uppercase">
         {today}{#if dash.siteInfo.name}, {dash.siteInfo.name}{/if}

@@ -6,6 +6,7 @@
 
 import { error, isHttpError, isRedirect } from '@sveltejs/kit';
 import { loadCollectionList } from 'sailorcms/core/data/loaders/collection-list.server';
+import { sitePathOf } from 'sailorcms/core/content/item-path.server';
 
 export const load = async ({ params, locals, url }: any) => {
   if (!(await locals.security.hasPermission('read', 'content'))) {
@@ -60,6 +61,7 @@ export const load = async ({ params, locals, url }: any) => {
     locales: loaded.locales,
     currentLocale: loaded.currentLocale,
     untranslatedCount: loaded.untranslatedCount,
-    permissions
+    permissions,
+    sitePath: sitePathOf('collection', slug, loaded.currentLocale)
   };
 };

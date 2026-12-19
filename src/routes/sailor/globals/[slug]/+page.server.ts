@@ -7,6 +7,7 @@
 
 import { error, isHttpError, isRedirect } from '@sveltejs/kit';
 import { loadGlobalsForList } from 'sailorcms/core/data/loaders/global-list.server';
+import { sitePathOf } from 'sailorcms/core/content/item-path.server';
 
 export const load = async ({ params, locals, url }: any) => {
   if (!(await locals.security.hasPermission('read', 'content'))) {
@@ -52,6 +53,7 @@ export const load = async ({ params, locals, url }: any) => {
     localized: loaded.localized,
     availableLocales: loaded.availableLocales,
     currentLocale: loaded.currentLocale,
-    translatedLocales: loaded.translatedLocales
+    translatedLocales: loaded.translatedLocales,
+    sitePath: sitePathOf('global', loaded.global.slug, loaded.currentLocale)
   };
 };
