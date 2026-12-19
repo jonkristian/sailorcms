@@ -317,7 +317,7 @@
                 <li class="truncate font-mono">{file.path}</li>
               {/each}
               {#if importScanResult.files.length > 5}
-                <li class="text-muted-foreground/70">
+                <li>
                   {m.settings_storage_import_more_files({
                     count: importScanResult.files.length - 5
                   })}

@@ -25,13 +25,21 @@
   } = $props();
 </script>
 
-<!-- Fills the rest of the window, so the side panel's line runs to the bottom -->
-<div data-editor-layout class="flex flex-1 flex-col gap-6 px-4 sm:px-6 lg:flex-row xl:gap-8">
+<!-- Fills the rest of the window, from the header down, so the panels' lines run from the
+     header to the bottom; the panels sit at the window's edges, the page's margin inside -->
+<div
+  data-editor-layout
+  class={[
+    'flex flex-1 flex-col gap-6 px-4 sm:px-6 lg:flex-row',
+    aside && 'xl:pl-0',
+    settings && 'lg:pr-0'
+  ]}
+>
   {#if aside}
     <!-- One width whatever it holds, so switching doesn't move the page -->
-    <aside class="hidden w-64 shrink-0 xl:block">
+    <aside class="hidden w-72 shrink-0 border-r xl:block">
       <div
-        class="sticky top-(--header-height) flex max-h-[calc(100vh-var(--header-height))] flex-col overflow-y-auto px-1 pt-4 pb-6"
+        class="sticky top-(--header-height) flex max-h-[calc(100vh-var(--header-height))] flex-col overflow-y-auto px-6 pt-6 pb-6"
       >
         {@render aside()}
       </div>
@@ -39,10 +47,10 @@
   {/if}
 
   {#if fill}
-    <div class="flex min-w-0 flex-1 flex-col">{@render children()}</div>
+    <div class="flex min-w-0 flex-1 flex-col gap-6 pt-6">{@render children()}</div>
   {:else}
     <div class={['flex min-w-0 flex-1', (aside || settings) && 'justify-center']}>
-      <div class="flex w-full max-w-6xl min-w-0 flex-col gap-6 pt-4 pb-12">
+      <div class="flex w-full max-w-6xl min-w-0 flex-col gap-6 pt-6 pb-12">
         {@render children()}
       </div>
     </div>

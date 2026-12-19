@@ -89,7 +89,7 @@
   {id}
   aria-labelledby="{id}-title"
   class={[
-    'group/card bg-card flex scroll-mt-28 flex-col',
+    'group/card bg-card flex scroll-mt-28 flex-col [--input-bg:var(--input-on-card)]',
     // The same padding open or closed, so the header stays put as it opens
     dense ? 'rounded-xl px-3 py-2' : 'rounded-xl px-4 py-3',
     active
@@ -107,7 +107,7 @@
           aria-hidden="true"
           class={[
             'w-5 shrink-0 text-center text-xs font-bold pointer-coarse:hidden',
-            open ? 'text-primary' : 'text-muted-foreground'
+            open ? 'text-primary-ink' : 'text-muted-foreground'
           ]}
         >
           {index}
@@ -124,7 +124,7 @@
         class={[
           'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums pointer-coarse:hidden',
           active
-            ? 'border-primary text-primary'
+            ? 'border-primary text-primary-ink'
             : 'border-muted-foreground/50 text-muted-foreground'
         ]}
       >
@@ -141,7 +141,7 @@
           type="button"
           onclick={onToggle}
           aria-expanded={open}
-          class="hover:text-primary text-left"
+          class="hover:text-primary-ink text-left"
         >
           {title}
         </button>

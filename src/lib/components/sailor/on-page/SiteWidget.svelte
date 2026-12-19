@@ -98,7 +98,7 @@
               {#if user.image}
                 <Avatar.Image src={user.image} alt={user.name} />
               {/if}
-              <Avatar.Fallback class="bg-primary/15 text-primary text-xs font-medium">
+              <Avatar.Fallback class="bg-primary/15 text-primary-ink text-xs font-medium">
                 {initials}
               </Avatar.Fallback>
             </Avatar.Root>
@@ -133,7 +133,7 @@
       {:else}
         <div class="flex flex-col items-center gap-1.5 px-4 pt-5 pb-2 text-center">
           <div
-            class="bg-primary/15 text-primary mb-1.5 grid size-10 place-items-center rounded-full"
+            class="bg-primary/15 text-primary-ink mb-1.5 grid size-10 place-items-center rounded-full"
           >
             <div class="size-5">{@html emblemSvg}</div>
           </div>

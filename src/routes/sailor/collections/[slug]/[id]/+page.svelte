@@ -1554,7 +1554,7 @@
     back={{ label: data.collectionType.name.plural, href: `/sailor/collections/${data.slug}` }}
     title={plainTitle(data.page?.title) ||
       `${data.isNewItem ? m.common_create() : ''} ${data.collectionType.name.singular}`.trim()}
-    contained={false}
+    flush
     {submitting}
   >
     {#snippet actions()}
@@ -1630,7 +1630,7 @@
         <button
           type="button"
           onclick={() => focus.clear()}
-          class="text-primary hover:text-foreground font-semibold"
+          class="text-primary-ink hover:text-foreground font-semibold"
         >
           {m.editor_focus_show_all()}
         </button>

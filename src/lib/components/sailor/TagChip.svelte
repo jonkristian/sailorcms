@@ -8,7 +8,7 @@
 </script>
 
 <span
-  class="bg-secondary text-primary inline-flex max-w-full shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+  class="bg-secondary text-primary-ink inline-flex max-w-full shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
 >
   <span class="truncate">{@render children()}</span>
   {#if onRemove}

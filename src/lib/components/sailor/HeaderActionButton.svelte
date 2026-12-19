@@ -67,7 +67,7 @@
     {title}
     aria-label={title}
     aria-pressed={pressed}
-    class={pressed ? 'bg-secondary text-primary' : undefined}
+    class={pressed ? 'bg-secondary text-primary-ink' : undefined}
   >
     <IconComponent />
   </Button>

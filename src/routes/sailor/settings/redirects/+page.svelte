@@ -332,8 +332,9 @@
             {#if link.suggestion}
               <div class="flex min-w-0 flex-col gap-1">
                 <div class="flex min-w-0 items-center gap-2">
-                  <span class="truncate text-sm">{link.suggestion.title ?? link.suggestion.to}</span
-                  >
+                  <span class="truncate text-sm">
+                    {link.suggestion.title ?? link.suggestion.to}
+                  </span>
                   <Badge
                     variant={link.suggestion.confidence === 'fuzzy' ? 'outline' : 'secondary'}
                     class="shrink-0"
@@ -352,7 +353,12 @@
         {:else}
           {@const redirect = item as Redirect}
           {#if column.key === 'from'}
-            <div class={['flex min-w-0 items-center gap-2', { 'opacity-60': !redirect.active }]}>
+            <div
+              class={[
+                'flex min-w-0 items-center gap-2',
+                { 'text-muted-foreground': !redirect.active }
+              ]}
+            >
               <span class="text-hint font-mono break-all whitespace-normal">{redirect.from}</span>
               {#if !redirect.active}
                 <Badge variant="outline">{m.redirects_off()}</Badge>
@@ -366,7 +372,12 @@
               {/if}
             </div>
           {:else if column.key === 'to'}
-            <div class={['flex min-w-0 items-center gap-2', { 'opacity-60': !redirect.active }]}>
+            <div
+              class={[
+                'flex min-w-0 items-center gap-2',
+                { 'text-muted-foreground': !redirect.active }
+              ]}
+            >
               <span class="text-hint font-mono break-all whitespace-normal">{redirect.to}</span>
               {#if isExternal(redirect.to)}
                 <ExternalLink class="text-muted-foreground size-3.5 shrink-0" />

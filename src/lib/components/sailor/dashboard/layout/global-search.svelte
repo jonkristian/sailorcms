@@ -10,7 +10,7 @@
   import Kbd from 'sailorcms/components/sailor/Kbd.svelte';
   import { tick } from 'svelte';
   import Keyboard from '@lucide/svelte/icons/keyboard';
-  import Zap from '@lucide/svelte/icons/zap';
+  import Rows3 from '@lucide/svelte/icons/rows-3';
   import { shortcutsDialog } from 'sailorcms/core/ui/shortcuts.svelte';
   import { toggleEditorLayout } from '../../editor/editor-layout.svelte';
 
@@ -31,7 +31,7 @@
     {
       id: 'power',
       group: m.palette_group_general(),
-      icon: Zap,
+      icon: Rows3,
       keys: 'Ctrl .',
       label: m.editor_power(),
       run: toggleEditorLayout

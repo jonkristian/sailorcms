@@ -36,7 +36,7 @@
             <span
               class={[
                 'flex size-9 shrink-0 items-center justify-center rounded-lg',
-                need.urgent ? 'bg-destructive-soft text-destructive' : 'bg-secondary text-primary'
+                need.urgent ? 'bg-destructive-soft text-destructive' : 'bg-secondary text-primary-ink'
               ]}
             >
               <need.icon class="size-4" />

@@ -63,14 +63,14 @@
   {:else if field.type === 'email' || (field.type === 'link' && isEmail(value))}
     <a
       href="mailto:{value}"
-      class="hover:text-primary break-all underline-offset-4 hover:underline"
+      class="hover:text-primary-ink break-all underline-offset-4 hover:underline"
     >
       {value}
     </a>
   {:else if field.type === 'link' && isPhone(value)}
     <a
       href="tel:{String(value).replace('tel:', '')}"
-      class="hover:text-primary underline-offset-4 hover:underline"
+      class="hover:text-primary-ink underline-offset-4 hover:underline"
     >
       {value}
     </a>
@@ -79,7 +79,7 @@
       href={value.startsWith('http') ? value : `https://${value}`}
       target="_blank"
       rel="noopener noreferrer"
-      class="hover:text-primary break-all underline-offset-4 hover:underline"
+      class="hover:text-primary-ink break-all underline-offset-4 hover:underline"
     >
       {value}
     </a>

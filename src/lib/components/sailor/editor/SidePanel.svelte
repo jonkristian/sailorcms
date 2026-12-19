@@ -37,7 +37,7 @@
   ]}
 >
   <div
-    class="flex flex-col gap-6 py-4 lg:sticky lg:px-4 lg:top-(--header-height) lg:max-h-[calc(100svh-var(--header-height))] lg:overflow-y-auto"
+    class="flex flex-col gap-6 py-6 lg:sticky lg:top-(--header-height) lg:max-h-[calc(100svh-var(--header-height))] lg:overflow-y-auto lg:px-6"
   >
     {@render children()}
   </div>

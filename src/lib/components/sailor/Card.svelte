@@ -26,7 +26,7 @@
 <svelte:element
   this={element}
   class={[
-    !plain && 'bg-card rounded-xl ring-1',
+    !plain && 'bg-card rounded-xl ring-1 [--input-bg:var(--input-on-card)]',
     !plain && (danger ? 'ring-destructive/40' : 'ring-border'),
     !plain && divided && 'divide-border divide-y',
     className

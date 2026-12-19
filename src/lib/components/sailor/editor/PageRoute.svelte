@@ -211,7 +211,7 @@
     {onclick}
     aria-label={label}
     title={label}
-    class="bg-background border-primary text-primary pointer-events-none absolute right-0 bottom-0 z-10 flex size-5 translate-y-1/2 items-center justify-center rounded-full border opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
+    class="bg-background border-primary text-primary-ink pointer-events-none absolute right-0 bottom-0 z-10 flex size-5 translate-y-1/2 items-center justify-center rounded-full border opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
   >
     <Plus class="size-3.5" />
   </button>
@@ -261,8 +261,7 @@
       title="{stop.name}. {m.editor_route_focus_toggle({ add })}"
       class={[
         'hover:bg-muted/60 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left',
-        current && 'bg-muted hover:bg-muted',
-        dim && 'opacity-40'
+        current && 'bg-muted hover:bg-muted'
       ]}
     >
       <!-- With a mouse the number turns into the grip on hover; on touch screens the grip
@@ -272,7 +271,7 @@
           class={[
             'text-xs tabular-nums',
             movable && !dragging && 'pointer-fine:group-hover/stop:opacity-0',
-            current || on ? 'text-primary' : 'text-muted-foreground'
+            current || on ? 'text-primary-ink' : 'text-muted-foreground'
           ]}
         >
           {stop.index + 1}
@@ -286,10 +285,17 @@
       {#if Icon}
         <Icon
           aria-hidden="true"
-          class={['size-4 shrink-0', current ? 'text-primary' : 'text-muted-foreground']}
+          class={['size-4 shrink-0', current ? 'text-primary-ink' : 'text-muted-foreground']}
         />
       {/if}
-      <span class={['min-w-0 flex-1 truncate text-sm', current && 'text-primary']}>
+      <!-- Outside the focus, the name goes muted: still readable, as it's still a click -->
+      <span
+        class={[
+          'min-w-0 flex-1 truncate text-sm',
+          current && 'text-primary-ink',
+          dim && 'text-muted-foreground'
+        ]}
+      >
         {stop.summary || stop.name}
       </span>
     </button>
@@ -336,8 +342,7 @@
           <div
             class={[
               'group/label relative flex h-8 items-center gap-2 pl-2',
-              onMove && 'cursor-grab active:cursor-grabbing',
-              focus.active && !all && 'opacity-40'
+              onMove && 'cursor-grab active:cursor-grabbing'
             ]}
             role="presentation"
             data-group-label={segment.group}
@@ -360,8 +365,8 @@
             <button
               type="button"
               class={[
-                'hover:text-primary flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-semibold',
-                all ? 'text-primary' : 'text-muted-foreground'
+                'hover:text-primary-ink flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-semibold',
+                all ? 'text-primary-ink' : 'text-muted-foreground'
               ]}
               draggable={onMove ? 'true' : undefined}
               aria-pressed={all}
@@ -388,7 +393,7 @@
                   <button
                     type="button"
                     onclick={() => onInsertInto(segment.group!)}
-                    class="text-muted-foreground hover:text-primary hover:bg-muted/60 flex h-8 w-full items-center gap-2 rounded-lg px-2 text-sm"
+                    class="text-muted-foreground hover:text-primary-ink hover:bg-muted/60 flex h-8 w-full items-center gap-2 rounded-lg px-2 text-sm"
                   >
                     <span class="flex w-5 shrink-0 justify-start">
                       <Plus class="size-4" aria-hidden="true" />
@@ -421,7 +426,7 @@
         title={slot.label}
         onclick={() => slot && onInsert(slot.index, slot.outside)}
         style:top="{slot.y - 10}px"
-        class="bg-background border-primary text-primary absolute right-0 z-10 flex size-5 items-center justify-center rounded-full border transition-[top] duration-150 ease-out motion-reduce:transition-none"
+        class="bg-background border-primary text-primary-ink absolute right-0 z-10 flex size-5 items-center justify-center rounded-full border transition-[top] duration-150 ease-out motion-reduce:transition-none"
       >
         <Plus class="size-3.5" />
       </button>

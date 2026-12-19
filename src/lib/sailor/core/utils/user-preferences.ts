@@ -19,6 +19,8 @@ export interface UserPreferences {
   editor_layout?: 'comfortable' | 'power' | 'compact';
   /** Admin menu: a narrow icon rail (false) or the wide menu with labels (true). */
   nav_expanded?: boolean;
+  /** The same in an item's editor, where it starts as the rail to leave room for the page. */
+  editor_nav_expanded?: boolean;
   /** Whether the editor's side panel is open; unset, it opens for pages with blocks. */
   side_panel?: boolean;
   /** What the side panel shows: the page route (block outline) or the collection's items. */

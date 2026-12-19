@@ -33,7 +33,6 @@ export const pagesCollection: CollectionDefinition = {
     },
     content: {
       type: 'wysiwyg',
-      showLabel: false,
       position: 'main'
     },
     featured_image: {

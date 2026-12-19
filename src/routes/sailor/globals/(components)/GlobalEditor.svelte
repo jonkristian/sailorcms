@@ -204,7 +204,7 @@
   {back}
   {title}
   {description}
-  contained={false}
+  flush
   {submitting}
   eyebrow={values.status || (locale.localized && (locale.availableLocales?.length ?? 0) > 1)
     ? about

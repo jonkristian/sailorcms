@@ -1,7 +1,7 @@
 /* TipTap Editor Content Styling */
 .ProseMirror {
   outline: none;
-  min-height: 100%;
+  min-height: var(--wysiwyg-min-height, 100%);
   padding: 1rem;
 }
 
@@ -170,7 +170,7 @@
 
 /* Links */
 .ProseMirror a {
-  color: var(--primary);
+  color: var(--primary-ink);
   text-decoration: underline;
 }
 
@@ -323,4 +323,9 @@
   float: left;
   height: 0;
   pointer-events: none;
+}
+
+/* Writing: larger type in the reading column */
+.wysiwyg-writing .ProseMirror {
+  font-size: 1.125rem;
 }

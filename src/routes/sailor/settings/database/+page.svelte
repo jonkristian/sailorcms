@@ -21,9 +21,9 @@
   type Kind =
     'collection' | 'global' | 'block' | 'globalData' | 'blockData' | 'junction' | 'meta' | 'system';
   const tone: Record<Kind, string> = {
-    collection: 'bg-primary/10 text-primary',
-    global: 'bg-primary/10 text-primary',
-    block: 'bg-primary/10 text-primary',
+    collection: 'bg-primary/10 text-primary-ink',
+    global: 'bg-primary/10 text-primary-ink',
+    block: 'bg-primary/10 text-primary-ink',
     globalData: 'border-border bg-transparent text-muted-foreground',
     blockData: 'border-border bg-transparent text-muted-foreground',
     junction: 'bg-muted text-muted-foreground',
@@ -111,19 +111,19 @@
       label: m.settings_db_stat_collections(),
       count: collections.length,
       icon: DatabaseIcon,
-      color: 'text-primary'
+      color: 'text-primary-ink'
     },
     {
       label: m.settings_db_stat_globals(),
       count: globals.length,
       icon: Globe,
-      color: 'text-primary'
+      color: 'text-primary-ink'
     },
     {
       label: m.settings_db_stat_blocks(),
       count: blocks.length,
       icon: FileJson,
-      color: 'text-primary'
+      color: 'text-primary-ink'
     },
     {
       label: m.settings_db_stat_tables(),

@@ -81,7 +81,7 @@ function richTextExtensions(placeholder?: string) {
     ...(placeholder ? [Placeholder.configure({ placeholder })] : []),
     StarterKit.configure({ link: false, underline: false, bulletList: false }),
     PlainBulletList,
-    Link.configure({ openOnClick: false, HTMLAttributes: { class: 'text-primary underline' } }),
+    Link.configure({ openOnClick: false, HTMLAttributes: { class: 'text-primary-ink underline' } }),
     TextAlign.configure({ types: ['heading', 'paragraph'] }),
     Underline
   ];

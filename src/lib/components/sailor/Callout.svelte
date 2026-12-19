@@ -35,7 +35,7 @@
         action ? 'mt-1.5' : 'mt-0.5',
         tone === 'danger' && 'text-destructive',
         tone === 'warning' && 'text-warning',
-        tone === 'note' && 'text-primary'
+        tone === 'note' && 'text-primary-ink'
       ]}
     />
   {/if}

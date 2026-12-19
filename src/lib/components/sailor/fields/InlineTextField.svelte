@@ -112,7 +112,7 @@
     <button
       type="button"
       class={buttonVariants({ variant: 'ghost', size: 'icon-xs' }) +
-        ' aria-pressed:bg-primary/15 aria-pressed:text-primary'}
+        ' aria-pressed:bg-primary/15 aria-pressed:text-primary-ink'}
       title={label()}
       aria-label={label()}
       aria-pressed={active(mark)}

@@ -417,7 +417,7 @@
     <ol class="text-muted-foreground text-hint flex flex-wrap gap-x-4">
       {#each steps as step, i (step)}
         <li
-          class={[i + 1 <= stepIndex && 'text-primary', i + 1 === stepIndex && 'font-semibold']}
+          class={[i + 1 <= stepIndex && 'text-primary-ink', i + 1 === stepIndex && 'font-semibold']}
           aria-current={i + 1 === stepIndex ? 'step' : undefined}
         >
           {step}

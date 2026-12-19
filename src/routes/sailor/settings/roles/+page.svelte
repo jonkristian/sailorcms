@@ -84,8 +84,8 @@
               class={[
                 'flex size-6 items-center justify-center rounded text-xs font-semibold uppercase',
                 granted.includes(action)
-                  ? 'bg-primary/15 text-primary'
-                  : 'bg-muted text-muted-foreground/40'
+                  ? 'bg-primary/15 text-primary-ink'
+                  : 'bg-muted text-muted-foreground'
               ]}
             >
               {label.charAt(0)}

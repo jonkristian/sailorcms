@@ -32,7 +32,7 @@
     <div class="flex items-center gap-2 font-semibold">
       {#if !finished}
         <WakeLoader
-          class="text-primary size-5"
+          class="text-primary-ink size-5"
           label={m.upload_status_uploading({ current: Math.min(done + failed + 1, total), total })}
         />
         {m.upload_status_uploading({ current: Math.min(done + failed + 1, total), total })}
@@ -71,7 +71,7 @@
     {#if finished && needAlt && altHref}
       <p class="text-muted-foreground text-hint">
         {m.upload_needs_alt({ count: needAlt })}
-        <a href={altHref} class="text-primary font-semibold" onclick={() => tracker.close()}>
+        <a href={altHref} class="text-primary-ink font-semibold" onclick={() => tracker.close()}>
           {m.upload_describe()}
         </a>
       </p>

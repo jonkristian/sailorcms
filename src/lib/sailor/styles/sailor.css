@@ -92,6 +92,8 @@
   --popover: #ffffff;
   --popover-foreground: #13283d;
   --primary: #0b6e7f; /* Fjord */
+  --primary-ink: #0b6e7f; /* teal text and icons */
+  --primary-hover: #095c6a; /* a filled teal control, hovered: deeper, never paler */
   --primary-foreground: #ffffff;
   --secondary: #dcebf3; /* water */
   --secondary-foreground: #13283d;
@@ -104,6 +106,7 @@
   --border: #b9cfdd; /* chart rule */
   --input: #b9cfdd;
   --input-bg: #ffffff;
+  --input-on-card: #f4f8fb; /* a field on a card, a step in from it: paper */
   --ring: #0b6e7f;
   --surface: #dcebf3;
 
@@ -137,6 +140,8 @@
   --popover: #132a3d;
   --popover-foreground: #e2edf5;
   --primary: #087f8f;
+  --primary-ink: #4ec4d3; /* the fill is too dark to read as text here */
+  --primary-hover: #066b78;
   --primary-foreground: #ffffff;
   --secondary: #132a3d;
   --secondary-foreground: #e2edf5;
@@ -149,13 +154,14 @@
   --border: #22394c;
   --input: #22394c;
   --input-bg: #112230;
+  --input-on-card: #0d1b28;
   --ring: #4ec4d3;
   --surface: #132a3d;
 
   --success: #7bd389;
   --info: #85a6ff;
   --warning: #e3ae55;
-  --wave: #27445c;
+  --wave: #335775;
 
   --chart-1: #4ec4d3;
   --chart-2: #7bd389;
@@ -193,6 +199,8 @@
   --color-error: var(--destructive);
   --color-destructive-soft: var(--destructive-soft);
   --color-wave: var(--wave);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-hover: var(--primary-hover);
 
   /* CMS theme colors */
   --color-background: var(--background);
@@ -251,4 +259,16 @@
 .hljs {
   background: transparent !important;
   font-size: 0.8rem;
+}
+
+/* Filled teal buttons and badges deepen on hover. Set here, not in the stock shadcn
+   components, so their updates can be taken as they come; the default variant is the one
+   with `bg-primary` */
+@layer utilities {
+  @media (hover: hover) {
+    [data-slot='button'].bg-primary:hover:not(:disabled, [aria-disabled='true']),
+    a[data-slot='badge'].bg-primary:hover {
+      background-color: var(--primary-hover);
+    }
+  }
 }

@@ -239,7 +239,7 @@
       {#if rowAction}
         <button
           type="button"
-          class="hover:text-primary text-left"
+          class="hover:text-primary-ink text-left"
           aria-expanded={onEdit ? undefined : open}
           onclick={(e) => {
             e.stopPropagation();
@@ -253,7 +253,7 @@
       {/if}
     </h4>
     {#if subtitleText}
-      <span class="text-muted-foreground/80 min-w-0 truncate text-xs" title={subtitleText}>
+      <span class="text-muted-foreground min-w-0 truncate text-xs" title={subtitleText}>
         {subtitleText}
       </span>
     {/if}
@@ -277,10 +277,7 @@
       <!-- Counts as a right-aligned column, so they line up down the list -->
       {#each badges as badge (badge.label)}
         <span
-          class={[
-            'w-16 text-right text-sm tabular-nums',
-            badge.count ? 'text-muted-foreground' : 'text-muted-foreground/40'
-          ]}
+          class={['text-muted-foreground w-16 text-right text-sm tabular-nums']}
           title="{badge.label}: {badge.count}"
         >
           {badge.count || '–'}

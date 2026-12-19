@@ -31,7 +31,6 @@ export const postsCollection: CollectionDefinition = {
     content: {
       type: 'wysiwyg',
       label: 'Content',
-      showLabel: false,
       position: 'main'
     },
     excerpt: {

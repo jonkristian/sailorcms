@@ -542,7 +542,7 @@
             <span class="flex min-w-0 items-center gap-2">
               <a
                 href={itemHref(item.id)}
-                class="hover:text-primary block truncate font-medium"
+                class="hover:text-primary-ink block truncate font-medium"
                 title={plainTitle(item.title || item.name) || item.id}
               >
                 {plainTitle(item.title || item.name) || item.id}

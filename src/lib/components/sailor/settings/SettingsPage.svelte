@@ -3,7 +3,6 @@
   import { m } from '$sailor/i18n';
   import Header from '../Header.svelte';
   import EditorLayout from '../editor/EditorLayout.svelte';
-  import SidePanel from '../editor/SidePanel.svelte';
   import { getSettingsShell } from './settings-context';
 
   type HeaderProps = ComponentProps<typeof Header>;
@@ -42,7 +41,7 @@
   back={{ label: m.settings_page_title(), href: '/sailor/settings' }}
   title={shell.title}
   description={shell.description}
-  contained={false}
+  flush
   meta={info ? infoLine : undefined}
 >
   {#snippet actions()}{@render pageActions?.()}{/snippet}
@@ -50,13 +49,8 @@
 
 {#snippet menu()}{@render shell.nav()}{/snippet}
 
-<EditorLayout fill aside={menu}>
+<EditorLayout fill aside={menu} settings={side}>
   <!-- Below xl, where the menu column is hidden, the menu is a row of pills -->
   <div class="xl:hidden">{@render shell.tabs()}</div>
-  <div class="flex flex-1 flex-col gap-6 lg:flex-row xl:gap-8">
-    <div class="flex max-w-6xl min-w-0 flex-1 flex-col gap-8 pt-4 pb-12">{@render children()}</div>
-    {#if side}
-      <SidePanel>{@render side()}</SidePanel>
-    {/if}
-  </div>
+  <div class="flex max-w-6xl min-w-0 flex-1 flex-col gap-8 pb-12">{@render children()}</div>
 </EditorLayout>

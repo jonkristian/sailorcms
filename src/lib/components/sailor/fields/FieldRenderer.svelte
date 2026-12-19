@@ -155,7 +155,7 @@
       >
         {adminFieldLabel(fieldKey, field)}
         {#if field.required}
-          <span class="text-primary" aria-hidden="true">*</span>
+          <span class="text-primary-ink" aria-hidden="true">*</span>
         {/if}
       </Label>
     {/if}

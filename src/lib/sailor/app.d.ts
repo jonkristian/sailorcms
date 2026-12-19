@@ -13,6 +13,9 @@
 // augmentations merge automatically.
 
 declare global {
+  /** The installed Sailor's version, set by the `sailor()` Vite plugin. */
+  const __SAILOR_VERSION__: string;
+
   namespace App {
     interface Locals {
       /**

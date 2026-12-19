@@ -1,6 +1,6 @@
 <script lang="ts">
   import './WysiwygField.css';
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import { browser } from '$app/env';
   import { Editor } from '@tiptap/core';
   import type { Editor as TiptapEditor } from '@tiptap/core';
@@ -13,6 +13,7 @@
   import { PlainBulletList } from 'sailorcms/core/editor/extensions/PlainBulletList';
   import { getFiles } from 'sailorcms/remote/files.remote.js';
   import { getFileUrlById } from 'sailorcms/core/files/file';
+  import { getUserLocale } from 'sailorcms/core/ui/user-locale';
   import * as Tooltip from 'sailorcms/components/ui/tooltip/index.js';
   import TooltipButton from 'sailorcms/components/sailor/TooltipButton.svelte';
   import { Separator } from 'sailorcms/components/ui/separator/index.js';
@@ -38,6 +39,8 @@
   import Code from '@lucide/svelte/icons/code';
   import Quote from '@lucide/svelte/icons/quote';
   import Eye from '@lucide/svelte/icons/eye';
+  import Maximize2 from '@lucide/svelte/icons/maximize-2';
+  import Minimize2 from '@lucide/svelte/icons/minimize-2';
   import ImageIcon from '@lucide/svelte/icons/image';
   import Pilcrow from '@lucide/svelte/icons/pilcrow';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -81,7 +84,7 @@
   } = $props();
 
   const defaultMinHeight = $derived(
-    mode === 'minimal' ? '60px' : mode === 'compact' ? '120px' : '400px'
+    mode === 'minimal' ? '60px' : mode === 'compact' ? '120px' : '200px'
   );
   const computedMinHeight = $derived(height || defaultMinHeight);
   const computedMaxHeight = $derived(maxHeight || 'none');
@@ -102,6 +105,68 @@
    * something whose identity does change, so active states follow the caret.
    */
   let transactionCount = $state(0);
+
+  // Writing: the field fills the window, the same editor lifted out of the page
+  let writing = $state(false);
+
+  /**
+   * Moves the field to the end of the page's root (the document's body, or the on-page
+   * editor's shadow root) while it fills the window, so no card or container query on the
+   * way up can hold it, and puts it back after. Moving keeps the editor and its history.
+   * Untracked, and the caret comes back a frame later: focusing is an editor transaction,
+   * which bumps the toolbar's state, and that inside the attachment would run it again.
+   */
+  function lift(active: boolean) {
+    return (node: HTMLElement) => untrack(() => (active ? liftNode(node) : undefined));
+  }
+
+  function refocus() {
+    requestAnimationFrame(() => {
+      if (editor && !editor.isDestroyed) editor.commands.focus();
+    });
+  }
+
+  function liftNode(node: HTMLElement) {
+    const home = document.createComment('');
+    node.before(home);
+    const root = node.getRootNode();
+    const target = root instanceof ShadowRoot ? (root.lastElementChild ?? root) : document.body;
+    target.appendChild(node);
+    const overflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    refocus();
+    return () => {
+      document.documentElement.style.overflow = overflow;
+      if (home.isConnected) home.replaceWith(node);
+      else node.remove();
+      refocus();
+    };
+  }
+
+  function onWritingKey(event: KeyboardEvent) {
+    if (writing && event.key === 'Escape') {
+      event.preventDefault();
+      writing = false;
+    }
+  }
+
+  // The text as it stands, for the count under a full editor
+  let text = $state('');
+  const counts = $derived.by(() => {
+    const words = text.split(/\s+/).filter(Boolean).length;
+    const number = new Intl.NumberFormat(getUserLocale());
+    return {
+      words:
+        words === 1
+          ? m.wysiwyg_count_word()
+          : m.wysiwyg_count_words({ count: number.format(words) }),
+      characters: m.wysiwyg_count_characters({
+        count: number.format(text.replace(/\n/g, '').length)
+      }),
+      read: m.wysiwyg_count_read({ count: number.format(Math.max(1, Math.round(words / 200))) }),
+      any: words > 0
+    };
+  });
 
   const isActive = $derived.by(() => {
     void transactionCount;
@@ -220,7 +285,7 @@
         }),
         Link.configure({
           openOnClick: false,
-          HTMLAttributes: { class: 'text-primary underline' }
+          HTMLAttributes: { class: 'text-primary-ink underline' }
         }),
         Underline
       ];
@@ -239,7 +304,7 @@
         PlainBulletList,
         Link.configure({
           openOnClick: false,
-          HTMLAttributes: { class: 'text-primary underline' }
+          HTMLAttributes: { class: 'text-primary-ink underline' }
         }),
         Underline
       ];
@@ -251,7 +316,7 @@
       PlainBulletList,
       Link.configure({
         openOnClick: false,
-        HTMLAttributes: { class: 'text-primary underline' }
+        HTMLAttributes: { class: 'text-primary-ink underline' }
       }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Underline,
@@ -272,7 +337,11 @@
             class: 'focus:outline-none p-4 prose prose-sm max-w-none'
           }
         },
+        onCreate: ({ editor: e }) => {
+          text = e.getText();
+        },
         onUpdate: ({ editor: e }) => {
+          text = e.getText();
           if (showSource) return;
           if (debounceTimer) clearTimeout(debounceTimer);
           debounceTimer = setTimeout(
@@ -664,16 +733,41 @@
 {/snippet}
 
 <Tooltip.Provider delayDuration={200}>
-  <div class="flex flex-col gap-2">
-    <!-- Unified editor container with border around both toolbar and content -->
+  <div
+    class={[
+      'flex flex-col gap-2',
+      writing && 'bg-background fixed inset-0 z-50 gap-0 overflow-y-auto'
+    ]}
+    role={writing ? 'dialog' : undefined}
+    aria-modal={writing || undefined}
+    aria-label={writing ? m.wysiwyg_writing() : undefined}
+    onkeydown={onWritingKey}
+    {@attach lift(writing)}
+  >
+    <!-- One frame: the toolbar on the surface the field sits on, the text on the input
+         colour like any field; writing, the frame opens to the window and the text sits in
+         a reading column -->
     <div
-      class="bg-input-bg border-input focus-within:border-ring focus-within:ring-ring/50 rounded-lg border transition-colors focus-within:ring-3"
+      class={[
+        'border-input transition-colors',
+        writing
+          ? 'flex flex-1 flex-col'
+          : 'focus-within:border-ring focus-within:ring-ring/50 rounded-lg border focus-within:ring-3'
+      ]}
     >
       <!-- Static toolbar for basic formatting: one row; where it doesn't fit, the formatting
-           buttons scroll sideways and the source toggle stays put at the end -->
-      <div class="border-input flex items-center gap-1 border-b p-2">
+           buttons scroll sideways and the source and writing toggles stay put at the end -->
+      <div
+        class={[
+          'border-input flex items-center gap-1 border-b p-2',
+          writing && 'bg-background sticky top-0 z-10 justify-center'
+        ]}
+      >
         <div
-          class="flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1 overflow-x-auto [&>*]:shrink-0"
+          class={[
+            'flex min-w-0 flex-1 [scrollbar-width:none] items-center gap-1 overflow-x-auto [&>*]:shrink-0',
+            writing && 'max-w-3xl'
+          ]}
         >
           <TooltipButton
             type="button"
@@ -772,18 +866,40 @@
         >
           <Eye class="h-3.5 w-3.5" />
         </TooltipButton>
+        {#if mode === 'full'}
+          <TooltipButton
+            type="button"
+            variant="ghost"
+            size="sm"
+            class={cn('h-7 w-7 shrink-0 p-0', writing && 'bg-accent')}
+            onclick={() => (writing = !writing)}
+            aria-pressed={writing}
+            tooltip={writing ? m.wysiwyg_writing_close() : m.wysiwyg_writing()}
+          >
+            {#if writing}<Minimize2 class="h-3.5 w-3.5" />{:else}<Maximize2
+                class="h-3.5 w-3.5"
+              />{/if}
+          </TooltipButton>
+        {/if}
       </div>
 
-      <!-- Editor content area -->
+      <!-- Editor content area: grows with the text, so the page scrolls, not the field -->
       <div
-        class="resize-y overflow-auto"
-        style="min-height: {computedMinHeight}; max-height: {computedMaxHeight}; height: {computedMinHeight};"
+        class={[
+          writing
+            ? 'wysiwyg-writing mx-auto w-full max-w-3xl flex-1 py-8'
+            : 'bg-input-bg rounded-b-lg',
+          maxHeight && !writing && 'overflow-auto'
+        ]}
+        style="--wysiwyg-min-height: {writing ? '60vh' : computedMinHeight}; max-height: {writing
+          ? 'none'
+          : computedMaxHeight};"
       >
         {#if showSource}
           <textarea
             bind:value={sourceContent}
             oninput={updateSourceContent}
-            class="w-full resize-none border-0 bg-transparent p-4 font-mono text-sm outline-none"
+            class="[field-sizing:content] w-full resize-none border-0 bg-transparent p-4 font-mono text-sm outline-none"
             style="min-height: {computedMinHeight};"
             placeholder={m.wysiwyg_source_placeholder()}></textarea>
         {/if}
@@ -796,6 +912,19 @@
         {/if}
       </div>
     </div>
+
+    {#if mode === 'full' && counts.any}
+      <p
+        class={[
+          'text-muted-foreground text-hint flex justify-end gap-2',
+          writing && 'bg-background sticky bottom-0 mx-auto w-full max-w-3xl px-4 py-3'
+        ]}
+      >
+        <span>{counts.words}</span><span aria-hidden="true">·</span>
+        <span>{counts.characters}</span><span aria-hidden="true">·</span>
+        <span>{counts.read}</span>
+      </p>
+    {/if}
 
     {#if placeholder && !value}
       <div class="text-muted-foreground text-hint px-4 py-2">

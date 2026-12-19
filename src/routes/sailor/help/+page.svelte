@@ -9,6 +9,7 @@
   import Rocket from '@lucide/svelte/icons/rocket';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import { m } from '$sailor/i18n';
+  import { sailorVersion, changelogUrl } from 'sailorcms/core/ui/version';
 
   const baseDocsUrl = 'https://sailorcms.io/docs';
 </script>
@@ -17,9 +18,27 @@
   <title>{m.help_page_title()} - Sailor CMS</title>
 </svelte:head>
 
+{#snippet version()}
+  <p class="text-muted-foreground text-hint flex items-center gap-2">
+    <span>{m.help_version({ version: sailorVersion })}</span><span aria-hidden="true">·</span>
+    <a
+      href={changelogUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="hover:text-foreground underline underline-offset-4"
+    >
+      {m.help_changelog()}
+    </a>
+  </p>
+{/snippet}
+
 <Page narrow>
   {#snippet header()}
-    <Header title={m.help_page_title()} description={m.help_page_description()} />
+    <Header
+      title={m.help_page_title()}
+      description={m.help_page_description()}
+      meta={sailorVersion ? version : undefined}
+    />
   {/snippet}
 
   <SettingsSection title={m.help_quickstart_title()} description={m.help_quickstart_description()}>
@@ -55,12 +74,7 @@
 
   <SettingsSection title={m.help_docs_title()} description={m.help_docs_description()}>
     <div class="flex flex-wrap gap-3">
-      <Button
-        variant="outline"
-        href="https://github.com/sailorcms/docs"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
+      <Button variant="outline" href={baseDocsUrl} target="_blank" rel="noopener noreferrer">
         <Book />{m.help_docs_browse()}<ExternalLink />
       </Button>
       <Button

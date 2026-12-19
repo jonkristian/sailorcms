@@ -27,7 +27,7 @@
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger
-    class="text-foreground hover:text-primary flex items-center gap-1 font-semibold"
+    class="text-foreground hover:text-primary-ink flex items-center gap-1 font-semibold"
     title={m.audiences_name({ name })}
   >
     {name}<ChevronDown class="size-3.5" />

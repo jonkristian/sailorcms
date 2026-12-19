@@ -6,7 +6,7 @@ import { m } from '$sailor/i18n';
  * everything, and quiet for every other role, seeded or custom.
  */
 export const getRoleColor = (role: string) =>
-  role === 'admin' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground';
+  role === 'admin' ? 'bg-primary/10 text-primary-ink' : 'bg-muted text-muted-foreground';
 
 /**
  * Copy user ID to clipboard with toast feedback

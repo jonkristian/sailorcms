@@ -186,7 +186,7 @@
         {:else if fieldType === 'email'}
           <a
             href="mailto:{item[column.key]}"
-            class="text-foreground hover:text-primary font-medium underline-offset-4 transition-colors hover:underline"
+            class="text-foreground hover:text-primary-ink font-medium underline-offset-4 transition-colors hover:underline"
           >
             {item[column.key]}
           </a>
@@ -194,14 +194,14 @@
           {#if item[column.key]?.includes('@')}
             <a
               href="mailto:{item[column.key]}"
-              class="text-foreground hover:text-primary font-medium underline-offset-4 transition-colors hover:underline"
+              class="text-foreground hover:text-primary-ink font-medium underline-offset-4 transition-colors hover:underline"
             >
               {item[column.key]}
             </a>
           {:else if item[column.key]?.startsWith('tel:') || item[column.key]?.match(/^[\+]?[1-9][\d]{0,15}$/)}
             <a
               href="tel:{item[column.key]?.replace('tel:', '')}"
-              class="text-foreground hover:text-primary font-medium underline-offset-4 transition-colors hover:underline"
+              class="text-foreground hover:text-primary-ink font-medium underline-offset-4 transition-colors hover:underline"
             >
               {item[column.key]}
             </a>
@@ -212,7 +212,7 @@
                 : `https://${item[column.key]}`}
               target="_blank"
               rel="noopener noreferrer"
-              class="text-foreground hover:text-primary font-medium underline-offset-4 transition-colors hover:underline"
+              class="text-foreground hover:text-primary-ink font-medium underline-offset-4 transition-colors hover:underline"
             >
               {item[column.key]}
             </a>

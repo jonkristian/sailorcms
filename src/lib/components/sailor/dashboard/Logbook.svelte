@@ -38,7 +38,7 @@
                 {isMe ? m.dashboard_logbook_you() : item.user.name || m.dashboard_logbook_someone()}
               </span>
               {item.created ? m.dashboard_logbook_created() : m.dashboard_logbook_edited()}
-              <a href={item.href} class="text-primary font-semibold hover:underline">{plainTitle(item.title)}</a
+              <a href={item.href} class="text-primary-ink font-semibold hover:underline">{plainTitle(item.title)}</a
               >
               <span class="text-muted-foreground text-hint">{item.typeLabel}</span>
             </p>

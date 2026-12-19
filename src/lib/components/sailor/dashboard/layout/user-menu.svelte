@@ -7,9 +7,10 @@
   import LogOut from '@lucide/svelte/icons/log-out';
   import SunMoon from '@lucide/svelte/icons/sun-moon';
   import Globe from '@lucide/svelte/icons/globe';
-  import Zap from '@lucide/svelte/icons/zap';
+  import Rows3 from '@lucide/svelte/icons/rows-3';
   import Keyboard from '@lucide/svelte/icons/keyboard';
   import { shortcutsDialog } from 'sailorcms/core/ui/shortcuts.svelte';
+  import { sailorVersion } from 'sailorcms/core/ui/version';
   import { m } from '$sailor/i18n';
   import { adminLocaleOptions, currentAdminLocale, changeAdminLocale } from '../../admin-locale';
   import RailButton from './rail-button.svelte';
@@ -35,8 +36,8 @@
   <DropdownMenu.Trigger>
     {#snippet child({ props })}
       <RailButton label={user.name} tooltip={false} {...props}>
-        <!-- A bolt on the avatar while power editing is on, so a denser admin has a
-             visible reason, and the menu it's switched in is right here -->
+        <!-- A mark on the avatar while compact is on, so a denser admin has a visible
+             reason, and the menu it's switched in is right here -->
         <span class="relative flex">
           <UserAvatar name={user.name} image={user.image} highlight />
           {#if isPower()}
@@ -44,7 +45,7 @@
               class="bg-primary text-primary-foreground ring-sidebar absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full ring-2"
               title={m.editor_power()}
             >
-              <Zap class="size-2.5" fill="currentColor" />
+              <Rows3 class="size-2.5" />
             </span>
           {/if}
         </span>
@@ -53,19 +54,26 @@
   </DropdownMenu.Trigger>
   <DropdownMenu.Content {side} align="end" sideOffset={8} class="w-60">
     <DropdownMenu.Label class="flex flex-col font-normal">
-      <span class="font-semibold">{user.name}</span>
+      <span class="flex items-baseline gap-2">
+        <span class="min-w-0 flex-1 truncate font-semibold">{user.name}</span>
+        {#if sailorVersion}
+          <span class="text-muted-foreground shrink-0 text-xs">
+            {m.help_version({ version: sailorVersion })}
+          </span>
+        {/if}
+      </span>
       {#if user.email}<span class="text-muted-foreground truncate text-xs">{user.email}</span>{/if}
     </DropdownMenu.Label>
     <DropdownMenu.Separator />
-    <DropdownMenu.Item onSelect={() => goto('/sailor/account')}
-      ><UserIcon />{m.nav_user_account()}</DropdownMenu.Item
-    >
+    <DropdownMenu.Item onSelect={() => goto('/sailor/account')}>
+      <UserIcon />{m.nav_user_account()}
+    </DropdownMenu.Item>
     <DropdownMenu.Item onSelect={toggleMode}><SunMoon />{m.theme_toggle()}</DropdownMenu.Item>
     <DropdownMenu.CheckboxItem
       checked={isPower()}
       onCheckedChange={(on) => setEditorLayout(on ? 'power' : 'comfortable')}
     >
-      <Zap />{m.editor_power()}
+      <Rows3 />{m.editor_power()}
       <DropdownMenu.Shortcut>{keyLabel('Ctrl .')}</DropdownMenu.Shortcut>
     </DropdownMenu.CheckboxItem>
     <DropdownMenu.Item onSelect={() => (shortcutsDialog.open = true)}>

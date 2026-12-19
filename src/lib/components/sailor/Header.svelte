@@ -41,7 +41,7 @@
     expandCollapseAction = undefined,
     expanded = false,
     submitting = false,
-    contained = true,
+    flush = false,
     compact,
     back,
     eyebrow,
@@ -64,8 +64,8 @@
     /** Whether everything is open now, so the button offers to close it. */
     expanded?: boolean;
     submitting?: boolean;
-    /** Match a page wrapped in `container mx-auto px-4 sm:px-6`; false for full-width pages. */
-    contained?: boolean;
+    /** The layout under it runs its columns up to the header (editors, media, settings). */
+    flush?: boolean;
     /**
      * One slim row: the title, then the eyebrow beside it. The way back is the sidebar's,
      * except on small screens, and the description is the title's tooltip. Follows power
@@ -288,12 +288,12 @@
 
 <svelte:window onkeydown={handleKeys} />
 
-<!-- The negative margin lets the header span the full main area from inside a page container -->
+<!-- The negative margin lets the header span the full main area from inside a page's padding -->
 <WaveHeader
   saveState={submitting ? 'saving' : 'idle'}
   compact={slim}
-  class={slim ? 'mx-[calc(50%-50cqw)] mb-4' : 'mx-[calc(50%-50cqw)] mb-6'}
-  inner={contained ? 'container mx-auto px-4 sm:px-6' : 'px-4 sm:px-6'}
+  class={['mx-[calc(50%-50cqw)]', !flush && (slim ? 'mb-4' : 'mb-6')]}
+  inner="px-4 sm:px-6"
 >
   {@render content()}
 </WaveHeader>

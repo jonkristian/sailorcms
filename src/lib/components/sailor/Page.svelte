@@ -12,7 +12,7 @@
   }: { narrow?: boolean; header?: Snippet; children: Snippet } = $props();
 </script>
 
-<div class="container mx-auto flex flex-col gap-4 px-4 pb-8 sm:px-6">
+<div class="flex flex-col gap-4 px-4 pb-8 sm:px-6">
   {@render header?.()}
   {#if narrow}
     <div class="flex w-full max-w-3xl flex-col gap-8">{@render children()}</div>

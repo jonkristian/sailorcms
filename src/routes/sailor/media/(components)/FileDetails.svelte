@@ -191,7 +191,7 @@
           <li>
             <a
               href={use.href}
-              class="text-primary flex items-center gap-2 text-sm font-medium hover:underline"
+              class="text-primary-ink flex items-center gap-2 text-sm font-medium hover:underline"
             >
               <FileText class="size-3.5 shrink-0" /><span class="truncate">
                 {plainTitle(use.title)}

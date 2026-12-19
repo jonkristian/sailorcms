@@ -111,7 +111,7 @@
           <div class="min-w-0">
             <a
               href="/sailor/users/{item.id}"
-              class="hover:text-primary block truncate font-medium"
+              class="hover:text-primary-ink block truncate font-medium"
               title={item.name || item.email}
             >
               {item.name || item.email}

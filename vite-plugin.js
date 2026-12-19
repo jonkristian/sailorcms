@@ -31,6 +31,15 @@ function isSailorItself(root) {
   }
 }
 
+/** @param {string} pkg */
+function sailorVersion(pkg) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(pkg, 'package.json'), 'utf8')).version ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * tw-animate-css only exports its CSS under the `style` condition, which
  * Vite 8's SSR build ignores when resolving it from sailor.css. Point the
@@ -150,6 +159,8 @@ export function sailor() {
         const self = isSailorItself(root);
         consumer = !self;
         const pkg = self ? root : path.join(root, 'node_modules', 'sailorcms');
+        // The installed Sailor's own version, not the site's, for the admin to show
+        const define = { __SAILOR_VERSION__: JSON.stringify(sailorVersion(pkg)) };
 
         // `$sailor` is always the app's own src/lib/sailor: generated schema,
         // templates and i18n are per-project, and sailor's package code
@@ -162,9 +173,10 @@ export function sailor() {
             replacement: path.join(pkg, dir)
           }))
         ];
-        if (self) return { resolve: { alias } };
+        if (self) return { define, resolve: { alias } };
 
         return {
+          define,
           resolve: {
             alias,
             // One kit and svelte instance for app and sailor code, or a

@@ -4,8 +4,9 @@
   import * as Popover from 'sailorcms/components/ui/popover/index.js';
   import Search from '@lucide/svelte/icons/search';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-  import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
-  import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import * as Tooltip from 'sailorcms/components/ui/tooltip/index.js';
   import Kbd from 'sailorcms/components/sailor/Kbd.svelte';
   import { uiPreference, setUiPreference } from 'sailorcms/components/sailor/ui-preferences.svelte';
   import { m } from '$sailor/i18n';
@@ -28,9 +29,13 @@
     user?: { name: string; email?: string; image?: string | null } | null;
   } = $props();
 
-  // The narrow icon rail, or the wide menu with labels; remembered per user
-  const expanded = $derived(!!uiPreference('nav_expanded'));
-  const toggle = () => setUiPreference('nav_expanded', !expanded);
+  // The narrow icon rail, or the wide menu with labels; remembered per user, and apart in
+  // an item's editor, which starts with the rail so the page has room
+  const key = $derived(
+    page.route.id === '/sailor/collections/[slug]/[id]' ? 'editor_nav_expanded' : 'nav_expanded'
+  );
+  const expanded = $derived(!!uiPreference(key));
+  const toggle = () => setUiPreference(key, !expanded);
 </script>
 
 {#snippet entry(link: NavLink)}
@@ -70,24 +75,40 @@
   {/if}
 {/snippet}
 
-{#snippet toggleButton()}
-  <RailButton
-    label={expanded ? m.nav_collapse() : m.nav_expand()}
-    icon={expanded ? PanelLeftClose : PanelLeftOpen}
-    tooltip={!expanded}
-    class={expanded ? 'ml-auto' : ''}
-    aria-expanded={expanded}
-    onclick={toggle}
-  />
+<!-- A tab on the menu's edge, level with the logo, half over the page: it opens and
+     closes the menu itself, so it isn't one of the entries. The hover tint is see-through,
+     so it's laid over the tab's own colour rather than replacing it -->
+{#snippet toggleTab()}
+  {@const label = expanded ? m.nav_collapse() : m.nav_expand()}
+  <Tooltip.Root>
+    <Tooltip.Trigger>
+      {#snippet child({ props })}
+        <button
+          type="button"
+          {...props}
+          aria-label={label}
+          aria-expanded={expanded}
+          onclick={toggle}
+          class="bg-sidebar border-sidebar-border text-sidebar-foreground/70 hover:text-sidebar-foreground focus-visible:ring-sidebar-ring absolute top-5 -right-3 flex size-6 items-center justify-center rounded-full border shadow-sm transition-colors hover:shadow-[inset_0_0_0_1rem_var(--sidebar-accent)] focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {#if expanded}<ChevronLeft class="size-3.5" />{:else}<ChevronRight
+              class="size-3.5"
+            />{/if}
+        </button>
+      {/snippet}
+    </Tooltip.Trigger>
+    <Tooltip.Content side="right" sideOffset={8}>{label}</Tooltip.Content>
+  </Tooltip.Root>
 {/snippet}
 
 <nav
   class={[
-    'bg-sidebar text-sidebar-foreground dark:border-sidebar-border sticky top-0 hidden h-svh shrink-0 flex-col gap-1 py-3 md:flex dark:border-r',
+    'bg-sidebar text-sidebar-foreground dark:border-sidebar-border sticky top-0 z-30 hidden h-svh shrink-0 flex-col gap-1 py-3 md:flex dark:border-r',
     expanded ? 'w-60 px-3' : 'w-16 items-center'
   ]}
   aria-label={m.nav_main_label()}
 >
+  {@render toggleTab()}
   {#if expanded}
     <a
       href="/sailor"
@@ -113,12 +134,11 @@
         <UserMenu {user} />
         <span class="min-w-0 truncate text-sm font-medium">{user.name}</span>
       {/if}
-      {@render toggleButton()}
     </div>
   {:else}
-    <a href="/sailor" class="mb-3 rounded-lg p-1" aria-label={m.nav_dashboard()}
-      ><SailLogo class="size-8" color /></a
-    >
+    <a href="/sailor" class="mb-3 rounded-lg p-1" aria-label={m.nav_dashboard()}>
+      <SailLogo class="size-8" color />
+    </a>
     <RailButton
       label={m.omnibar_placeholder()}
       icon={Search}
@@ -147,7 +167,6 @@
         </Popover.Root>
       {/if}
       {#each nav.system as link (link.key)}{@render entry(link)}{/each}
-      {@render toggleButton()}
       {#if user}<div class="mt-2"><UserMenu {user} /></div>{/if}
     </div>
   {/if}

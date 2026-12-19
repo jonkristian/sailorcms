@@ -248,7 +248,7 @@
 <div class="flex min-h-full flex-col">
   <Header
     title={m.media_page_title()}
-    contained={false}
+    flush
     showAddButton
     addLabel={m.media_upload()}
     addIcon={Upload}
@@ -266,11 +266,11 @@
   </Header>
 
   <div class="flex flex-1">
-    <aside class="hidden w-64 shrink-0 border-r px-6 pt-4 pb-8 lg:block">
+    <aside class="hidden w-72 shrink-0 border-r px-6 pt-6 pb-8 lg:block">
       <MediaFilters counts={data.counts} tags={data.tags} filters={data.filters} />
     </aside>
 
-    <main class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-8 sm:px-6">
+    <main class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-6 pb-8 sm:px-6">
       <BulkActionsBar
         selectedCount={selection.selectedCount}
         totalCount={selection.totalCount}
@@ -407,7 +407,7 @@
     aria-hidden="true"
   >
     <p class="bg-background flex items-center gap-2 rounded-lg px-4 py-2 font-semibold shadow-lg">
-      <UploadCloud class="text-primary size-5" />{m.media_drop_now()}
+      <UploadCloud class="text-primary-ink size-5" />{m.media_drop_now()}
     </p>
   </div>
 {/if}

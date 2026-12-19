@@ -30,7 +30,7 @@
   aria-label={layout === 'square' ? label : undefined}
   title={layout === 'square' ? label : undefined}
   class={[
-    'border-input text-muted-foreground hover:border-primary hover:text-primary flex items-center justify-center gap-2 rounded-lg border border-dashed transition-colors',
+    'border-input text-muted-foreground hover:border-primary hover:text-primary-ink flex items-center justify-center gap-2 rounded-lg border border-dashed transition-colors',
     layout === 'row' && 'w-full px-4 py-3 text-sm font-semibold',
     layout === 'stack' && 'text-hint w-full flex-col p-4',
     layout === 'square' && 'aspect-square',

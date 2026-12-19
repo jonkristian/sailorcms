@@ -205,7 +205,7 @@
     'bg-popover text-popover-foreground fixed z-[10002] flex items-center gap-1 rounded-lg border p-1 shadow-lg';
   const tool =
     buttonVariants({ variant: 'ghost', size: 'icon-sm' }) +
-    ' aria-pressed:bg-primary/15 aria-pressed:text-primary';
+    ' aria-pressed:bg-primary/15 aria-pressed:text-primary-ink';
 
   // A one-line field gets its own marks only; rich text gets them all and a link
   const shown = $derived(
@@ -318,7 +318,7 @@
         href={badge.admin}
         variant="ghost"
         size="xs"
-        class="text-primary"
+        class="text-primary-ink"
         data-sveltekit-reload
       >
         {m.edit_inline_open_admin()}<ExternalLink />
