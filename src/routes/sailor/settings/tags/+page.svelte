@@ -84,7 +84,7 @@
         {#if column.key === 'name'}
           <TagChip>{item.name}</TagChip>
         {:else if column.key === 'usage'}
-          {@const totalUses = item.usage.reduce((sum, u) => sum + u.usage_count, 0)}
+          {const totalUses = $derived(item.usage.reduce((sum, u) => sum + u.usage_count, 0))}
           <span class="text-muted-foreground text-hint">
             {item.usage.length > 0
               ? m.settings_taggables_usage_summary({

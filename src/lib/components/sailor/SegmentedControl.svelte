@@ -79,7 +79,7 @@
 {:else}
   <div role="radiogroup" aria-label={label} tabindex="-1" class={groupClass} onkeydown={step}>
     {#each options as option (option.value)}
-      {@const on = option.value === value}
+      {const on = $derived(option.value === value)}
       <button
         type="button"
         role="radio"

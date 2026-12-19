@@ -163,8 +163,8 @@
               </p>
             {/if}
             {#each section.items as block, i (block.slug)}
-              {@const index = offsets[s] + i}
-              {@const Icon = blockIcon(block)}
+              {const index = $derived(offsets[s] + i)}
+              {const Icon = $derived(blockIcon(block))}
               <button
                 type="button"
                 id="{uid}-{index}"
@@ -204,8 +204,8 @@
       </div>
 
       {#if current}
-        {@const Icon = blockIcon(current)}
-        {@const fields = blockFieldLabels(current)}
+        {const Icon = $derived(blockIcon(current))}
+        {const fields = $derived(blockFieldLabels(current))}
         <aside
           class="bg-muted/40 hidden min-h-0 flex-col gap-3 overflow-y-auto border-l p-4 sm:flex"
         >

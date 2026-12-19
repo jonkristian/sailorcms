@@ -25,7 +25,7 @@
 {#if alerts.length > 0}
   <div class={['flex flex-col gap-2', className]}>
     {#each alerts as alert (alert.id)}
-      {@const Icon = ICON_BY_KIND[alert.kind] ?? AlertCircle}
+      {const Icon = $derived(ICON_BY_KIND[alert.kind] ?? AlertCircle)}
       <svelte:element
         this={alert.href ? 'a' : 'div'}
         href={alert.href}

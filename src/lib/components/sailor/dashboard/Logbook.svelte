@@ -36,7 +36,7 @@
     {#if shown.length}
       <ol class="divide-border divide-y">
         {#each shown as item (item.href + item.id + item.updatedAt.getTime())}
-          {@const isMe = !!meId && item.user.id === meId}
+          {const isMe = $derived(!!meId && item.user.id === meId)}
           <li class="flex items-center gap-3 px-4 py-3">
             <UserAvatar name={item.user.name} image={item.user.image} highlight={isMe} />
             <p class="min-w-0 flex-1">

@@ -534,7 +534,7 @@
 
   <!-- Step 3: field mapping, skipped for the media library -->
   {#if currentStep === 3 && !isMediaLibraryImport}
-    {@const mapping = !loadingFields && availableFields.length > 0}
+    {const mapping = $derived(!loadingFields && availableFields.length > 0)}
     <SettingsSection
       title={mapping
         ? m.wp_field_mapping_for({ label: selectedPostTypeData?.label || selectedPostType })

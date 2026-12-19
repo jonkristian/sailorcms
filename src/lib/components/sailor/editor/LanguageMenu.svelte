@@ -34,7 +34,7 @@
   <DropdownMenu.Content align="start" class="w-60">
     <DropdownMenu.Label>{m.editor_language_label()}</DropdownMenu.Label>
     {#each locales as code (code)}
-      {@const todo = translated && code !== current && !translated.includes(code)}
+      {const todo = $derived(translated && code !== current && !translated.includes(code))}
       <DropdownMenu.Item>
         {#snippet child({ props })}
           <a

@@ -49,7 +49,7 @@
     class="grid grid-cols-1 gap-x-4 gap-y-3 @lg/sheet:grid-cols-[fit-content(12rem)_minmax(0,1fr)]"
   >
     {#each fields as [key, raw] (key)}
-      {@const field = raw as Record<string, any>}
+      {const field = $derived(raw as Record<string, any>)}
       {#if field.showLabel === false}
         <!-- The template asked for no label, e.g. the page's main rich text -->
         <div class="col-span-full">{@render value(key, field)}</div>

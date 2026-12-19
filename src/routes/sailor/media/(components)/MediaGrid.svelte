@@ -37,9 +37,9 @@
   ]}
 >
   {#each files as file (file.id)}
-    {@const image = file.mime_type?.startsWith('image/')}
-    {@const current = file.id === currentId}
-    {@const selected = selectedItems.includes(file.id)}
+    {const image = $derived(file.mime_type?.startsWith('image/'))}
+    {const current = $derived(file.id === currentId)}
+    {const selected = $derived(selectedItems.includes(file.id))}
     <li class="group relative flex flex-col gap-2">
       <button
         type="button"

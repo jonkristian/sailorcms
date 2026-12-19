@@ -247,7 +247,7 @@
         <canvas bind:this={canvas} class="block h-auto max-h-[60vh] w-auto max-w-full"></canvas>
 
         {#if editor.tool === 'crop'}
-          {@const c = editor.crop}
+          {const c = $derived(editor.crop)}
           <div
             class="absolute cursor-move border border-white/90 shadow-[0_0_0_9999px_rgb(0_0_0/0.5)]"
             style="left: {c.x * 100}%; top: {c.y * 100}%; width: {c.width *

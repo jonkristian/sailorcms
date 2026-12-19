@@ -108,7 +108,7 @@
     <div bind:this={element}></div>
   </div>
   {#each allowed as mark (mark)}
-    {@const { label, Icon } = buttons[mark]}
+    {const { label, Icon } = $derived(buttons[mark])}
     <button
       type="button"
       class={buttonVariants({ variant: 'ghost', size: 'icon-xs' }) +

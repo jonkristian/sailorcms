@@ -39,7 +39,7 @@
 </script>
 
 {#snippet entry(link: NavLink)}
-  {@const active = isActiveLink(link, page.url.pathname)}
+  {const active = $derived(isActiveLink(link, page.url.pathname))}
   {#if link.children && link.children.length > 1}
     <!-- A section with several entries opens a list of them -->
     <DropdownMenu.Root>
@@ -79,7 +79,7 @@
      closes the menu itself, so it isn't one of the entries. The hover tint is see-through,
      so it's laid over the tab's own colour rather than replacing it -->
 {#snippet toggleTab()}
-  {@const label = expanded ? m.nav_collapse() : m.nav_expand()}
+  {const label = $derived(expanded ? m.nav_collapse() : m.nav_expand())}
   <Tooltip.Root>
     <Tooltip.Trigger>
       {#snippet child({ props })}

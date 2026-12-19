@@ -1357,9 +1357,11 @@
 {/snippet}
 
 {#snippet blockCard(item: FlatItem, dragHandleAttributes?: Record<string, any>, isDragging = false)}
-  {@const blockTemplate = templateFor(item.blockType)}
-  {@const visibleEntries = Object.entries(blockTemplate?.fields || {}).filter(
-    ([, c]) => !(c as Record<string, any>).hidden
+  {const blockTemplate = $derived(templateFor(item.blockType))}
+  {const visibleEntries = $derived(
+    Object.entries(blockTemplate?.fields || {}).filter(
+      ([, c]) => !(c as Record<string, any>).hidden
+    )
   )}
   <BlockCard
     id="block-{item.id}"
@@ -1652,7 +1654,7 @@
             dragHandleAttributes: Record<string, any>;
             isDragging?: boolean;
           })}
-            {@const item = dragDropData.find((item: FlatItem) => item.id === node.id)}
+            {const item = $derived(dragDropData.find((item: FlatItem) => item.id === node.id))}
             {#if (item as any)?.kind === 'group'}
               <BlockGroupContainer
                 group={item as any}

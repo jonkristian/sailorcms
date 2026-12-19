@@ -141,7 +141,7 @@
 <!-- Marks a use with its own crop, or one the field's shape no longer fits -->
 {#snippet useBadge(use: FileUse)}
   {#if crop && use.crop}
-    {@const fits = cropFits(use.crop, crop)}
+    {const fits = $derived(cropFits(use.crop, crop))}
     <span
       class={[
         'pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium',
@@ -156,7 +156,7 @@
 {/snippet}
 
 {#if adjusting?.file}
-  {@const entry = adjusting}
+  {const entry = $derived(adjusting)}
   <FileUseDialog
     file={entry.file!}
     use={entry.use}

@@ -335,8 +335,8 @@
         isSelected?: boolean;
         onSelectNode?: (checked: boolean) => void;
       })}
-        {@const item = node}
-        {@const actualIndex = localItems.findIndex((i) => i.id === item.id)}
+        {const item = $derived(node)}
+        {const actualIndex = $derived(localItems.findIndex((i) => i.id === item.id))}
 
         <DraggableCard
           title={getDisplayTitle(item, global)}

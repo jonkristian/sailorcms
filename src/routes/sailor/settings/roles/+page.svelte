@@ -72,10 +72,10 @@
           {/if}
         </div>
       {:else}
-        {@const granted = item.permissions?.[column.key as BetterAuthResource] ?? []}
+        {const granted = $derived(item.permissions?.[column.key as BetterAuthResource] ?? [])}
         <span class="flex gap-1">
           {#each actions as action (action)}
-            {@const label = actionLabel[action]()}
+            {const label = $derived(actionLabel[action]())}
             <span
               title={granted.includes(action)
                 ? label

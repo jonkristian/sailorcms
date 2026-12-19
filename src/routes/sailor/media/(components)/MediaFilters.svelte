@@ -80,7 +80,7 @@
 
   <NavGroup title={m.media_filter_fix()}>
     {#each fixes as fix (fix.value)}
-      {@const current = filters.fix === fix.value}
+      {const current = $derived(filters.fix === fix.value)}
       <NavItem
         href={withParams(page.url, { fix: current ? null : fix.value })}
         {current}

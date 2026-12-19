@@ -133,7 +133,9 @@
           placeholder={m.file_picker_search_placeholder()}
           class="min-w-0 flex-1 sm:w-72 sm:flex-none"
         />
-        {@const uploadLabel = multiple ? m.file_picker_upload_many() : m.file_picker_upload_one()}
+        {const uploadLabel = $derived(
+          multiple ? m.file_picker_upload_many() : m.file_picker_upload_one()
+        )}
         <Button
           variant="outline"
           disabled={uploads.busy}
@@ -211,7 +213,7 @@
                 </Table.Header>
                 <Table.Body>
                   {#each library.files as file, index (file.id)}
-                    {@const selected = picking.isSelected(file.id)}
+                    {const selected = $derived(picking.isSelected(file.id))}
                     <Table.Row
                       class={[
                         'cursor-pointer',

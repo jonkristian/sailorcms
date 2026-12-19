@@ -229,11 +229,11 @@
 {/snippet}
 
 {#snippet stopItem(stop: Numbered)}
-  {@const on = focus.has(stop.id)}
-  {@const current = !focus.active && active === stop.id}
-  {@const dim = focus.active && !on}
-  {@const movable = !!onMove && stop.id !== DETAILS_ID}
-  {@const Icon = stop.icon}
+  {const on = $derived(focus.has(stop.id))}
+  {const current = $derived(!focus.active && active === stop.id)}
+  {const dim = $derived(focus.active && !on)}
+  {const movable = $derived(!!onMove && stop.id !== DETAILS_ID)}
+  {const Icon = $derived(stop.icon)}
   <li
     class={[
       'group/stop relative flex items-center',
@@ -322,9 +322,9 @@
   >
     {#each segments as segment (segment.group ?? segment.stops[0].id)}
       {#if segment.group}
-        {@const ids = segment.stops.map((s) => s.id)}
-        {@const all = ids.length > 0 && ids.every((id) => focus.has(id))}
-        {@const last = segment.stops.at(-1)}
+        {const ids = $derived(segment.stops.map((s) => s.id))}
+        {const all = $derived(ids.length > 0 && ids.every((id) => focus.has(id)))}
+        {const last = $derived(segment.stops.at(-1))}
         <!-- A group ends with a short gap of its own, the place for "after the group" -->
         <li
           class={['relative pb-2', dragging === segment.group && 'opacity-40']}

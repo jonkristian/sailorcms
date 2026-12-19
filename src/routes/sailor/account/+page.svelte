@@ -376,7 +376,7 @@
               </DropdownMenu.Trigger>
               <DropdownMenu.Content align="start">
                 {#each data.connectableProviders as cp (cp.providerId)}
-                  {@const ProviderIcon = getProviderIcon(cp.providerId)}
+                  {const ProviderIcon = $derived(getProviderIcon(cp.providerId))}
                   <DropdownMenu.Item onSelect={() => (pendingConnect = cp)}>
                     <ProviderIcon />
                     {m.account_mail_connect_cta({ provider: getProviderName(cp.providerId) })}
@@ -450,8 +450,8 @@
 >
   <Dialog.Content>
     {#if selectedAccount}
-      {@const acc = selectedAccount}
-      {@const AccIcon = getProviderIcon(acc.provider_id)}
+      {const acc = $derived(selectedAccount)}
+      {const AccIcon = $derived(getProviderIcon(acc.provider_id))}
       <Dialog.Header>
         <Dialog.Title class="flex items-center gap-2">
           <AccIcon class="size-5" />
@@ -529,8 +529,8 @@
 >
   <Dialog.Content>
     {#if pendingConnect}
-      {@const cp = pendingConnect}
-      {@const CpIcon = getProviderIcon(cp.providerId)}
+      {const cp = $derived(pendingConnect)}
+      {const CpIcon = $derived(getProviderIcon(cp.providerId))}
       <Dialog.Header>
         <Dialog.Title class="flex items-center gap-2">
           <CpIcon class="size-5" />

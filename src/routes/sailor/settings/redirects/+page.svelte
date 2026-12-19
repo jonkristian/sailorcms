@@ -316,7 +316,7 @@
     >
       {#snippet cellRenderer(item: any, column: { key: string })}
         {#if broken}
-          {@const link = item as BrokenLink}
+          {const link = $derived(item as BrokenLink)}
           {#if column.key === 'path'}
             <div class="flex min-w-0 flex-col gap-1">
               <span class="text-hint font-mono break-all whitespace-normal">{link.path}</span>
@@ -351,7 +351,7 @@
             {/if}
           {/if}
         {:else}
-          {@const redirect = item as Redirect}
+          {const redirect = $derived(item as Redirect)}
           {#if column.key === 'from'}
             <div
               class={[

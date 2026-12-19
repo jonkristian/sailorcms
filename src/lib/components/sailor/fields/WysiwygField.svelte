@@ -695,8 +695,8 @@
   marked: boolean,
   showChosen = true
 )}
-  {@const chosen = options.find((option) => option.active)}
-  {@const Shown = (showChosen && chosen?.icon) || fallback}
+  {const chosen = $derived(options.find((option) => option.active))}
+  {const Shown = $derived((showChosen && chosen?.icon) || fallback)}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger>
       {#snippet child({ props })}
@@ -721,7 +721,7 @@
       onCloseAutoFocus={(e: Event) => e.preventDefault()}
     >
       {#each options as option (option.label)}
-        {@const Icon = option.icon}
+        {const Icon = $derived(option.icon)}
         <DropdownMenu.Item onSelect={option.run}>
           <Icon class="h-3.5 w-3.5" />
           <span class="flex-1">{option.label}</span>

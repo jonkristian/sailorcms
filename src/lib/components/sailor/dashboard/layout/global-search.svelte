@@ -149,7 +149,7 @@
     {#each commandGroups as [heading, commands] (heading)}
       <Command.Group {heading}>
         {#each commands as command (command.id)}
-          {@const Icon = command.icon}
+          {const Icon = $derived(command.icon)}
           <Command.Item value="command:{command.id}" onSelect={() => runCommand(command)}>
             {#if Icon}<Icon class="text-muted-foreground" />{/if}
             <span class="truncate">{command.label}</span>

@@ -99,7 +99,7 @@
   {#if !data.health}
     <EmptyState text={data.error || m.settings_search_unavailable()} />
   {:else}
-    {@const health = data.health}
+    {const health = $derived(data.health)}
     <SettingsCard>
       <SettingRow
         label={m.settings_search_summary_total()}

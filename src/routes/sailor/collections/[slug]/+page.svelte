@@ -562,7 +562,7 @@
           {:else if column.key === 'locales'}
             <span class="flex gap-1 text-xs font-semibold uppercase">
               {#each languages as code (code)}
-                {@const done = item.locales?.includes(code)}
+                {const done = $derived(item.locales?.includes(code))}
                 <span
                   class={[
                     'rounded px-2 py-0.5',
@@ -579,7 +579,7 @@
           {:else if column.key === 'status'}
             <span class="whitespace-nowrap"><StatusDot status={item.status} /></span>
           {:else if column.key === 'author'}
-            {@const author = item.author_name || item.author_email}
+            {const author = $derived(item.author_name || item.author_email)}
             {#if author}
               <span class="flex min-w-0 items-center gap-2">
                 <UserAvatar name={author} class="size-6 text-[10px]" />

@@ -29,7 +29,7 @@
   {#if files.length}
     <div class="grid grid-cols-3 gap-2">
       {#each files as file (file.id)}
-        {@const isImage = file.mime_type.startsWith('image/')}
+        {const isImage = $derived(file.mime_type.startsWith('image/'))}
         <button
           type="button"
           onclick={() => open(file)}

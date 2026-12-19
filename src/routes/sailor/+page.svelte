@@ -135,7 +135,7 @@
           </DropdownMenu.Trigger>
           <DropdownMenu.Content align="end" class="w-56">
             {#each dash.content as item (item.slug)}
-              {@const Icon = getLucideIcon(item.icon) ?? FileText}
+              {const Icon = $derived(getLucideIcon(item.icon) ?? FileText)}
               <DropdownMenu.Item onSelect={() => goto(`${item.href}/${generateUUID()}`)}>
                 <Icon />{item.label}
               </DropdownMenu.Item>

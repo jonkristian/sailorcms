@@ -343,7 +343,7 @@
 >
   <Dialog.Content class="sm:max-w-4xl">
     {#if selectedEvent}
-      {@const event = selectedEvent}
+      {const event = $derived(selectedEvent)}
       <Dialog.Header>
         <Dialog.Title class="flex items-center gap-2">
           <Mail class="h-5 w-5" />

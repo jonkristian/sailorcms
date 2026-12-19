@@ -174,7 +174,7 @@
     >
       {#snippet meta()}
         {#if data.targetUser}
-          {@const user = data.targetUser}
+          {const user = $derived(data.targetUser)}
           <div class="text-muted-foreground text-hint flex flex-wrap items-center gap-x-4 gap-y-2">
             <span class="flex items-center gap-2">
               <UserAvatar name={user.name || user.email} highlight={isMe} class="size-6" />

@@ -35,15 +35,17 @@
 
   {#each blocks as block, i (block.id ?? i)}
     {#if block.blockType === 'hero'}
-      {@const background = files(block.background_image)[0]}
-      {@const image = background
-        ? getImage(background, {
-            widths: [1920],
-            aspectRatio: 16 / 9,
-            quality: 90,
-            format: 'webp'
-          }).src
-        : ''}
+      {const background = $derived(files(block.background_image)[0])}
+      {const image = $derived(
+        background
+          ? getImage(background, {
+              widths: [1920],
+              aspectRatio: 16 / 9,
+              quality: 90,
+              format: 'webp'
+            }).src
+          : ''
+      )}
       <!-- A click on the hero outside its text picks the background image -->
       <section
         class={['hero', image && 'has-image']}
@@ -77,13 +79,15 @@
         {#if files(block.images).length}
           <ul class="gallery" {...edit(block, 'images')}>
             {#each files(block.images) as image, n (image.id ?? n)}
-              {@const img = getImage(image, {
-                widths: [400, 800],
-                aspectRatio: 4 / 3,
-                quality: 85,
-                format: 'webp',
-                sizes: '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw'
-              })}
+              {const img = $derived(
+                getImage(image, {
+                  widths: [400, 800],
+                  aspectRatio: 4 / 3,
+                  quality: 85,
+                  format: 'webp',
+                  sizes: '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw'
+                })
+              )}
               <li {...edit(block, 'images', { item: image })}>
                 <figure>
                   <img
@@ -110,13 +114,15 @@
         {#if files(block.image).length}
           <div class="media" {...edit(block, 'image')}>
             {#each files(block.image) as image, n (image.id ?? n)}
-              {@const img = getImage(image, {
-                widths: [600, 1200],
-                aspectRatio: 3 / 2,
-                quality: 90,
-                format: 'webp',
-                sizes: '(max-width: 1024px) 100vw, 50vw'
-              })}
+              {const img = $derived(
+                getImage(image, {
+                  widths: [600, 1200],
+                  aspectRatio: 3 / 2,
+                  quality: 90,
+                  format: 'webp',
+                  sizes: '(max-width: 1024px) 100vw, 50vw'
+                })
+              )}
               <img
                 src={img.src}
                 srcset={img.srcset}

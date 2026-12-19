@@ -901,9 +901,9 @@
     {/if}
 
     {#snippet row(node: any, index: number, depth: number)}
-      {@const reach = rowReach[node.id]}
-      {@const reachTop = reach?.top ?? DEFAULT_REACH_PX}
-      {@const reachBottom = reach?.bottom ?? DEFAULT_REACH_PX}
+      {const reach = $derived(rowReach[node.id])}
+      {const reachTop = $derived(reach?.top ?? DEFAULT_REACH_PX)}
+      {const reachBottom = $derived(reach?.bottom ?? DEFAULT_REACH_PX)}
       <div
         class="relative transition-opacity duration-200"
         class:opacity-40={draggedId === node.id}

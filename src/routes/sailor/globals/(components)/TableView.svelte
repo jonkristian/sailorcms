@@ -151,11 +151,11 @@
       onSelectAll={selection.handleSelectAll}
     >
       {#snippet cellRenderer(item: any, column: any)}
-        {@const field = global.fields[column.key]}
-        {@const fieldType = field?.type}
+        {const field = $derived(global.fields[column.key])}
+        {const fieldType = $derived(field?.type)}
 
         {#if column.key === firstColumnKey}
-          {@const label = item[column.key] || item.title || item.name || item.id}
+          {const label = $derived(item[column.key] || item.title || item.name || item.id)}
           <button
             class="block w-full cursor-pointer truncate text-left font-medium"
             onclick={() => handleEditItem(item.id)}
@@ -169,8 +169,8 @@
                already attach the values, so this costs no extra query. In a
                nestable global the count includes descendants — see
                `rolledUpCounts`. -->
-          {@const direct = Array.isArray(item[column.key]) ? item[column.key].length : 0}
-          {@const count = rolledUpCounts.get(column.key)?.get(item.id) ?? direct}
+          {const direct = $derived(Array.isArray(item[column.key]) ? item[column.key].length : 0)}
+          {const count = $derived(rolledUpCounts.get(column.key)?.get(item.id) ?? direct)}
           <span class="text-sm tabular-nums">{count}</span>
         {:else if fieldType === 'select'}
           <Badge

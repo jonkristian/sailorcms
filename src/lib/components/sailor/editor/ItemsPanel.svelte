@@ -68,7 +68,7 @@
 </script>
 
 {#snippet entry(item: { id: string; title: string | null; status: string | null }, meta: string)}
-  {@const current = item.id === currentId}
+  {const current = $derived(item.id === currentId)}
   <li>
     <a
       href="/sailor/collections/{collectionSlug}/{item.id}"

@@ -115,7 +115,7 @@
       {/if}
       {@render grip('w-5')}
       {#if icon}
-        {@const Icon = icon}
+        {const Icon = $derived(icon)}
         <Icon class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
       {/if}
     {:else if index !== undefined}

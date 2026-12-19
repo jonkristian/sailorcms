@@ -40,13 +40,13 @@
   </header>
 
   {#if featured}
-    {@const img = getImage(featured.id, {
+    {const img = $derived(getImage(featured.id, {
       widths: [800, 1600],
       aspectRatio: 16 / 9,
       quality: 85,
       format: 'webp',
       sizes: '(max-width: 60rem) 100vw, 60rem'
-    })}
+    }))}
     <figure class="featured" {...edit(data.post, 'featured_image')}>
       <img src={img.src} srcset={img.srcset} sizes={img.sizes} alt={featured.alt || ''} />
     </figure>

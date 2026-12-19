@@ -158,7 +158,7 @@
     aria-label={m.settings_page_title()}
   >
     {#each groups.flatMap((group) => group.items) as item (item.href)}
-      {@const current = page.url.pathname === item.href}
+      {const current = $derived(page.url.pathname === item.href)}
       <a
         href={item.href}
         aria-current={current ? 'page' : undefined}

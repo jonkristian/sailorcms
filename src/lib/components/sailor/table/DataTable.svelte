@@ -587,7 +587,7 @@
     <TableBody bind:ref={bodyEl}>
       {#if hierarchicalItems.length > 0}
         {#each hierarchicalItems as hierarchicalItem, index (hierarchicalItem.item.id)}
-          {@const item = hierarchicalItem.item}
+          {const item = $derived(hierarchicalItem.item)}
           <TableRow
             data-state={selectedItems.includes(item.id) ? 'selected' : ''}
             class={[
@@ -654,7 +654,7 @@
                       {/if}
 
                       {#if nestable}
-                        {@const name = item.title || item.name || ''}
+                        {const name = $derived(item.title || item.name || '')}
                         <div
                           class="flex w-4 flex-shrink-0 items-center justify-center"
                           style="margin-left: {hierarchicalItem.level * 20}px;"

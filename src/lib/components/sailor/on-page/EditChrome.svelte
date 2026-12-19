@@ -264,7 +264,7 @@
 {/snippet}
 
 {#if badge}
-  {@const top = barTop(badge.box, badgeHeight)}
+  {const top = $derived(barTop(badge.box, badgeHeight))}
   <div
     bind:offsetHeight={badgeHeight}
     class={[
@@ -292,7 +292,7 @@
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
           {#each badge.offered as offer (offer.field)}
-            {@const empty = offer.value === undefined}
+            {const empty = $derived(offer.value === undefined)}
             <DropdownMenu.Item
               aria-label={empty ? m.edit_inline_add({ field: offer.label }) : undefined}
               onSelect={() => onoffer(offer)}
@@ -424,7 +424,7 @@
       {/if}
     {:else}
       {#each choices as option (option.value)}
-        {@const current = option.value === choice.value}
+        {const current = $derived(option.value === choice.value)}
         <button
           type="button"
           class={buttonVariants({ variant: 'ghost', size: 'sm' }) + ' justify-start'}
