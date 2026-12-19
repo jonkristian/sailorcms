@@ -25,6 +25,8 @@ export interface UserPreferences {
   side_panel?: boolean;
   /** What the side panel shows: the page route (block outline) or the collection's items. */
   side_panel_view?: 'route' | 'items';
+  /** Whose changes the dashboard's logbook shows. */
+  logbook_filter?: 'everyone' | 'me';
   /** Per list (`global_faq`, `collection_pages`), the items turned from how it starts. */
   folds?: Record<string, string[]>;
   // Future: theme override, default landing page, etc.

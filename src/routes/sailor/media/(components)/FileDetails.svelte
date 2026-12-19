@@ -7,6 +7,8 @@
   import { refreshAll } from '$app/navigation';
   import Crop from '@lucide/svelte/icons/crop';
   import Link from '@lucide/svelte/icons/link';
+  import ExternalLink from '@lucide/svelte/icons/external-link';
+  import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import Replace from '@lucide/svelte/icons/replace';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import FileText from '@lucide/svelte/icons/file-text';
@@ -205,8 +207,22 @@
     {/if}
   </section>
 
-  <div class="flex flex-wrap gap-2 border-t pt-4">
-    <Button variant="outline" size="sm" onclick={copyLink}><Link />{m.media_copy_link()}</Button>
+  <!-- The file itself, in full size in a new tab, with its address to copy beside it -->
+  <div class="flex items-center gap-2 border-t pt-4">
+    <a
+      href={file.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      class="text-primary-ink flex min-w-0 flex-1 items-center gap-2 text-sm hover:underline"
+    >
+      <ExternalLink class="size-3.5 shrink-0" /><span class="truncate">
+        {m.media_open_original()}
+      </span>
+    </a>
+    <IconAction icon={Link} label={m.media_copy_link()} onclick={copyLink} />
+  </div>
+
+  <div class="flex flex-wrap gap-2">
     <Button variant="outline" size="sm" onclick={pickReplacement} disabled={replacing}>
       {#if replacing}<WakeLoader label={m.media_replace()} />{:else}<Replace />{/if}
       {m.media_replace()}

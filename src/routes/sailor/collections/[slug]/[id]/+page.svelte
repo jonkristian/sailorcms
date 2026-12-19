@@ -1542,9 +1542,11 @@
   {@render sideContent(toggleSide)}
 {/snippet}
 
+<!-- The front page switch first: it's the item's place on the site, not one of the
+     template's fields -->
 {#snippet settingsPanel()}
-  <div class="flex flex-col gap-4">{@render fieldList(sidebarFields, 'sidebar')}</div>
   {#if canBeHome}<HomeSwitch collectionSlug={data.slug} itemId={data.page.id} />{/if}
+  <div class="flex flex-col gap-4">{@render fieldList(sidebarFields, 'sidebar')}</div>
   <Separator />
   <ItemHistory item={data.page} />
 {/snippet}

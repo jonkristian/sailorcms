@@ -2,7 +2,8 @@
   import { plainTitle } from 'sailorcms/core/content/display';
   import EmptyState from '../EmptyState.svelte';
   import Card from '../Card.svelte';
-  import * as Tabs from 'sailorcms/components/ui/tabs/index.js';
+  import SegmentedControl, { type Segment } from '../SegmentedControl.svelte';
+  import { uiPreference, setUiPreference } from '../ui-preferences.svelte';
   import { m } from '$sailor/i18n';
   import { timeAgo } from 'sailorcms/utils/ui/datetime';
   import { getUserLocale } from 'sailorcms/core/ui/user-locale';
@@ -13,18 +14,23 @@
   /** Recent changes by everyone, filterable to your own. */
   let { items, meId }: { items: DashboardItem[]; meId?: string | null } = $props();
 
-  let filter = $state<'everyone' | 'me'>('everyone');
+  // Remembered per user, like the other views
+  const filter = $derived(uiPreference('logbook_filter') ?? 'everyone');
+  const filters: Segment<'everyone' | 'me'>[] = [
+    { value: 'everyone', label: m.dashboard_logbook_everyone() },
+    { value: 'me', label: m.dashboard_logbook_mine() }
+  ];
   const shown = $derived(filter === 'me' ? items.filter((item) => item.user.id === meId) : items);
 </script>
 
 <DashboardSection title={m.dashboard_logbook_title()}>
   {#snippet aside()}
-    <Tabs.Root bind:value={filter}>
-      <Tabs.List>
-        <Tabs.Trigger value="everyone">{m.dashboard_logbook_everyone()}</Tabs.Trigger>
-        <Tabs.Trigger value="me">{m.dashboard_logbook_mine()}</Tabs.Trigger>
-      </Tabs.List>
-    </Tabs.Root>
+    <SegmentedControl
+      label={m.dashboard_logbook_title()}
+      options={filters}
+      value={filter}
+      onChange={(next) => setUiPreference('logbook_filter', next)}
+    />
   {/snippet}
   <Card class="text-sm">
     {#if shown.length}
@@ -38,13 +44,14 @@
                 {isMe ? m.dashboard_logbook_you() : item.user.name || m.dashboard_logbook_someone()}
               </span>
               {item.created ? m.dashboard_logbook_created() : m.dashboard_logbook_edited()}
-              <a href={item.href} class="text-primary-ink font-semibold hover:underline">{plainTitle(item.title)}</a
-              >
+              <a href={item.href} class="text-primary-ink font-semibold hover:underline">
+                {plainTitle(item.title)}
+              </a>
               <span class="text-muted-foreground text-hint">{item.typeLabel}</span>
             </p>
-            <span class="text-muted-foreground text-hint shrink-0"
-              >{timeAgo(item.updatedAt, getUserLocale())}</span
-            >
+            <span class="text-muted-foreground text-hint shrink-0">
+              {timeAgo(item.updatedAt, getUserLocale())}
+            </span>
           </li>
         {/each}
       </ol>
