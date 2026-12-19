@@ -1,20 +1,17 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import type { AdminAlert } from 'sailorcms/core/admin/alerts';
   import { isActiveLink, type NavLink } from './admin-nav';
-  import AdminAlerts from './admin-alerts.svelte';
 
   /**
    * The full menu with labels: sections with several entries list them under a heading.
-   * Shared by the expanded desktop rail and the mobile menu.
+   * Shared by the expanded desktop rail and the mobile menu, which put the alerts at their
+   * foot.
    */
   let {
     nav,
-    alerts = [],
     onNavigate
   }: {
     nav: { main: NavLink[]; system: NavLink[] };
-    alerts?: AdminAlert[];
     /** Called after a link is followed, e.g. to close the mobile menu. */
     onNavigate?: () => void;
   } = $props();
@@ -42,5 +39,4 @@
   {/each}
   <div class="border-sidebar-border my-2 border-t"></div>
   {#each nav.system as link (link.key)}{@render item(link)}{/each}
-  {#if alerts.length}<AdminAlerts {alerts} class="mt-3" />{/if}
 </div>

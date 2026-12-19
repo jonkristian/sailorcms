@@ -9,6 +9,7 @@
   import { globalSearch } from './search-state.svelte';
   import RailButton from './rail-button.svelte';
   import UserMenu from './user-menu.svelte';
+  import AdminAlerts from './admin-alerts.svelte';
   import NavList from './nav-list.svelte';
 
   let {
@@ -52,12 +53,13 @@
       </Sheet.Trigger>
       <Sheet.Content
         side="left"
-        class="bg-sidebar text-sidebar-foreground w-72 gap-0 overflow-y-auto p-3"
+        class="bg-sidebar text-sidebar-foreground flex w-72 flex-col gap-0 overflow-y-auto p-3"
       >
         <Sheet.Title class="sr-only">{m.nav_main_label()}</Sheet.Title>
         <nav class="pt-8" aria-label={m.nav_main_label()}>
-          <NavList {nav} {alerts} onNavigate={() => (open = false)} />
+          <NavList {nav} onNavigate={() => (open = false)} />
         </nav>
+        {#if alerts.length}<AdminAlerts {alerts} class="mt-auto pt-3" />{/if}
       </Sheet.Content>
     </Sheet.Root>
   </div>
