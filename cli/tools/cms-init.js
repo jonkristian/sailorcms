@@ -195,7 +195,7 @@ export function registerCoreInit(program) {
           console.log('\nSailor CMS files installed successfully!');
           console.log('\nNext steps:');
           console.log(
-            '1. Review .env (DATABASE_URL defaults to file:./sailor.sqlite — change for Turso/Postgres) and merge any extras from .env.sailor'
+            '1. Review .env (DATABASE_URL defaults to file:./sailor.sqlite) and merge any extras from .env.sailor'
           );
           console.log('2. Set up database: npx sailor db:update');
           console.log('3. Start development: npm run dev');
