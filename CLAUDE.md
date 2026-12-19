@@ -60,7 +60,7 @@ For UI-facing changes, run the dev server and exercise the feature; `npm test` c
 - **Env vars:** SvelteKit 3 only exposes variables declared in `src/env.ts`. Sailor's live in `sailorEnvVars` (`src/lib/sailor/utils/env.ts`), which consumers spread into their own `src/env.ts` (the CLI patches this). Add any new variable there (`public: true` for client-side ones) and read it via `import * as env from '$app/env/private'` or `'$app/env/public'`. `$env/*` is deprecated and no longer typed.
 - **Hands off:**
   - `src/lib/sailor/generated/` (regenerate instead)
-  - `src/lib/components/ui/` — shadcn-svelte components, don't modify unless explicitly asked
+  - `src/lib/components/ui/` — stock shadcn-svelte components, don't modify. Sailor's changes to them live in one block at the end of `src/lib/sailor/styles/sailor.css`, matched by `data-slot`. To update: add `"$lib": ["./src/lib"], "$lib/*": ["./src/lib/*"]` to `tsconfig.json` paths for the run (the CLI can't follow `$app/tsconfig`), `npx shadcn-svelte@latest add <every folder in ui/> --overwrite --yes --no-deps-install`, then `npx sailor dev:sync-ui`, then restore `tsconfig.json` and `package.json` (it pins older deps) and review the diff
   - `sailor.sqlite` and other db artifacts
 - **Admin UI vs public site:** `/sailor/*` is the CMS admin; `(site)/*` is the consumer's frontend. Don't cross the streams.
 

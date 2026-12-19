@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { cn } from "sailorcms/utils/shadcn.js";
 	import { Popover as PopoverPrimitive } from "bits-ui";
+	import { cn } from "sailorcms/utils/shadcn.js";
 
 	let {
 		ref = $bindable(null),
@@ -12,6 +12,6 @@
 <PopoverPrimitive.Trigger
 	bind:ref
 	data-slot="popover-trigger"
-	class={cn("", className)}
+	class={cn(className)}
 	{...restProps}
 />

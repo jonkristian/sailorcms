@@ -1,7 +1,7 @@
 <script lang="ts">
+	import { Input } from "sailorcms/components/ui/input/index.js";
 	import { cn } from "sailorcms/utils/shadcn.js";
 	import type { ComponentProps } from "svelte";
-	import { Input } from "sailorcms/components/ui/input/index.js";
 
 	let {
 		ref = $bindable(null),

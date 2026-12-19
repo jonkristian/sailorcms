@@ -261,10 +261,47 @@
   font-size: 0.8rem;
 }
 
-/* Filled teal buttons and badges deepen on hover. Set here, not in the stock shadcn
-   components, so their updates can be taken as they come; the default variant is the one
-   with `bg-primary` */
+/* Sailor's changes to the stock shadcn-svelte components (src/lib/components/ui), kept here
+   so their updates can be taken as they come (`shadcn-svelte add --overwrite`, then
+   `sailor dev:sync-ui`). Where a page can set its own value, the rule matches the
+   component's own default class, which tailwind-merge drops when a page passes another,
+   so the page still wins. Later in the utilities layer than Tailwind's own, so ties go here. */
 @layer utilities {
+  /* Fields on the input colour, which cards set a step in from themselves */
+  [data-slot='input'].bg-transparent:not(:disabled),
+  [data-slot='textarea'].bg-transparent:not(:disabled),
+  [data-slot='select-trigger'].bg-transparent:not(:disabled),
+  [data-slot='input-group'][data-slot]:not(:has(:disabled)) {
+    background-color: var(--input-bg);
+  }
+
+  /* Fields, selects and input groups 36px tall, as the admin is laid out for */
+  [data-slot='input'].h-8,
+  [data-slot='input-group'].h-8,
+  [data-slot='select-trigger'][data-size='default'] {
+    height: 2.25rem;
+  }
+
+  /* Dialogs: 448px unless a page asks for more (sm:max-w-2xl for edit forms, sm:max-w-4xl
+     for wide content such as the media editor); one column that can't be pushed wider
+     than the dialog by long content */
+  [data-slot='dialog-content'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (width >= 40rem) {
+    [data-slot='dialog-content'].sm\:max-w-sm {
+      max-width: 28rem;
+    }
+  }
+
+  /* A vertical separator fills its parent's height; stretching it to the row broke layouts */
+  [data-slot='separator'][data-orientation='vertical'] {
+    align-self: auto;
+    height: 100%;
+  }
+
+  /* Filled teal buttons and badges deepen on hover; the default variant is the one with
+     `bg-primary` */
   @media (hover: hover) {
     [data-slot='button'].bg-primary:hover:not(:disabled, [aria-disabled='true']),
     a[data-slot='badge'].bg-primary:hover {

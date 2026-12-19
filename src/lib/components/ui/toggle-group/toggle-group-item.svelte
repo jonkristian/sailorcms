@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { ToggleGroup as ToggleGroupPrimitive } from "bits-ui";
-	import { getToggleGroupCtx } from "./toggle-group.svelte";
-	import { cn } from "sailorcms/utils/shadcn.js";
 	import { type ToggleVariants, toggleVariants } from "sailorcms/components/ui/toggle/index.js";
+	import { cn } from "sailorcms/utils/shadcn.js";
+	import { getToggleGroupCtx } from "./toggle-group.svelte";
 
 	let {
 		ref = $bindable(null),

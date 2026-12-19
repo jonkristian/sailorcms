@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { cn } from "sailorcms/utils/shadcn.js";
 	import { Textarea } from "sailorcms/components/ui/textarea/index.js";
+	import { cn } from "sailorcms/utils/shadcn.js";
 	import type { ComponentProps } from "svelte";
 
 	let {

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { cn } from "sailorcms/utils/shadcn.js";
 	import { Command as CommandPrimitive } from "bits-ui";
+	import { cn } from "sailorcms/utils/shadcn.js";
 
 	export type CommandRootApi = CommandPrimitive.Root;
 
