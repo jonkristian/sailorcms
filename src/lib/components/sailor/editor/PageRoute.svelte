@@ -289,13 +289,7 @@
           class={['size-4 shrink-0', current ? 'text-primary' : 'text-muted-foreground']}
         />
       {/if}
-      <span
-        class={[
-          'min-w-0 flex-1 truncate text-sm',
-          current && 'text-primary',
-          !stop.summary && 'text-muted-foreground'
-        ]}
-      >
+      <span class={['min-w-0 flex-1 truncate text-sm', current && 'text-primary']}>
         {stop.summary || stop.name}
       </span>
     </button>
