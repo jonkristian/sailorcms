@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { ClassValue } from 'svelte/elements';
 
   /**
    * Page header with the contour waves along its bottom edge.
@@ -16,7 +17,7 @@
     saveState?: 'idle' | 'saving' | 'saved';
     /** Less padding, and the waves only show while saving, for dense screens. */
     compact?: boolean;
-    class?: string;
+    class?: ClassValue;
     /** Width and padding of the content, to line up with the page below. */
     inner?: string;
     children: Snippet;

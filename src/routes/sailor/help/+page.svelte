@@ -9,9 +9,14 @@
   import Rocket from '@lucide/svelte/icons/rocket';
   import Header from 'sailorcms/components/sailor/Header.svelte';
   import { m } from '$sailor/i18n';
+  import { MediaQuery } from 'svelte/reactivity';
   import { sailorVersion, changelogUrl } from 'sailorcms/core/ui/version';
 
   const baseDocsUrl = 'https://sailorcms.io/docs';
+
+  // On the right with the header's actions; on phones, where those fold into a menu, the
+  // line under the description (the header's own phone breakpoint)
+  const phone = new MediaQuery('max-width: 767px', false);
 </script>
 
 <svelte:head>
@@ -19,7 +24,7 @@
 </svelte:head>
 
 {#snippet version()}
-  <p class="text-muted-foreground text-hint flex items-center gap-2">
+  <p class="text-muted-foreground text-hint flex items-center gap-2 whitespace-nowrap">
     <span>{m.help_version({ version: sailorVersion })}</span><span aria-hidden="true">·</span>
     <a
       href={changelogUrl}
@@ -37,7 +42,8 @@
     <Header
       title={m.help_page_title()}
       description={m.help_page_description()}
-      meta={sailorVersion ? version : undefined}
+      actions={sailorVersion && !phone.current ? version : undefined}
+      meta={sailorVersion && phone.current ? version : undefined}
     />
   {/snippet}
 
