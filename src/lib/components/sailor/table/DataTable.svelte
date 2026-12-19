@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isPower } from '../editor/editor-layout.svelte';
+  import { isCompact } from '../editor/editor-layout.svelte';
   import EmptyState from '../EmptyState.svelte';
   import Card from '../Card.svelte';
   import { Checkbox } from 'sailorcms/components/ui/checkbox/index.js';
@@ -61,7 +61,7 @@
     rowActions?: Snippet<[any]>;
     /** Below the rows, inside the table's card, e.g. its pagination. */
     footer?: Snippet;
-    /** Tighter rows; follows power editing unless set. */
+    /** Tighter rows; follows Compact unless set. */
     dense?: boolean;
     /** Which parents are open, when the page keeps it (to remember it, or open all). */
     fold?: FoldState;
@@ -91,7 +91,7 @@
     fold: foldProp
   }: Props = $props();
 
-  const cellY = $derived((dense ?? isPower()) ? 'py-2' : 'py-3');
+  const cellY = $derived((dense ?? isCompact()) ? 'py-2' : 'py-3');
   // The first column's left padding, unless the checkbox column comes first
   const firstPad = $derived(selectable ? '' : 'pl-4');
 

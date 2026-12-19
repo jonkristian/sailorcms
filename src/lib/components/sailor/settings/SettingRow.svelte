@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { isPower } from '../editor/editor-layout.svelte';
+  import { isCompact } from '../editor/editor-layout.svelte';
   import { inSidePanel } from '../editor/SidePanel.svelte';
 
   /**
@@ -29,7 +29,7 @@
   <div
     class={[
       'flex items-baseline justify-between gap-4',
-      plain ? 'py-2' : ['px-4', isPower() ? 'py-2' : 'py-3']
+      plain ? 'py-2' : ['px-4', isCompact() ? 'py-2' : 'py-3']
     ]}
   >
     <span class="text-sm font-semibold">{label}</span>
@@ -39,7 +39,7 @@
   <div
     class={[
       'grid gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] @md:items-start @md:gap-8',
-      plain ? 'py-3' : ['px-4', isPower() ? 'py-3' : 'py-4']
+      plain ? 'py-3' : ['px-4', isCompact() ? 'py-3' : 'py-4']
     ]}
   >
     <div class="flex flex-col gap-1">

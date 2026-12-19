@@ -37,7 +37,7 @@
   import StatusDot from 'sailorcms/components/sailor/StatusDot.svelte';
   import UserAvatar from 'sailorcms/components/sailor/UserAvatar.svelte';
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
-  import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
+  import { isCompact } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import { languageName } from 'sailorcms/core/ui/language-name';
   import LanguageMenu from 'sailorcms/components/sailor/editor/LanguageMenu.svelte';
   import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
@@ -63,7 +63,7 @@
   // Use server-provided pagination data
   let pagination = $derived(data.pagination);
 
-  const dense = $derived(isPower());
+  const dense = $derived(isCompact());
 
   // Status views: every status the collection has, one click each, with counts
   const statuses = $derived<string[]>(

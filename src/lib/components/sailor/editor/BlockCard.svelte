@@ -14,7 +14,7 @@
   /**
    * One stop on the page: the item's details or a block. Closed, it's a single row with
    * its number, name and summary. Open, it shows its fields. Its tools show on hover or
-   * focus. Drag it by the header. `dense` is the power-editing look: tight rows and the
+   * focus. Drag it by the header. `dense` is the Compact look: tight rows and the
    * block's icon. A block with no fields isn't `foldable`: only the header row. On touch
    * screens the number gives way to a grip (`touchHandle`), the only way to drag there.
    */

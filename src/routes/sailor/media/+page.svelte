@@ -27,7 +27,7 @@
   import TagsInput from 'sailorcms/components/sailor/fields/TagsInput.svelte';
   import FileUploadProgress from 'sailorcms/components/sailor/FileUploadProgress.svelte';
   import { UploadTracker } from 'sailorcms/components/sailor/files/upload-tracker.svelte';
-  import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
+  import { isCompact } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import { useBulkSelection } from 'sailorcms/composables/useBulkSelection.svelte';
   import { formatFileSize } from 'sailorcms/core/files/file';
   import { toast, toastResult } from 'sailorcms/core/ui/toast';
@@ -50,7 +50,7 @@
   const files = $derived(data.files as MediaFile[]);
   const pagination = $derived(data.pagination);
   const selection = useBulkSelection(() => files);
-  const dense = $derived(isPower());
+  const dense = $derived(isCompact());
   const view = $derived(page.url.searchParams.get('view') === 'table' ? 'table' : 'grid');
   const filtered = $derived(
     ['search', 'type', 'fix', 'tags'].some((key) => page.url.searchParams.get(key))

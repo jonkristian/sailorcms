@@ -15,8 +15,8 @@ export interface UserPreferences {
    * (`'en-US'`, `'nb-NO'`, `'de-DE'`, …) or `'auto'` to follow `language`.
    */
   date_format?: string;
-  /** Editor layout: roomy cards ('comfortable') or 'power' editing. Older saves say 'compact'. */
-  editor_layout?: 'comfortable' | 'power' | 'compact';
+  /** Editor layout: roomy cards ('comfortable') or 'compact'. Some saves say 'power'. */
+  editor_layout?: 'comfortable' | 'compact' | 'power';
   /** Admin menu: a narrow icon rail (false) or the wide menu with labels (true). */
   nav_expanded?: boolean;
   /** The same in an item's editor, where it starts as the rail to leave room for the page. */

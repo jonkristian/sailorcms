@@ -797,7 +797,7 @@
   "editor_route_insert_group": "Add a block after the group",
   "editor_focus_showing": "{shown} of {total} shown",
   "editor_focus_show_all": "Show all",
-  "editor_power": "Compact",
+  "editor_compact": "Compact",
   "editor_seo_show": "Show SEO fields",
   "editor_seo_hide": "Hide SEO fields",
   "editor_required_empty": "Required, still empty",

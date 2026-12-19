@@ -10,7 +10,7 @@
   /**
    * "Show at the site's root address": makes this item the home page, taking it from
    * whichever item had it, or switched off goes back to the one declared in
-   * templates/settings.ts. `row` is the property sheet's look, for power editing.
+   * templates/settings.ts. `row` is the property sheet's look, for Compact.
    */
   let {
     collectionSlug,

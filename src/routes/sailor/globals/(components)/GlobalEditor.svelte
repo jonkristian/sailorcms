@@ -22,7 +22,7 @@
   import IconAction from 'sailorcms/components/sailor/editor/IconAction.svelte';
   import SEOFields, { refreshSeoFromContent } from 'sailorcms/components/sailor/SEOFields.svelte';
   import { SEO_FIELDS } from 'sailorcms/core/types';
-  import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
+  import { isCompact } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import { toast } from 'sailorcms/core/ui/toast';
   import { useUnsavedChanges } from 'sailorcms/core/hooks/unsaved-changes.svelte';
   import SaveConflictDialog from 'sailorcms/components/sailor/dialogs/SaveConflictDialog.svelte';
@@ -33,7 +33,7 @@
   /**
    * The editor for a global: a flat one in full, or one item of a repeatable or relational
    * one. Laid out like the collection editor, with the fields in a reading column and the
-   * settings beside it, or one property sheet in power editing.
+   * settings beside it, or one property sheet in Compact.
    */
   let {
     global,
@@ -114,7 +114,7 @@
   const readFirst = $derived(global.options?.defaultView === 'read' && !isNew);
   let mode = $state<'edit' | 'read'>(untrack(() => (readFirst ? 'read' : 'edit')));
   const editing = $derived(mode === 'edit' && !readonly);
-  const power = $derived(isPower() && editing);
+  const compact = $derived(isCompact() && editing);
   const entityType = $derived(`global_${global.slug}`);
 
   let submitting = $state(false);
@@ -226,7 +226,7 @@
       <SaveActions
         onSave={handleSave}
         {submitting}
-        hints={power}
+        hints={compact}
         status={publishing ? values.status : null}
         {statuses}
         {isNew}
@@ -243,9 +243,9 @@
   <ItemHistory {item} />
 {/snippet}
 
-<EditorLayout settings={!power && sidebarFields.length ? settingsPanel : undefined}>
+<EditorLayout settings={!compact && sidebarFields.length ? settingsPanel : undefined}>
   <PrefillNotice from={item?._localePrefilledFrom} locale={locale.currentLocale ?? null} />
-  {#if power}
+  {#if compact}
     <Card element="section" class="flex flex-col gap-3 p-4">
       <PropertySheet
         fields={[...columnFields, ...sidebarFields]}
@@ -272,7 +272,7 @@
       text={m.global_no_main_fields_text()}
     />
   {/if}
-  {#if seo && !power && editing}
+  {#if seo && !compact && editing}
     <BlockCard
       id="seo"
       title={m.seo_heading()}
@@ -296,7 +296,7 @@
       />
     </BlockCard>
   {/if}
-  {#if !power && !sidebarFields.length}<ItemHistory {item} inline />{/if}
+  {#if !compact && !sidebarFields.length}<ItemHistory {item} inline />{/if}
 </EditorLayout>
 
 <SaveConflictDialog

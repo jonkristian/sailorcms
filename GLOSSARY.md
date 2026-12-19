@@ -58,4 +58,28 @@ A **Relation** seen and optionally edited from the side that does not declare it
 _Avoid_: backlink, inverse relation
 
 **Home page**:
-The **Item** served at the site root, chosen in the editor.
+The **Item** served at the site root. Set in the editor, stored by id so a slug change can't break it; otherwise the one declared in `content.home`.
+
+## Audiences
+
+**Audience**:
+A kind of visitor a page can be shown to, such as developers or business, declared once in `content.audiences`.
+_Avoid_: side (in the UI and docs; code may name a variable `side` where `audience` would shadow the runtime's `audience`), segment, variant, persona
+
+**Shown to**:
+The **Audiences** a **Block** or **Block group** is for. None ticked means everyone.
+_Avoid_: visibility, condition
+
+## Editing
+
+**Page route**:
+The outline of an **Item**'s **Blocks** beside the editor: their order, numbers and where new ones go.
+_Avoid_: page overview, outline panel, minimap
+
+**Compact**:
+The admin's dense layout, a per-user choice: tighter headers, rows and tables everywhere; in the editor, fields as one sheet, **Blocks** folded with one open at a time, and no settings panel.
+_Avoid_: power editing, focus mode
+
+**Revision**:
+A saved snapshot of an **Item**, its **Blocks** included, that can be compared and restored.
+_Avoid_: version, history entry

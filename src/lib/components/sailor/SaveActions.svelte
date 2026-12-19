@@ -45,7 +45,7 @@
     isNew?: boolean;
     /** How many changes aren't saved yet. */
     unsaved?: number;
-    /** Show the shortcut on the button, as power editing does. */
+    /** Show the shortcut on the button, as Compact does. */
     hints?: boolean;
     /** Throw away the unsaved changes; asks first. */
     onDiscard?: () => void;

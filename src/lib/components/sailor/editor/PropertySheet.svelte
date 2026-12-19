@@ -7,7 +7,7 @@
   import { fieldIcon, isFilled, isWideField } from './field-icons';
 
   /**
-   * Fields as a property sheet, for power editing: every field labelled the same way, an
+   * Fields as a property sheet, for Compact: every field labelled the same way, an
    * icon and a muted label, beside its value or above it for long text, media and lists.
    * Hints sit under the value. Required fields that are still empty are flagged.
    * `children` adds more rows in the same style, e.g. the home page switch.

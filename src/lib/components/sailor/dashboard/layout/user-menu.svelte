@@ -15,7 +15,7 @@
   import { adminLocaleOptions, currentAdminLocale, changeAdminLocale } from '../../admin-locale';
   import RailButton from './rail-button.svelte';
   import UserAvatar from '../../UserAvatar.svelte';
-  import { isPower, setEditorLayout } from '../../editor/editor-layout.svelte';
+  import { isCompact, setEditorLayout } from '../../editor/editor-layout.svelte';
   import { keyLabel } from 'sailorcms/core/ui/keys';
 
   let {
@@ -40,10 +40,10 @@
              reason, and the menu it's switched in is right here -->
         <span class="relative flex">
           <UserAvatar name={user.name} image={user.image} highlight />
-          {#if isPower()}
+          {#if isCompact()}
             <span
               class="bg-primary text-primary-foreground ring-sidebar absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full ring-2"
-              title={m.editor_power()}
+              title={m.editor_compact()}
             >
               <Rows3 class="size-2.5" />
             </span>
@@ -70,10 +70,10 @@
     </DropdownMenu.Item>
     <DropdownMenu.Item onSelect={toggleMode}><SunMoon />{m.theme_toggle()}</DropdownMenu.Item>
     <DropdownMenu.CheckboxItem
-      checked={isPower()}
-      onCheckedChange={(on) => setEditorLayout(on ? 'power' : 'comfortable')}
+      checked={isCompact()}
+      onCheckedChange={(on) => setEditorLayout(on ? 'compact' : 'comfortable')}
     >
-      <Rows3 />{m.editor_power()}
+      <Rows3 />{m.editor_compact()}
       <DropdownMenu.Shortcut>{keyLabel('Ctrl .')}</DropdownMenu.Shortcut>
     </DropdownMenu.CheckboxItem>
     <DropdownMenu.Item onSelect={() => (shortcutsDialog.open = true)}>

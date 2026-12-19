@@ -50,6 +50,7 @@ For UI-facing changes, run the dev server and exercise the feature; `npm test` c
 
 ## Conventions and gotchas
 
+- **Terms:** use the words in @GLOSSARY.md (Item, not entry or record; Owner, not parent) and avoid the ones it lists. Add a term there when a new concept gets a name.
 - **Schema workflow:** edit `templates/` → run `npx sailor db:update`. `generated/` and `drizzle/` are gitignored (each install generates its own), so only the template change is committed. Do **not** write Drizzle schema or migrations by hand.
 - **Table naming** lives in `core/content/storage.ts`, shared by the generator and the runtime. Change names there, never inline.
 - **Saving content** goes through the save module: `saveEntity` / `saveMany` in `core/content/save.ts` (the app's instance is `save.server.ts`), for collections, globals and blocks alike. Admin remote functions call it; don't write content tables from routes.

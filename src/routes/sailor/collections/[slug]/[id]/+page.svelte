@@ -104,7 +104,7 @@
   import { neighbourItem } from 'sailorcms/components/sailor/editor/item-list.svelte';
   import { uiPreference, setUiPreference } from 'sailorcms/components/sailor/ui-preferences.svelte';
   import {
-    isPower,
+    isCompact,
     inDialog,
     isTyping
   } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
@@ -332,12 +332,12 @@
   let activeBlock = $state<string | null>(null);
   const focus = new BlockFocus();
   const blockStates = new SvelteMap<string, boolean>(); // false = collapsed
-  // Phones start with everything folded to one row. Power editing folds the blocks and
+  // Phones start with everything folded to one row. Compact folds the blocks and
   // keeps one open at a time; Details starts open there
-  const power = $derived(isPower());
+  const compact = $derived(isCompact());
   const phone = new MediaQuery('max-width: 767px', false);
   const isOpen = (id: string) =>
-    blockStates.get(id) ?? (!phone.current && (id === DETAILS_ID || !power));
+    blockStates.get(id) ?? (!phone.current && (id === DETAILS_ID || !compact));
 
   const itemsName = $derived(data.collectionType.name.plural);
 
@@ -350,7 +350,7 @@
   let showSeo = $state(false);
 
   function setOpen(id: string, open: boolean) {
-    if (open && power && id !== DETAILS_ID) {
+    if (open && compact && id !== DETAILS_ID) {
       for (const stop of stops) {
         if (stop.id !== id && stop.id !== DETAILS_ID) blockStates.set(stop.id, false);
       }
@@ -466,7 +466,7 @@
 
   // With blocks, the main fields become the first stop on the page, a "Details" card
   const hasDetails = $derived(
-    data.hasBlocks && (mainFields.length > 0 || (power && sidebarFields.length > 0))
+    data.hasBlocks && (mainFields.length > 0 || (compact && sidebarFields.length > 0))
   );
   const offset = $derived(hasDetails ? 1 : 0);
 
@@ -1376,7 +1376,7 @@
     dragAttributes={dragHandleAttributes && withoutTouch(dragHandleAttributes)}
     touchHandle={dragHandleAttributes}
     {isDragging}
-    dense={power}
+    dense={compact}
     icon={blockIcon(blockTemplate)}
     audiences={audienceLabels(audienceConfig, item.content.audiences)}
   >
@@ -1396,7 +1396,7 @@
         {/if}
       </SettingsPopover>
     {/snippet}
-    <div class={['flex flex-col', power ? 'gap-4' : 'gap-6']}>
+    <div class={['flex flex-col', compact ? 'gap-4' : 'gap-6']}>
       {#each visibleEntries as [fieldKey, fieldConfig] (fieldKey)}
         <FieldRenderer
           field={fieldConfig as Record<string, any>}
@@ -1412,7 +1412,7 @@
   </BlockCard>
 {/snippet}
 
-<!-- Power editing: every field of the item in one property sheet, SEO folded away -->
+<!-- Compact: every field of the item in one property sheet, SEO folded away -->
 {#snippet sheet()}
   <div class="flex flex-col gap-3">
     <PropertySheet
@@ -1456,9 +1456,9 @@
     open={isOpen(DETAILS_ID)}
     active={!focus.active && activeBlock === DETAILS_ID}
     onToggle={() => toggleBlockCollapse(DETAILS_ID)}
-    dense={power}
+    dense={compact}
   >
-    {#if power}
+    {#if compact}
       {@render sheet()}
     {:else}
       <div class="flex flex-col gap-6">{@render fieldList(mainFields, 'main')}</div>
@@ -1575,7 +1575,7 @@
       <SaveActions
         onSave={handleSave}
         {submitting}
-        hints={power}
+        hints={compact}
         status={publishing ? formData.status : null}
         {statuses}
         isNew={data.isNewItem}
@@ -1586,7 +1586,7 @@
   </Header>
   <EditorLayout
     aside={sideOpen ? sidePanel : undefined}
-    settings={power ? undefined : settingsPanel}
+    settings={compact ? undefined : settingsPanel}
   >
     <PrefillNotice from={data.page?._localePrefilledFrom} locale={data.currentLocale} />
     {#if isInRecovery}
@@ -1681,7 +1681,7 @@
           </Button>
         </EmptyState>
       {/if}
-    {:else if power && (mainFields.length > 0 || sidebarFields.length > 0)}
+    {:else if compact && (mainFields.length > 0 || sidebarFields.length > 0)}
       <Card element="section" class="p-4">{@render sheet()}</Card>
     {:else if mainFields.length > 0}
       <div class="flex flex-col gap-6">{@render fieldList(mainFields, 'main')}</div>
@@ -1693,7 +1693,7 @@
       />
     {/if}
 
-    {#if data.collectionType?.options?.seo && !focus.active && !power}
+    {#if data.collectionType?.options?.seo && !focus.active && !compact}
       <!-- The same card as the blocks, unnumbered: it's not a stop on the page -->
       <BlockCard
         id="seo"

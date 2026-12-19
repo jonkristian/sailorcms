@@ -29,11 +29,11 @@
   // Available on every screen, after what the open page offers
   const general = $derived<PaletteCommand[]>([
     {
-      id: 'power',
+      id: 'compact',
       group: m.palette_group_general(),
       icon: Rows3,
       keys: 'Ctrl .',
-      label: m.editor_power(),
+      label: m.editor_compact(),
       run: toggleEditorLayout
     },
     {

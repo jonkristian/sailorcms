@@ -797,7 +797,7 @@
   "editor_route_insert_group": "Legg til en blokk etter gruppen",
   "editor_focus_showing": "{shown} av {total} vises",
   "editor_focus_show_all": "Vis alle",
-  "editor_power": "Kompakt",
+  "editor_compact": "Kompakt",
   "editor_seo_show": "Vis SEO-felter",
   "editor_seo_hide": "Skjul SEO-felter",
   "editor_required_empty": "Påkrevd, fortsatt tom",

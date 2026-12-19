@@ -14,7 +14,7 @@
   import HardDrive from '@lucide/svelte/icons/hard-drive';
   import Database from '@lucide/svelte/icons/database';
   import { m } from '$sailor/i18n';
-  import { isPower } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
+  import { isCompact } from 'sailorcms/components/sailor/editor/editor-layout.svelte';
   import { setSettingsShell } from 'sailorcms/components/sailor/settings/settings-context';
 
   const { data, children } = $props();
@@ -111,7 +111,7 @@
     }
   ]);
 
-  const power = $derived(isPower());
+  const compact = $derived(isCompact());
   const current = $derived(
     groups.flatMap((group) => group.items).find((item) => item.href === page.url.pathname)
   );
@@ -133,7 +133,7 @@
 </script>
 
 {#snippet nav()}
-  <nav class={['flex flex-col', power ? 'gap-4' : 'gap-6']} aria-label={m.settings_page_title()}>
+  <nav class={['flex flex-col', compact ? 'gap-4' : 'gap-6']} aria-label={m.settings_page_title()}>
     {#each groups as group (group.label)}
       <NavGroup title={group.label}>
         {#each group.items as item (item.href)}

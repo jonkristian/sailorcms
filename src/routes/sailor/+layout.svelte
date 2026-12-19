@@ -47,7 +47,7 @@
   });
 </script>
 
-<!-- Power editing is the user's, not a page's, so it switches from anywhere -->
+<!-- Compact is the user's, not a page's, so it switches from anywhere -->
 <svelte:window
   onkeydown={(e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === '.') {

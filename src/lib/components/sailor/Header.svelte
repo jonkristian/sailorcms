@@ -14,7 +14,7 @@
   import HeaderActions from './HeaderActions.svelte';
   import HeaderDivider from './HeaderDivider.svelte';
   import Kbd from './Kbd.svelte';
-  import { inDialog, isPower, isTyping } from './editor/editor-layout.svelte';
+  import { inDialog, isCompact, isTyping } from './editor/editor-layout.svelte';
   import { headerMainDark } from './header-buttons';
   import HeaderMenuScope from './HeaderMenuScope.svelte';
   import * as DropdownMenu from 'sailorcms/components/ui/dropdown-menu/index.js';
@@ -68,7 +68,7 @@
     flush?: boolean;
     /**
      * One slim row: the title, then the eyebrow beside it. The way back is the sidebar's,
-     * except on small screens, and the description is the title's tooltip. Follows power
+     * except on small screens, and the description is the title's tooltip. Follows Compact
      * editing unless set.
      */
     compact?: boolean;
@@ -97,7 +97,7 @@
       !!headerRevisions.openHandler
   );
   const AddIcon = $derived(addIcon);
-  const slim = $derived(compact ?? isPower());
+  const slim = $derived(compact ?? isCompact());
 
   onMount(() =>
     provideShortcuts('header-add', () => ({

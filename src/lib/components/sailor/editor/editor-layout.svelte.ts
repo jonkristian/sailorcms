@@ -1,16 +1,16 @@
 import { uiPreference, setUiPreference } from '../ui-preferences.svelte';
 
-export type EditorLayout = 'comfortable' | 'power';
+export type EditorLayout = 'comfortable' | 'compact';
 
-/** The signed-in user's editor layout. `compact` was power editing's earlier name. */
+/** The signed-in user's layout. Older saves may say `power`. */
 export function editorLayout(): EditorLayout {
   const saved = uiPreference('editor_layout') as string | undefined;
-  return saved === 'power' || saved === 'compact' ? 'power' : 'comfortable';
+  return saved === 'compact' || saved === 'power' ? 'compact' : 'comfortable';
 }
 
-/** Power editing: fewer visuals, dense rows and keyboard first. */
-export function isPower() {
-  return editorLayout() === 'power';
+/** Compact: fewer visuals, dense rows and keyboard first. */
+export function isCompact() {
+  return editorLayout() === 'compact';
 }
 
 export function setEditorLayout(next: EditorLayout) {
@@ -18,7 +18,7 @@ export function setEditorLayout(next: EditorLayout) {
 }
 
 export function toggleEditorLayout() {
-  setEditorLayout(isPower() ? 'comfortable' : 'power');
+  setEditorLayout(isCompact() ? 'comfortable' : 'compact');
 }
 
 /** True when a key press happens inside a dialog or a native select, which own their arrow keys. */

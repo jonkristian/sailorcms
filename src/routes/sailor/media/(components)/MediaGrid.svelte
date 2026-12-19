@@ -19,7 +19,7 @@
     files: FileType[];
     selectedItems: string[];
     currentId?: string | null;
-    /** Smaller tiles without names, for power editing. */
+    /** Smaller tiles without names, for Compact. */
     dense?: boolean;
     onSelect: (id: string, selected: boolean) => void;
     onOpen: (file: FileType) => void;
