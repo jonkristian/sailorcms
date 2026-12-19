@@ -619,23 +619,8 @@
   let userChanges: Record<string, any> = $state({});
   let blocksChanged = $state(false);
 
-  // Re-initialize form state when the user switches locale via the pill nav.
-  // Without this, formData stays bound to the locale we mounted with — the
-  // outer `untrack(...)` deliberately blocks `data.page` from auto-refreshing
-  // formData on save round-trips (otherwise saves would clobber in-progress
-  // edits). A locale switch IS a "new identity" though, so we track
-  // `data.currentLocale` specifically and rebuild form state on change.
-  // `untrack` captures the initial value without subscribing — the $effect
-  // body re-reads `data.currentLocale` each tick to compare.
-  let lastLoadedLocale = untrack(() => data.currentLocale);
-  $effect(() => {
-    if (data.currentLocale !== lastLoadedLocale) {
-      lastLoadedLocale = data.currentLocale;
-      resetFromPage();
-    }
-  });
-
-  // Back to the item as loaded: after a restore, a locale switch, or discarding changes
+  // Back to the item as loaded: after a restore or discarding changes. Another
+  // item or language remounts the page (see +layout.svelte).
   function resetFromPage() {
     formData = buildFormData(data.page);
     blocks = buildBlocksFromPage(data.page);

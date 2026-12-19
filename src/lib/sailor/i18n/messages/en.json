@@ -751,7 +751,7 @@
   "editor_related_hint": "Sharing links, tags or the author with this one.",
   "editor_related_shares": "Shares {list}",
   "editor_related_author": "the author",
-  "editor_related_empty": "Nothing shares links or tags with this yet",
+  "editor_related_empty": "Nothing shares links, tags or the author with this yet.",
   "editor_block_open": "Open",
   "editor_block_move_up": "Move up",
   "editor_block_move_down": "Move down",

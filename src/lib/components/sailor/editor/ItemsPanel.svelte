@@ -106,27 +106,27 @@
     label={m.editor_items_which()}
   />
   {#if itemList.relatedTo}
-    <p class="text-muted-foreground text-hint">{m.editor_related_hint()}</p>
-    <ol
-      class={['-mx-1 flex flex-col gap-1', related?.loading && 'opacity-60']}
-      aria-busy={related?.loading}
-    >
-      {#each relatedList as item (item.id)}
-        {@render entry(
-          item,
-          m.editor_related_shares({
-            list: listFormat.format([
-              ...item.shares.map((label) => label.toLowerCase()),
-              ...(item.author ? [m.editor_related_author()] : [])
-            ])
-          })
-        )}
-      {:else}
-        {#if related?.current}
-          <li class="text-muted-foreground text-hint px-2 py-4">{m.editor_related_empty()}</li>
-        {/if}
-      {/each}
-    </ol>
+    {#if relatedList.length}
+      <p class="text-muted-foreground text-hint">{m.editor_related_hint()}</p>
+      <ol
+        class={['-mx-1 flex flex-col gap-1', related?.loading && 'opacity-60']}
+        aria-busy={related?.loading}
+      >
+        {#each relatedList as item (item.id)}
+          {@render entry(
+            item,
+            m.editor_related_shares({
+              list: listFormat.format([
+                ...item.shares.map((label) => label.toLowerCase()),
+                ...(item.author ? [m.editor_related_author()] : [])
+              ])
+            })
+          )}
+        {/each}
+      </ol>
+    {:else if related?.current}
+      <p class="text-muted-foreground text-hint">{m.editor_related_empty()}</p>
+    {/if}
   {:else}
     <ol
       class={['-mx-1 flex flex-col gap-1', itemList.loading && 'opacity-60']}

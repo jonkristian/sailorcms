@@ -751,7 +751,7 @@
   "editor_related_hint": "Deler koblinger, tagger eller forfatter med dette.",
   "editor_related_shares": "Deler {list}",
   "editor_related_author": "forfatter",
-  "editor_related_empty": "Ingenting deler koblinger eller tagger med dette ennå",
+  "editor_related_empty": "Ingenting deler koblinger, tagger eller forfatter med dette ennå.",
   "editor_block_open": "Åpne",
   "editor_block_move_up": "Flytt opp",
   "editor_block_move_down": "Flytt ned",
